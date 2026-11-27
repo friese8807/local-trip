@@ -231,6 +231,18 @@ button{touch-action:manipulation}
 .leg.mt{background:none}
 .leg.mt .ti{color:var(--p-violet-ink)}
 
+/* 하루 시간 막대 (C안에서 가져옴 — 사용자 요청) : 실제 시각 비례 */
+.dayline{background:var(--solid);border:1px solid var(--line);border-radius:18px;padding:14px 14px 10px;margin-top:10px}
+.dayline .bar{position:relative;height:30px;border-radius:9px;background:var(--soft);overflow:hidden}
+.dayline .seg{position:absolute;top:0;bottom:0;border-radius:6px}
+.dayline .seg.move{background:#7fb6e0}.dayline .seg.ktx{background:#4f93c9}.dayline .seg.meet{background:#a58ae6}
+.dayline .seg.gap{background:repeating-linear-gradient(45deg,var(--p-warn-ink),var(--p-warn-ink) 3px,transparent 3px,transparent 7px);opacity:.7}
+.dayline .ax{position:relative;height:16px;font-size:10.5px;color:var(--muted);margin-top:5px;font-variant-numeric:tabular-nums}
+.dayline .ax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.dayline .ax span:first-child{transform:none}.dayline .ax span:last-child{transform:translateX(-100%)}
+.dayline .lg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;font-size:11.5px;color:var(--muted);margin-top:8px}
+.dayline .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+
 /* 빈 날 */
 .empty-day{text-align:center;padding:28px 16px;color:var(--muted);font-size:14px;line-height:1.6;word-break:keep-all;text-wrap:balance}
 .empty-day .ak-ic{width:34px;height:34px;color:var(--accent);margin-bottom:6px}
@@ -605,7 +617,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795800794';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795800837';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -773,6 +785,22 @@ const legTitle = x => x.k === 'meet' ? esc(x.title) : `${esc(x.from)} → ${esc(
 const legDesc = x => x.k === 'meet' ? esc(x.place) : `${esc(x.line)}${x.approx ? ' · 시각은 대략' : ''} · ${dur(toMin(x.e) - toMin(x.s))}`;
 const tagHtml = x => (x.tags || []).map(t => `<span class="tag ${/확인/.test(t) ? 'dash' : ''}">${esc(t)}</span>`).join('');
 
+/* 하루 시간 막대: 가로축은 실제 시각 비례(칸 수로 나누면 휘어 보임), 빠듯한 환승은 빗금 */
+function dayBar(items) {
+  const h0 = Math.min(6, Math.floor(toMin(items[0].s) / 60)), h1 = Math.max(18, Math.ceil(toMin(items[items.length - 1].e) / 60));
+  const span = (h1 - h0) * 60, pct = m => ((m - h0 * 60) / span * 100).toFixed(2);
+  const G = gaps(items);
+  const segs = items.map((x, i) => {
+    const g = G[i];
+    const gap = g && g.transfer && g.lv !== 'go' ? `<i class="seg gap" style="left:${pct(toMin(items[i - 1].e))}%;width:${(g.g / span * 100).toFixed(2)}%"></i>` : '';
+    const cls = x.k === 'meet' ? 'meet' : x.m === 'ktx' ? 'ktx' : 'move';
+    return gap + `<i class="seg ${cls}" style="left:${pct(toMin(x.s))}%;width:${Math.max(.8, (toMin(x.e) - toMin(x.s)) / span * 100).toFixed(2)}%"></i>`;
+  }).join('');
+  const ax = []; for (let h = h0; h <= h1; h += 3) ax.push(`<span style="left:${pct(h * 60)}%">${h}시</span>`);
+  return `<div class="dayline"><div class="bar">${segs}</div><div class="ax">${ax.join('')}</div>
+    <div class="lg"><span><i style="background:#7fb6e0"></i>이동</span><span><i style="background:#4f93c9"></i>KTX</span><span><i style="background:#a58ae6"></i>회의</span>${G.some(g => g && g.transfer && g.lv !== 'go') ? '<span><i style="background:var(--p-warn);outline:1px solid var(--p-warn-ink)"></i>빠듯한 환승</span>' : ''}</div></div>`;
+}
+
 /* 출장 화면(B안): 큰 숫자 3개 + 확인할 것 + 가는 길/부산에서 묶음 */
 function viewB(items, day, t) {
   const ktx = items.find(x => x.m === 'ktx');
@@ -796,6 +824,7 @@ function viewB(items, day, t) {
       <div><b class="num">${ktx ? ktx.e : last.e}</b><span>${esc(ktx ? ktx.to : last.to || '')} 도착</span></div>
       <div><b class="num">${goHome ? last.e : meets.length + '건'}</b><span>${goHome ? '집 도착' : '회의'}</span></div>
     </div>
+    ${dayBar(items)}
     ${W.map(w => `<div class="alert">${ic('alert')}<div><b>${esc(w.before.from)} 환승이 빠듯해요</b> — ${esc(gapText(w))}. 한 대 앞 열차를 타면 마음 편해요.</div></div>`).join('')}
     ${g1.length ? `<div class="grp"><div class="grp-h">${goHome ? '돌아오는 길' : '가는 길'}<span>${dur(toMin(g1[g1.length - 1].e) - toMin(g1[0].s))}</span></div>
       ${g1.map((x, i) => leg(x, i)).join('')}</div>` : ''}
