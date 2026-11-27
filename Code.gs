@@ -159,7 +159,7 @@ function events_(from, to) {
     if (skip.indexOf(name) >= 0) return;
     c.getEvents(s, e).forEach(function (x) {
       out.push({ cal: name, title: String(x.getTitle() || ''), allDay: x.isAllDayEvent(), start: x.getStartTime(), end: x.getEndTime(),
-        date: ymd_(x.getStartTime()), loc: String(x.getLocation() || ''), desc: String(x.getDescription() || '') });
+        date: ymd_(x.getStartTime()), loc: String(x.getLocation() || ''), desc: String(x.getDescription() || ''), ev: x });
     });
   });
   out.sort(function (a, b) { return a.start - b.start; });
@@ -294,7 +294,7 @@ function fillTrip_(tr, ev, trainCal) {
     var mine = own.indexOf(x.cal) >= 0, invited = attend.indexOf(x.cal) >= 0 && (x.desc + ' ' + x.title).indexOf(me) >= 0;
     if (!mine && !invited && !cityHit_(tr, x.title + ' ' + x.loc)) return;
     var at = x.title.split(/\s+@\s+/);
-    tr.days[x.date].push({ k: 'meet', s: hm_(x.start), e: hm_(x.end), title: at[0].trim(), place: shortPlace_(x.loc) || (at[1] || '').trim() || tr.dest.city });
+    tr.days[x.date].push({ k: 'meet', s: hm_(x.start), e: hm_(x.end), title: at[0].trim(), place: shortPlace_(x.loc) || (at[1] || '').trim() || tr.dest.city, att: attendees_(x) });
   });
   Object.keys(tr.days).forEach(function (d) { tr.days[d].sort(function (a, b) { return a.s < b.s ? -1 : a.s > b.s ? 1 : 0; }); });
   // 출발지: 첫날 첫 지하철의 출발역, 없으면 첫 기차가 서는 역으로 집(기흥)·숙소(마곡)를 고른다. 앱 설정에서 직접 고르면 그게 먼저
@@ -316,6 +316,16 @@ function absPeople_(x, tr, me, same, off) {
     if (k === '출장' && cityHit_(tr, rest) && !same[name]) same[name] = who;
     if (k === '휴가' && !off[name]) { who.w = mdw_(x.date) + ' ' + (rest.match(/연차|반차|반반차|휴가|경조사/) || ['휴가'])[0]; off[name] = who; }
   });
+}
+
+/** 회의 참석자: 설명의 '참석인원 : 서의성 이사, 이상준 과장' 줄 + 캘린더 초대 손님(이름, 없으면 메일 앞부분) */
+function attendees_(x) {
+  var out = [], seen = {};
+  var add = function (n) { n = String(n || '').trim(); var k = n.replace(/\s+/g, ''); if (n && !seen[k]) { seen[k] = 1; out.push(n); } };
+  var m = String(x.desc || '').match(/참석(?:인원|자)\s*[:：]\s*([^\n]+)/);
+  if (m) m[1].split(/[,，、·\/]|\s{2,}/).forEach(add);
+  try { if (x.ev && x.ev.getGuestList) x.ev.getGuestList(true).forEach(function (g) { add(g.getName() || String(g.getEmail()).split('@')[0]); }); } catch (e) {}
+  return out.slice(0, 20);
 }
 
 /* ───────── 캘린더에 넣기 ───────── */

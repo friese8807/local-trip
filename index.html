@@ -777,7 +777,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795808991';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795809088';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -818,6 +818,13 @@ const P = {
   food: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 0-3 2.5-3 6h3v12"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
 };
+/* 지하철 노선 색 (각 운영기관 공식 색) — 아이콘·시간 막대에 씀 */
+const LINE_COLOR = [[/수인|분당/, '#F5A200'], [/신분당/, '#D4003B'], [/공항/, '#0090D2'], [/GTX-?A/i, '#9A6292'], [/경의|중앙선/, '#77C4A3'], [/경춘/, '#0C8E72'], [/서해/, '#8FC31F'],
+  [/우이신설/, '#B0CE18'], [/김포/, '#A17800'], [/신림/, '#6789CA'], [/동해선/, '#0054A6'], [/김해/, '#8652A1'],
+  [/부산\s*1|^부산도시철도\s*1/, '#F06A00'], [/부산\s*2/, '#81BF48'], [/부산\s*3/, '#BB8C00'], [/부산\s*4/, '#217DCB'],
+  [/(^|\D)1호선/, '#0052A4'], [/(^|\D)2호선/, '#00A84D'], [/(^|\D)3호선/, '#EF7C1C'], [/(^|\D)4호선/, '#00A5DE'], [/(^|\D)5호선/, '#996CAC'],
+  [/(^|\D)6호선/, '#CD7C2F'], [/(^|\D)7호선/, '#747F00'], [/(^|\D)8호선/, '#E6186C'], [/(^|\D)9호선/, '#BDB092']];
+const lineColor = x => x && (x.m === 'sub' || x.m === 'gtx') ? (LINE_COLOR.find(([r]) => r.test(x.line || ''))?.[1] || (x.m === 'gtx' ? '#9A6292' : '')) : '';
 const ic = (k, cls = '') => `<svg class="ak-ic ${cls}" viewBox="0 0 24 24">${P[k] || P.walk}</svg>`;
 
 /* ── 예시 데이터 (서버 연결 전·#demo) — 12월 3일 실제 출장 일정 모양 그대로 ── */
@@ -1130,7 +1137,7 @@ function dayBar(items, day) {
     const w = Math.max(1.6, (toMin(x.e) - toMin(x.s)) / span * 100);
     const sym = x.k === 'meet' ? '💼' : x.m === 'ktx' ? '🚄' : x.m === 'sub' || x.m === 'gtx' ? '🚇' : x.m === 'taxi' ? '🚕' : '🚶';
     const lab = w >= 8 ? `<span>${sym}</span>` : '';   // 기호만, 잘리지 않을 만큼 넓은 칸에만
-    return gap + `<i class="seg ${cls}" data-leg="${day}|${i}" style="left:${pct(toMin(x.s))}%;width:${w.toFixed(2)}%">${lab}</i>`;
+    return gap + `<i class="seg ${cls}" data-leg="${day}|${i}" style="left:${pct(toMin(x.s))}%;width:${w.toFixed(2)}%${lineColor(x) ? ';background:' + lineColor(x) : ''}">${lab}</i>`;
   }).join('');
   const ax = []; for (let h = h0; h <= h1; h += 3) ax.push(`<span style="left:${pct(h * 60)}%">${h}시</span>`);
   /* 오늘이면 지금 시각 위치에 빨간 세로선 + 지난 구간은 흐리게 (1분마다 nowTick 이 옮김) */
@@ -1162,7 +1169,7 @@ function viewB(items, day, t) {
   const G = gaps(items);
   const leg = (x, i) => {
     const g = G[i]; const warn = g && g.transfer && g.lv !== 'go';
-    return `<button type="button" class="leg ${x.k === 'meet' ? 'mt' : ''} ${x.sug ? 'sug' : ''}" data-leg="${day}|${i}"><span class="mi ${x.k === 'meet' ? 'meet' : x.m}">${ic(x.k === 'meet' ? 'meet' : x.m)}</span>
+    return `<button type="button" class="leg ${x.k === 'meet' ? 'mt' : ''} ${x.sug ? 'sug' : ''}" data-leg="${day}|${i}"><span class="mi ${x.k === 'meet' ? 'meet' : x.m}" ${lineColor(x) ? `style="background:${lineColor(x)};color:#fff"` : ''}>${ic(x.k === 'meet' ? 'meet' : x.m)}</span>
       <span class="bd2"><span class="ti">${x.sug ? '<span class="tag vio">추천</span> ' : ''}${legTitle(x)}</span><span class="ds">${x.k === 'meet' ? esc(x.place) : esc([x.line, ...(x.tags || [])].join(' · '))}</span>
       ${warn ? `<span class="tags"><span class="tag ${g.lv}">${esc(gapText(g))}</span></span>` : ''}</span>
       <span class="tt">${x.approx ? '~' : ''}${x.s}<small>${x.e}</small></span><span class="cv">›</span></button>`;
@@ -1265,13 +1272,13 @@ function legSheet(key) {
   const name = meet ? x.title : `${x.from} → ${x.to}`;
   const q = encodeURIComponent(meet ? x.place : x.m === 'ktx' ? x.to + '역' : x.to + (x.m === 'sub' || x.m === 'gtx' ? '역' : ''));
   const rows = [['날짜', `${md(day)}(${wd(day)})`], ['시간', `${x.approx ? '약 ' : ''}${x.s} – ${x.e} · ${dur(len)}`],
-    ...(meet ? [['장소', x.place]] : [['구간', `${x.from} → ${x.to}`], ['수단', `${modeName[x.m] || ''} · ${x.line}`]]),
+    ...(meet ? [['장소', x.place], ...(x.att?.length ? [['참석자', `${x.att.join(', ')} (${x.att.length}명)`]] : [])] : [['구간', `${x.from} → ${x.to}`], ['수단', `${modeName[x.m] || ''} · ${x.line}`]]),
     ...(x.car ? [['좌석', `${x.car}호차 ${x.seat}`]] : []), ...((x.tags || []).length && !x.car ? [['메모', x.tags.join(' · ')]] : [])];
   /* 앞뒤 일정: 위아래 목록 대신 가운데 지금 일정 + 좌우 화살표, 옆에 작게 앞/다음 (시트에서 좌우로 밀어도 넘어감) */
   const nm = y => esc(y.k === 'meet' ? y.title : y.from + ' → ' + y.to);
   const arrow = (y, d) => `<button type="button" class="la ${d}" ${y ? `data-leg="${day}|${items.indexOf(y)}"` : 'disabled'} aria-label="${d === 'l' ? '앞 일정' : '다음 일정'}">${d === 'l' ? '‹' : '›'}</button>`;
   const top = `<div class="lnavB">${arrow(prev, 'l')}<div class="lstrip">${prev ? `<button type="button" class="ls p" data-leg="${day}|${i - 1}"><small>앞</small><b>${prev.s}</b><span>${nm(prev)}</span></button>` : '<span class="ls p none"></span>'}
-        <div class="ls c"><small>${meet ? '회의' : modeName[x.m] || '이동'} · ${i + 1}/${items.length}</small><b>${x.s}–${x.e}</b><span>${esc(name)}</span></div>
+        <div class="ls c" ${lineColor(x) ? `style="box-shadow:inset 0 4px 0 ${lineColor(x)}"` : ''}><small>${meet ? '회의' : modeName[x.m] || '이동'} · ${i + 1}/${items.length}</small><b>${x.s}–${x.e}</b><span>${esc(name)}</span></div>
         ${next ? `<button type="button" class="ls n" data-leg="${day}|${i + 1}"><small>다음</small><b>${next.s}</b><span>${nm(next)}</span></button>` : '<span class="ls n none"></span>'}</div>${arrow(next, 'r')}</div>`;
   b.innerHTML = `${top}
     ${x.m === 'ktx' ? ticket(x) : ''}
