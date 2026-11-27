@@ -22,6 +22,7 @@ function pill(p, s, warn) {
 }
 const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const dur = n => n >= 60 ? `${Math.floor(n / 60)}시간${n % 60 ? " " + (n % 60) + "분" : ""}` : `${n}분`;
+const plug = k => /산천|이음|청룡|SRT/.test(k.line || "") ? " 🔌" : "";   // 콘센트 있는 자리 (앱과 같은 기준)
 const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 
 /* 자료: 서버에서 새로 받고, 실패하면 마지막 값을 '오프라인'으로 */
@@ -55,7 +56,7 @@ function small(w, d) {
   txt(w, k.s, 32, C.ink, "rb", 0.5);
   txt(w, `${k.from} → ${k.to}`, 13, C.ink, "b");
   w.addSpacer();
-  const p = hstack(w); if (k.car) { pill(p, `${k.car}호차 ${k.seat}`); p.addSpacer(4); } if (k.dir) pill(p, (k.dir === "역방향" ? "⇠ " : "⇢ ") + k.dir, k.dir === "역방향");
+  const p = hstack(w); if (k.car) { pill(p, `${k.car}호차 ${k.seat}${plug(k)}`); p.addSpacer(4); } if (k.dir) pill(p, (k.dir === "역방향" ? "⇠ " : "⇢ ") + k.dir, k.dir === "역방향");
 }
 function medium(w, d, big) {
   const k = d.train, t = d.trip;
@@ -70,7 +71,7 @@ function medium(w, d, big) {
   const b = vstack(r); txt(b, k.e, 32, C.ink, "rb", 0.5); const bt = txt(b, k.to, 13, C.ink, "b"); bt.rightAlignText();
   w.addSpacer(8);
   const p = hstack(w); pill(p, k.line); p.addSpacer(4);
-  if (k.car) { pill(p, `${k.car}호차 ${k.seat}`); p.addSpacer(4); }
+  if (k.car) { pill(p, `${k.car}호차 ${k.seat}${plug(k)}`); p.addSpacer(4); }
   if (k.dir) { pill(p, (k.dir === "역방향" ? "⇠ " : "⇢ ") + k.dir, k.dir === "역방향"); p.addSpacer(4); }
   if (!big && nextLine(d)) pill(p, nextLine(d));
   if (big) {
