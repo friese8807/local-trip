@@ -738,7 +738,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795806690';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795806996';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -929,7 +929,9 @@ function header() {
 }
 
 /* ── 출장 탭 ── */
-function curDay(t) { const ds = daysOf(t); return ds.includes(S.day) ? S.day : ds[0]; }
+/* 보여 줄 날: 고른 날 → 오늘이 출장 중이면 오늘 → 아직 안 왔으면 첫날, 다 지났으면 마지막 날 */
+function curDay(t) { const ds = daysOf(t), td = S.data?.today || AppKit.kstDate();
+  if (ds.includes(S.day)) return S.day; if (ds.includes(td)) return td; return td > ds[ds.length - 1] ? ds[ds.length - 1] : ds[0]; }
 
 /* 위쪽 왼쪽: 출장 달력 — 출장 기간을 띠로 칠하고, 회의 있는 날은 점, 고른 날은 진하게. 출장 날을 누르면 그날로 */
 function miniCal(t, day) {

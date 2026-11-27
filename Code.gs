@@ -137,11 +137,16 @@ function events_(from, to) {
   return out;
 }
 
-var TRAIN_RE = /^((?:KTX|SRT|ITX|무궁화|새마을)[^(]*?)\s*\(\s*([^→)]+?)\s*→\s*([^)]+?)\s*\)\s*(?:@\s*(.*))?$/;
+var TRAIN_RE = /^((?:KTX|SRT|ITX|무궁화|새마을)[^(→]*?)\s*\(\s*([^→)]+?)\s*→\s*([^)]+?)\s*\)\s*(?:@\s*(.*))?$/;
+var TRAIN_RE2 = /^((?:KTX|SRT|ITX|무궁화|새마을)(?:-[^\s]+)?\s*\d{1,5})\s+([^\s→]+)\s*→\s*([^\s@(]+)\s*(?:@\s*(.*))?$/;
 
 function parseTrain_(x) {
-  var m = x.title.match(TRAIN_RE); if (!m) return null;
-  var seat = (m[4] || '').trim(), car = (seat.match(/(\d+)\s*호차/) || [])[1] || '', st = seat.replace(/.*호차\s*/, '').replace(/\s*\(.*$/, '').trim();
+  var m = x.title.match(TRAIN_RE) || x.title.match(TRAIN_RE2); if (!m) return null;
+  var seat = (m[4] || '').trim();
+  // 제목에 좌석이 없으면 설명 "KTX 018, 5호차 (일반실) 10B (순방향)" 에서
+  if (!seat && x.desc) { var dm = String(x.desc).match(/(\d+)\s*호차\s*(?:\([^)]*\))?\s*([0-9]+[A-D])\s*(\((?:순|역)방향\))?/); if (dm) seat = dm[1] + '호차 ' + dm[2] + (dm[3] ? ' ' + dm[3] : ''); }
+  else if (x.desc && !/방향/.test(seat)) { var dd = String(x.desc).match(/\((순|역)방향\)/); if (dd) seat += ' (' + dd[1] + '방향)'; }
+  var car = (seat.match(/(\d+)\s*호차/) || [])[1] || '', st = seat.replace(/.*호차\s*/, '').replace(/\s*\(.*$/, '').trim();
   var extra = (seat.match(/\(([^)]*)\)/) || [])[1] || '';
   return { k: 'move', m: 'ktx', s: hm_(x.start), e: hm_(x.end), from: m[2].trim(), to: m[3].trim(), line: m[1].trim(),
     no: (m[1].match(/(\d{2,5})\s*$/) || [])[1] || '', car: car, seat: car ? st.split(/\s+/)[0] : '',
@@ -189,8 +194,47 @@ function findTrips_(ev, today) {
     var cityInfo = CITY[t.to] || [t.to, ''];
     trips.push({ id: 't' + t.date.replace(/-/g, ''), from: t.date, to: to, dest: { city: cityInfo[0], region: cityInfo[1], station: t.to } });
   });
+  // 휴가&출장 캘린더의 내 출장 기간, 업무할일의 '[출장] 도시' 종일 일정 → 기차 출장의 기간을 늘리거나, 기차가 없으면 출장을 새로 만든다
+  periods_(ev, trainCal).forEach(function (p) {
+    var hit = trips.filter(function (tr) { return tr.from <= p.to && tr.to >= p.from; })[0];
+    if (hit) { if (p.from < hit.from) hit.from = p.from; if (p.to > hit.to) hit.to = p.to; if (!hit.place && p.place) hit.place = p.place; return; }
+    var c = cityOf_(p.place); if (!c) return;
+    trips.push({ id: 't' + p.from.replace(/-/g, ''), from: p.from, to: p.to, place: p.place, dest: { city: c[0], region: c[1], station: c[2] } });
+  });
+  trips.sort(function (a, b) { return a.from < b.from ? -1 : 1; });
   trips.forEach(function (tr) { fillTrip_(tr, ev, trainCal); });
   return trips;
+}
+
+/* 기관·글 → [도시, 지역, 역] (휴가&출장 글에는 '해양수산부(별관)'처럼 도시가 없을 때가 많다) */
+var ORG_CITY = [[/해양수산부|해수부|국립해양조사원|해양조사원|해양과학기술원|KIOST|해양환경공단|부산/, '부산'], [/세종|행정안전부|행안부|국토교통부|국토부/, '세종'],
+  [/대전/, '대전'], [/목포/, '목포'], [/여수/, '여수'], [/군산|새만금/, '군산'], [/울산/, '울산'], [/포항/, '포항'], [/광주/, '광주'], [/강릉/, '강릉'], [/창원|마산/, '창원'], [/대구/, '대구']];
+var CITY_ST = { 부산: '부산', 세종: '오송', 대전: '대전', 목포: '목포', 여수: '여수엑스포', 군산: '익산', 울산: '울산', 포항: '포항', 광주: '광주송정', 강릉: '강릉', 창원: '창원중앙', 대구: '동대구' };
+function cityOf_(txt) {
+  for (var i = 0; i < ORG_CITY.length; i++) if (ORG_CITY[i][0].test(txt || '')) { var c = ORG_CITY[i][1], st = CITY_ST[c]; return [c, (CITY[st] || [c, ''])[1], st]; }
+  return null;
+}
+/** 내 출장 기간들: 휴가&출장 설명의 "…/(이사) 서의성 : 해양수산부(별관)(11/27~11/29)_목적" 과 업무할일의 "[출장] 부산" 종일 일정 */
+function periods_(ev, trainCal) {
+  var me = cfg_('ME'), absCal = cfg_('ABS_CAL'), out = [], seen = {};
+  ev.forEach(function (x) {
+    if (x.cal === absCal) {
+      String(x.desc).split(/\n/).forEach(function (line) {
+        var m = line.match(/^\s*[^/]+\/\([^)]+\)\s*(\S+)\s*:\s*(.*)$/); if (!m || m[1] !== me) return;
+        var rest = m[2], pd = rest.match(/\((\d{1,2})\/(\d{1,2})~(\d{1,2})\/(\d{1,2})\)/); if (!pd || /휴가|연차|반차/.test(rest)) return;
+        var y = +x.date.slice(0, 4), f = y + '-' + ('0' + pd[1]).slice(-2) + '-' + ('0' + pd[2]).slice(-2), t = (+pd[3] < +pd[1] ? y + 1 : y) + '-' + ('0' + pd[3]).slice(-2) + '-' + ('0' + pd[4]).slice(-2);
+        if (+pd[1] === 12 && +x.date.slice(5, 7) === 1) f = (y - 1) + f.slice(4);
+        var place = rest.split('_')[0].replace(/\(\d{1,2}\/\d{1,2}~\d{1,2}\/\d{1,2}\)/, '').trim(), k = f + t + place;
+        if (!seen[k]) { seen[k] = 1; out.push({ from: f, to: t, place: place }); }
+      });
+    }
+    if (x.cal === trainCal && x.allDay) {
+      var mm = x.title.match(/^\[출장\]\s*(.+)$/); if (!mm) return;
+      var end = ymd_(new Date(x.end.getTime() - 864e5));   // 종일 일정 끝은 다음 날 0시
+      out.push({ from: x.date, to: end < x.date ? x.date : end, place: mm[1].trim() });
+    }
+  });
+  return out;
 }
 
 function cityHit_(tr, s) {
@@ -284,7 +328,7 @@ function trainAlerts() {
   var from = new Date(now.getTime() - 3 * 3600e3), to = new Date(now.getTime() + 30 * 60e3);
   cal.getEvents(from, to).forEach(function (x) {
     if (x.isAllDayEvent()) return;
-    var t = parseTrain_({ title: String(x.getTitle() || ''), start: x.getStartTime(), end: x.getEndTime() }); if (!t) return;
+    var t = parseTrain_({ title: String(x.getTitle() || ''), desc: String(x.getDescription() || ''), start: x.getStartTime(), end: x.getEndTime() }); if (!t) return;
     var tg = t.tags.join(' '), dir = /역방향/.test(tg) ? '역방향' : (/순방향/.test(tg) || /산천/.test(t.line)) ? '순방향' : '';
     var seat = (t.car ? t.car + '호차 ' + t.seat : '') + (dir ? ' · ' + dir : '');
     [['dep', x.getStartTime(), '🚄 ' + t.line + ' 출발 5분 전', t.s + ' ' + t.from + ' → ' + t.to + (seat ? ' · ' + seat : '')],
