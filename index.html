@@ -778,7 +778,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795809206';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795809233';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1116,8 +1116,11 @@ function miniMap(from, to) {
 }
 /* 좌석 방향: 일정에 '순방향'·'역방향'이 적혀 있으면 그대로, KTX-산천은 순방향, 그 밖은 '확인 필요' */
 const seatDir = k => { const s = (k.tags || []).join(' '); return /역방향/.test(s) ? '역방향' : /순방향/.test(s) || /산천/.test(k.line || '') ? '순방향' : ''; };   // KTX-산천은 모든 좌석이 순방향 (사용자 확인)
-/* 콘센트 있는 자리: KTX-산천은 모든 자리(서이사님 확인), 이음·청룡·SRT도 모든 자리. 구형 KTX는 자리마다 달라 아직 표시 안 함 */
-const plugOf = k => /산천|이음|청룡|SRT/.test(k.line || '');
+/* 콘센트 있는 자리: KTX-산천은 모든 자리, 이음·청룡·SRT도 모든 자리.
+   구형 KTX는 1·3·5·7·10·12·14·15번 줄의 창가(A·D) 자리에만 (서이사님 확인) */
+const KTX1_PLUG_ROWS = [1, 3, 5, 7, 10, 12, 14, 15];
+const plugOf = k => { if (/산천|이음|청룡|SRT/.test(k.line || '')) return true;
+  const m = String(k.seat || '').match(/^(\d+)([A-D])$/i); return !!(/^KTX/.test(k.line || '') && m && KTX1_PLUG_ROWS.includes(+m[1]) && /[AD]/i.test(m[2])); };
 function ticket(k) {
   const dir = seatDir(k), plug = plugOf(k);
   return `<div class="ticket">${miniMap(k.from, k.to)}<div class="tp"><div class="tn"><span>${esc(k.line)}</span></div>

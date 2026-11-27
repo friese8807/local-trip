@@ -22,7 +22,10 @@ function pill(p, s, warn) {
 }
 const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const dur = n => n >= 60 ? `${Math.floor(n / 60)}시간${n % 60 ? " " + (n % 60) + "분" : ""}` : `${n}분`;
-const plug = k => /산천|이음|청룡|SRT/.test(k.line || "") ? " 🔌" : "";   // 콘센트 있는 자리 (앱과 같은 기준)
+// 콘센트 있는 자리 (앱과 같은 기준): 산천·이음·청룡·SRT 모든 자리, 구형 KTX는 1·3·5·7·10·12·14·15번 줄 A·D
+const plug = k => { if (/산천|이음|청룡|SRT/.test(k.line || "")) return " 🔌";
+  const m = String(k.seat || "").match(/^(\d+)([A-D])$/i);
+  return /^KTX/.test(k.line || "") && m && [1, 3, 5, 7, 10, 12, 14, 15].includes(+m[1]) && /[AD]/i.test(m[2]) ? " 🔌" : ""; };
 const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 
 /* 자료: 서버에서 새로 받고, 실패하면 마지막 값을 '오프라인'으로 */
