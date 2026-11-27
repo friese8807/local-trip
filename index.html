@@ -448,6 +448,7 @@ a.btn{text-decoration:none}
 .ls.none{visibility:hidden}
 .dayline .seg{display:flex;align-items:center;justify-content:center;overflow:hidden}
 .dayline .seg span{font-style:normal;font-size:10.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;text-shadow:0 1px 1px rgba(0,0,0,.25);pointer-events:none}
+.ak-sheet.legfix{height:80%}.ak-sheet.legfix .body{flex:1}
 </style>
 </head>
 <body>
@@ -774,7 +775,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795808487';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795808710';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -874,8 +875,10 @@ const DEST = {
 const originOf = t => { const o = LS.get('origin', 'auto'); return o === 'auto' ? (t.origin || '기흥') : o; };
 /* 집·숙소 → 기차역 지하철 소요 시간 (카카오맵 대중교통 길찾기 기준, 2026-11 확인) */
 const HOME_RT = {
-  기흥: { st: '기흥역 수인분당선', xy: '37.2754972009506,127.115955078051', to: { 동탄: 22, 수서: 38, 서울: 49, 광명: 61 } },
-  마곡: { st: '마곡나루역 9호선', xy: '37.5667126094974,126.827420928424', to: { 서울: 26, 용산: 27, 광명: 43, 수서: 55, 동탄: 72 } },
+  기흥: { name: '기흥', st: '기흥역 수인분당선', xy: '37.2754972009506,127.115955078051', to: { 동탄: 22, 수서: 38, 서울: 49, 광명: 61 } },
+  /* 주중 숙소에서는 양천향교역(9호선)에서 탄다 — 서울역은 마곡나루에서 공항철도로 갈아탐 (카카오맵: 양천향교→마곡나루 3분, →서울역 30분) */
+  마곡: { name: '양천향교', st: '양천향교역 9호선', xy: '37.5680808809647,126.841978835328', to: { 서울: 30, 용산: 35, 광명: 60, 수서: 71, 동탄: 75 },
+    via: { 서울: { st: '마곡나루', a: [3, '9호선'], b: '공항철도', walk: 5 } } },
 };
 const ST_PT = { 동탄: '37.19994276094583,127.0957376046916', 수서: '37.48549612670822,127.10437056849396', 서울: '37.55406888733184,126.97070335253385',
   광명: '37.416196233927124,126.88468123606266', 용산: '37.5300763645794,126.964824061815' };
@@ -887,20 +890,25 @@ function withSug(t, day, items) {
   const out = items.slice(), home = Object.keys(o.to);
   const k1 = items.find(x => x.m === 'ktx' && home.includes(x.from));
   if (k1 && !items.some(x => (x.m === 'sub' || x.m === 'gtx') && toMin(x.s) < toMin(k1.s))) {
-    const d = o.to[k1.from], leave = Math.floor((toMin(k1.s) - 25 - d) / 5) * 5;
-    out.splice(out.indexOf(k1), 0, { k: 'move', m: 'sub', sug: true, s: hhmm(leave), e: hhmm(leave + d), from: originOf(t), to: k1.from, line: '추천 · 카카오맵 기준 약 ' + d + '분', approx: true,
-      tags: ['기차 ' + (toMin(k1.s) - leave - d) + '분 전 도착'], link: kakaoRoute(o.st, o.xy, k1.from + '역', ST_PT[k1.from] || '') });
+    const d = o.to[k1.from], leave = Math.floor((toMin(k1.s) - 25 - d) / 5) * 5, v = o.via?.[k1.from];
+    const link = kakaoRoute(o.st, o.xy, k1.from + '역', ST_PT[k1.from] || ''), tg = '기차 ' + (toMin(k1.s) - leave - d) + '분 전 도착';
+    const legs = v ? [{ s: leave, e: leave + v.a[0], from: o.name, to: v.st, line: v.a[1], tags: ['갈아타기 ' + v.walk + '분'] },
+        { s: leave + v.a[0] + v.walk, e: leave + d, from: v.st, to: k1.from, line: v.b, tags: [tg] }]
+      : [{ s: leave, e: leave + d, from: o.name, to: k1.from, line: '카카오맵 기준 약 ' + d + '분', tags: [tg] }];
+    out.splice(out.indexOf(k1), 0, ...legs.map(l => ({ k: 'move', m: 'sub', sug: true, approx: true, link, ...l, s: hhmm(l.s), e: hhmm(l.e) })));
   }
   const k2 = items.slice().reverse().find(x => x.m === 'ktx' && home.includes(x.to));
   if (k2 && !items.some(x => (x.m === 'sub' || x.m === 'gtx') && toMin(x.s) > toMin(k2.s))) {
-    const d = o.to[k2.to], leave = Math.ceil((toMin(k2.e) + 10) / 5) * 5;
-    out.splice(out.indexOf(k2) + 1, 0, { k: 'move', m: 'sub', sug: true, s: hhmm(leave), e: hhmm(leave + d), from: k2.to, to: originOf(t), line: '추천 · 카카오맵 기준 약 ' + d + '분', approx: true,
-      tags: ['내리고 ' + (leave - toMin(k2.e)) + '분 뒤'], link: kakaoRoute(k2.to + '역', ST_PT[k2.to] || '', o.st, o.xy) });
+    const d = o.to[k2.to], leave = Math.ceil((toMin(k2.e) + 10) / 5) * 5, v = o.via?.[k2.to];
+    const link = kakaoRoute(k2.to + '역', ST_PT[k2.to] || '', o.st, o.xy), tg = '내리고 ' + (leave - toMin(k2.e)) + '분 뒤';
+    const legs = v ? [{ s: leave, e: leave + d - v.a[0] - v.walk, from: k2.to, to: v.st, line: v.b, tags: [tg] },
+        { s: leave + d - v.a[0], e: leave + d, from: v.st, to: o.name, line: v.a[1], tags: ['갈아타기 ' + v.walk + '분'] }]
+      : [{ s: leave, e: leave + d, from: k2.to, to: o.name, line: '카카오맵 기준 약 ' + d + '분', tags: [tg] }];
+    out.splice(out.indexOf(k2) + 1, 0, ...legs.map(l => ({ k: 'move', m: 'sub', sug: true, approx: true, link, ...l, s: hhmm(l.s), e: hhmm(l.e) })));
   }
   return out;
 }
 /* 추천 구간을 지금 쓰는 제목 모양으로 캘린더에 */
-const sugTitle = x => `[지하철] ${x.from}(${+x.s.slice(0, 2)}:${x.s.slice(3)}경) → ${x.to}(${+x.e.slice(0, 2)}:${x.e.slice(3)}경)`;
 
 /* ── 시간·날짜 도우미 ── */
 const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -1178,7 +1186,7 @@ function viewB(items, day, t) {
     </div>
     ${ktx ? `<div role="button" tabindex="0" data-leg="${day}|${items.indexOf(ktx)}" class="tk-wrap">${ticket(ktx)}</div>` : ''}${dayBar(items, day)}
     ${W.map(w => `<div class="alert">${ic('alert')}<div><b>${esc(w.before.from)} 환승이 빠듯해요</b> — ${esc(gapText(w))}. 한 대 앞 열차를 타면 마음 편해요.</div></div>`).join('')}
-    ${g1.length ? `<div class="grp"><div class="grp-h">${goHome ? '돌아오는 길' : '가는 길'}<span>${dur(toMin(g1[g1.length - 1].e) - toMin(g1[0].s))}</span></div>
+    ${g1.length ? `<div class="grp"><div class="grp-h">${goHome && day !== t.from ? '돌아오는 길' : goHome ? '오가는 길' : '가는 길'}<span>${dur(toMin(g1[g1.length - 1].e) - toMin(g1[0].s))}</span></div>
       ${list(g1, 0)}</div>` : ''}
     ${g2.length ? `<div class="grp"><div class="grp-h">${esc(t.dest?.city || '현지')}에서<span>회의 ${meets.length}건</span></div>${g1.length ? idle(firstMeet) : ''}${list(g2, firstMeet)}</div>` : ''}`;
 }
@@ -1267,6 +1275,7 @@ function legSheet(key) {
     ${x.m === 'ktx' ? '<a class="btn ghost" href="https://www.letskorail.com/" target="_blank" rel="noopener">코레일 예매 확인</a>' : ''}
 `;
   b.dataset.legPrev = prev ? `${day}|${i - 1}` : ''; b.dataset.legNext = next ? `${day}|${i + 1}` : '';
+  document.getElementById('sheet').classList.add('legfix');   // 앞뒤로 넘겨도 시트 높이 그대로
   b.scrollTop = 0; if (!sheet.isOpen) sheet.open();
   liveStart();
 }
@@ -1294,6 +1303,7 @@ async function liveStart() {
   if (sheet.isOpen && document.getElementById('live')) liveTm = setTimeout(liveStart, 20000);
 }
 function openSheet(kind) {
+  document.getElementById('sheet').classList.remove('legfix');
   const d = V(), t = d.trip, b = document.getElementById('sheetBody');
   if (kind === 'cal') {
     const nNew = (d.cal || []).filter(c => !c.has).length;
@@ -1449,11 +1459,15 @@ document.addEventListener('click', async e => {
     await refresh(); if (S.data) { AppKit.toast('서버를 연결했어요'); tabs.go('plan'); } return; }
   if (el.id === 'disconnect') { if (!AppKit.sure(el, '정말 끊을까요?')) return; LS.del('srv'); LS.del('tok'); LS.del('data'); S.data = null; S.sig = ''; S.demo = true; S.tripId = ''; await refresh(); AppKit.toast('연결을 끊었어요. 예시로 보여 드려요'); return tabs.go('set'); }
   const act = el.dataset.do;
-  if (act === 'sugcal') { el.disabled = true; const t = V().trip, day = el.dataset.sday, x = withSug(t, day, t.days[day] || [])[+el.dataset.i]; if (!x) return;
-    const r = await api('calendar', { events: [{ title: sugTitle(x), date: day, s: x.s, e: x.e, location: `${x.from} -> ${x.to}` }] }).catch(e => { AppKit.toast(e.message); return null; });
+  if (act === 'sugcal') { el.disabled = true; const t = V().trip, day = el.dataset.sday, all = withSug(t, day, t.days[day] || []), i = +el.dataset.i; if (!all[i]) return;
+    /* 갈아타는 추천(양천향교→마곡나루→서울)은 이어진 추천 구간을 한 일정으로: "[지하철] 양천향교(7:30경) → 마곡나루(7:33경) → 서울(8:00경)" */
+    let a = i, z = i; while (all[a - 1]?.sug && all[a - 1].to === all[a].from) a--; while (all[z + 1]?.sug && all[z + 1].from === all[z].to) z++;
+    const run = all.slice(a, z + 1), tm = s => `${+s.slice(0, 2)}:${s.slice(3)}경`;
+    const title = '[지하철] ' + [`${run[0].from}(${tm(run[0].s)})`, ...run.map(x => `${x.to}(${tm(x.e)})`)].join(' → ');
+    const r = await api('calendar', { events: [{ title, date: day, s: run[0].s, e: run[run.length - 1].e, location: `${run[0].from} -> ${run[run.length - 1].to}` }] }).catch(e => { AppKit.toast(e.message); return null; });
     sheet.close(); if (!r) return;
-    t.days[day].push({ ...x, sug: false, line: '지하철', tags: [] }); t.days[day].sort((a, b) => a.s < b.s ? -1 : 1); LS.set('data', S.data); tabs.redraw();
-    return AppKit.toast(S.demo || r.made ? `캘린더에 넣었어요 · ${sugTitle(x)}` : '이미 캘린더에 있어요'); }
+    run.forEach(x => t.days[day].push({ ...x, sug: false, line: x.line.replace(/^카카오맵 기준 약 \d+분$/, '') || '지하철', tags: [] })); t.days[day].sort((p, q) => p.s < q.s ? -1 : 1); LS.set('data', S.data); tabs.redraw();
+    return AppKit.toast(S.demo || r.made ? `캘린더에 넣었어요 · ${title}` : '이미 캘린더에 있어요'); }
   if (act === 'cal') { el.disabled = true; const v = V(), news = v.cal.filter(c => !c.has && c.date);
     const r = await api('calendar', { events: news.map(c => ({ title: c.title, date: c.date, s: c.s, e: c.e })) }).catch(e => { AppKit.toast(e.message); return null; });
     sheet.close(); if (!r) return; AppKit.toast(S.demo ? '캘린더에 넣었어요' : `캘린더에 ${r.made}건 넣었어요${r.skipped ? ` · ${r.skipped}건은 이미 있어요` : ''}`); v.cal.forEach(c => c.has = true); LS.set('data', S.data); tabs.redraw(); }
