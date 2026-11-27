@@ -18,6 +18,8 @@ var DEF = {
   ABS_CAL: '해양사업본부(휴가&출장)',
   ME: '서의성',
   SKIP_CALS: '개인할일,캠핑관련,가족할일,캠핑 & 골프',
+  OWN_CALS: '업무할일,서의성',                          // 출장 날의 시간 일정은 모두 가져옴
+  ATTEND_CALS: '해양사업본부(SI팀),해양사업본부(공통)',   // 참석자(설명·제목)에 ME 가 있으면 가져옴
   ALARM_MIN: '30',
 };
 /* 수도권 쪽 역 — 여기서 떠나면 '가는 기차', 여기로 오면 '오는 기차' */
@@ -96,7 +98,7 @@ function load_() {
   var trips = findTrips_(ev, today);
   var next = trips.filter(function (t) { return t.to >= today; })[0] || null;
   var past = trips.filter(function (t) { return t.to < today; }).reverse();
-  var history = (next ? [next] : []).concat(past).slice(0, 30).map(function (t) {
+  var history = (next ? [next] : []).concat(past).slice(0, 60).map(function (t) {
     var meets = [], trains = [];
     Object.keys(t.days).forEach(function (d) { t.days[d].forEach(function (x) { if (x.k === 'meet') meets.push(x); if (x.m === 'ktx') trains.push(x.no || x.line); }); });
     return { id: t.id, city: t.dest.city, from: t.from, to: t.to, soon: t === next,
@@ -107,7 +109,7 @@ function load_() {
   var months = [];
   for (var i = 4; i >= -1; i--) {   // 지난 넉 달 + 이번 달 + 다음 달
     var m = monthShift_(today.slice(0, 7), -i);
-    months.push({ m: (+m.slice(5)) + '월', n: trips.filter(function (t) { return t.from.slice(0, 7) === m; }).length });
+    months.push({ ym: m, m: (+m.slice(5)) + '월', n: trips.filter(function (t) { return t.from.slice(0, 7) === m; }).length });
   }
   return { today: today, trip: next, trips: trips.slice(-40), history: history, monthly: months, at: new Date().toISOString() };
 }
@@ -193,6 +195,7 @@ function shortPlace_(p) { return String(p || '').split(/,|\s{2,}/)[0].replace(/\
 
 function fillTrip_(tr, ev, trainCal) {
   var absCal = cfg_('ABS_CAL'), me = cfg_('ME');
+  var own = cfg_('OWN_CALS').split(','), attend = cfg_('ATTEND_CALS').split(',');
   tr.days = {}; tr.cal = []; tr.origin = '';
   for (var d = tr.from; d <= tr.to; d = addDays_(d, 1)) tr.days[d] = [];
   var same = {}, off = {};
@@ -207,14 +210,18 @@ function fillTrip_(tr, ev, trainCal) {
     }
     if (x.cal === absCal) { absPeople_(x, tr, me, same, off); return; }
     if (x.allDay) return;
-    var txt = x.title + ' ' + x.loc;
-    if (!cityHit_(tr, txt)) return;
     if (/^\[(지하철|전철|GTX|버스)\]|^(KTX|SRT)/.test(x.title)) return;
+    // 내 캘린더(업무할일·서의성)는 출장 날 일정 모두, 본부 캘린더(해양SI·공통)는 참석자에 내 이름이 있으면, 그 밖은 출장지 이름이 있으면
+    var mine = own.indexOf(x.cal) >= 0, invited = attend.indexOf(x.cal) >= 0 && (x.desc + ' ' + x.title).indexOf(me) >= 0;
+    if (!mine && !invited && !cityHit_(tr, x.title + ' ' + x.loc)) return;
     var at = x.title.split(/\s+@\s+/);
     tr.days[x.date].push({ k: 'meet', s: hm_(x.start), e: hm_(x.end), title: at[0].trim(), place: shortPlace_(x.loc) || (at[1] || '').trim() || tr.dest.city });
   });
   Object.keys(tr.days).forEach(function (d) { tr.days[d].sort(function (a, b) { return a.s < b.s ? -1 : a.s > b.s ? 1 : 0; }); });
-  if (!tr.origin) { var w = new Date(tr.from + 'T00:00:00+09:00').getUTCDay(); tr.origin = w === 0 || w === 6 || w === 5 ? '기흥' : '마곡'; }
+  // 출발지: 첫날 첫 지하철의 출발역, 없으면 첫 기차가 서는 역으로 집(기흥)·숙소(마곡)를 고른다. 앱 설정에서 직접 고르면 그게 먼저
+  if (!tr.origin) { var k0 = (tr.days[tr.from] || []).filter(function (y) { return y.m === 'ktx'; })[0];
+    tr.origin = k0 ? (/^(동탄|수서|평택지제|수원)/.test(k0.from) ? '기흥' : '마곡') : (new Date(tr.from + 'T12:00:00+09:00').getUTCDay() % 6 === 0 ? '기흥' : '마곡'); }
+  if (tr.origin === '구성' || tr.origin === '기흥역') tr.origin = '기흥';
   tr.mates = { same: Object.keys(same).map(function (k) { return same[k]; }), off: Object.keys(off).map(function (k) { return off[k]; }) };
   tr.project = '';
 }
