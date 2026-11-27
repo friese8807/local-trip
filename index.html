@@ -449,6 +449,8 @@ a.btn{text-decoration:none}
 .dayline .seg{display:flex;align-items:center;justify-content:center;overflow:hidden}
 .dayline .seg span{font-style:normal;font-size:10.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;text-shadow:0 1px 1px rgba(0,0,0,.25);pointer-events:none}
 .ak-sheet.legfix{height:80%}.ak-sheet.legfix .body{flex:1}
+.wg-steps{margin:8px 0 0;padding-left:20px;font-size:13.5px;line-height:1.6}.wg-steps li{margin:4px 0}.wg-steps a{color:var(--accent);font-weight:700;text-decoration:none}
+.wg-note{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -775,7 +777,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795808710';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795808991';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1124,11 +1126,10 @@ function dayBar(items, day) {
     const g = G[i];
     const gap = g && g.transfer && g.lv !== 'go' ? `<i class="seg gap" style="left:${pct(toMin(items[i - 1].e))}%;width:${(g.g / span * 100).toFixed(2)}%"></i>` : '';
     const cls = x.k === 'meet' ? 'meet' : x.m === 'ktx' ? 'ktx' : 'move';
-    /* 긴 칸에는 글자(넓으면 '🚄 KTX 123'), 조금 넓으면 기호만 */
+    /* 넓은 칸에만 기호 (🚄 기차 · 💼 회의 · 🚇 지하철) */
     const w = Math.max(1.6, (toMin(x.e) - toMin(x.s)) / span * 100);
     const sym = x.k === 'meet' ? '💼' : x.m === 'ktx' ? '🚄' : x.m === 'sub' || x.m === 'gtx' ? '🚇' : x.m === 'taxi' ? '🚕' : '🚶';
-    const word = x.k === 'meet' ? x.title.replace(/^\[[^\]]*\]\s*/, '') : x.m === 'ktx' ? (x.line || 'KTX').replace(/^KTX-산천/, '산천') : (x.line || '');
-    const lab = w >= 16 ? `<span>${sym} ${esc(word)}</span>` : w >= 6 ? `<span>${sym}</span>` : '';
+    const lab = w >= 8 ? `<span>${sym}</span>` : '';   // 기호만, 잘리지 않을 만큼 넓은 칸에만
     return gap + `<i class="seg ${cls}" data-leg="${day}|${i}" style="left:${pct(toMin(x.s))}%;width:${w.toFixed(2)}%">${lab}</i>`;
   }).join('');
   const ax = []; for (let h = h0; h <= h1; h += 3) ax.push(`<span style="left:${pct(h * 60)}%">${h}시</span>`);
@@ -1242,6 +1243,15 @@ function renderSet(sc) {
     <div class="card"><h2>기차 알림</h2><p>캘린더 기차표 기준으로 <b>출발 5분 전</b>과 <b>도착 5분 전</b>에 이 휴대폰으로 알려 줘요.</p>
       <p style="margin-top:6px;font-size:12.5px">지금: ${esc(!SRV() ? '서버를 먼저 연결해 주세요' : Push.note(Push.state))}</p>
       ${SRV() && (Push.state === 'on' || Push.state === 'off') ? `<button class="btn ${Push.state === 'on' ? 'ghost' : ''}" type="button" id="pushBtn">${Push.state === 'on' ? '알림 끄기' : '이 휴대폰으로 받기'}</button>` : ''}</div>
+    <div class="card wg"><h2>홈 화면 위젯</h2><p>다음 기차 시각·구간·호차·좌석을 홈 화면과 잠금 화면에서 바로 봐요. 15~30분마다 저절로 새로 고쳐지고, 누르면 이 앱이 열려요.</p>
+      <ol class="wg-steps">
+        <li><b>Scriptable</b> 앱을 받아요 (무료). <a href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">앱스토어 열기 ›</a></li>
+        <li>아래 <b>코드 복사</b>를 눌러요. 이 서버 주소와 연결 암호가 이미 들어 있어요.</li>
+        <li>Scriptable 오른쪽 위 <b>+</b> → 빈 화면을 길게 눌러 <b>붙여넣기</b> → 맨 위 이름을 <b>지방 출장</b>으로 바꾸고 <b>Done</b>.</li>
+        <li>홈 화면 빈 곳을 길게 누르고 <b>편집 → 위젯 추가 → Scriptable</b>에서 크기를 고른 뒤, 위젯을 길게 눌러 <b>위젯 편집 → Script: 지방 출장</b>.</li>
+      </ol>
+      <p class="wg-note">잠금 화면: 잠금 화면을 길게 누르고 <b>사용자화 → 위젯</b>에서 Scriptable을 추가해요. 위젯 모양을 고치면 다음 새로고침 때 저절로 바뀌어요.</p>
+      ${SRV() ? '<button class="btn" type="button" data-do="wgcopy">코드 복사</button>' : '<p class="wg-note">서버를 먼저 연결해 주세요.</p>'}</div>
     <p class="diag">${AppKit.env(BUILD)}</p>`;
 }
 
@@ -1459,6 +1469,13 @@ document.addEventListener('click', async e => {
     await refresh(); if (S.data) { AppKit.toast('서버를 연결했어요'); tabs.go('plan'); } return; }
   if (el.id === 'disconnect') { if (!AppKit.sure(el, '정말 끊을까요?')) return; LS.del('srv'); LS.del('tok'); LS.del('data'); S.data = null; S.sig = ''; S.demo = true; S.tripId = ''; await refresh(); AppKit.toast('연결을 끊었어요. 예시로 보여 드려요'); return tabs.go('set'); }
   const act = el.dataset.do;
+  if (act === 'wgcopy') {   // 로더에 이 폰의 서버 주소·연결 암호를 채워서 복사
+    try { const t = WG_LOADER || await (await fetch('widget-loader.txt?t=' + Date.now(), { cache: 'no-store' })).text();   // 미리 받아 둔 것 (아이폰은 누른 직후에만 복사가 됨)
+      const code = t.replace('__SRV__', SRV()).replace('__TOK__', TOK());
+      if (AppKit.copy) await AppKit.copy(code); else await navigator.clipboard.writeText(code);
+      el.textContent = '복사했어요 ✓ Scriptable에 붙여 넣어 주세요'; setTimeout(() => { el.textContent = '코드 복사'; }, 2500);
+    } catch (x) { AppKit.toast('복사하지 못했어요. 다시 눌러 주세요'); }
+    return; }
   if (act === 'sugcal') { el.disabled = true; const t = V().trip, day = el.dataset.sday, all = withSug(t, day, t.days[day] || []), i = +el.dataset.i; if (!all[i]) return;
     /* 갈아타는 추천(양천향교→마곡나루→서울)은 이어진 추천 구간을 한 일정으로: "[지하철] 양천향교(7:30경) → 마곡나루(7:33경) → 서울(8:00경)" */
     let a = i, z = i; while (all[a - 1]?.sug && all[a - 1].to === all[a].from) a--; while (all[z + 1]?.sug && all[z + 1].from === all[z].to) z++;
@@ -1485,6 +1502,7 @@ document.addEventListener('change', e => {
   AppKit.toast(msg || '저장했어요');
 });
 /* 다른 앱에 갔다 오면 조용히 새로고침 (시트가 열려 있으면 건너뜀) */
+let WG_LOADER = ''; fetch('widget-loader.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { if (t.includes('LOCALTRIP') || t.includes('__SRV__')) WG_LOADER = t; }).catch(() => {});
 Push.check().then(() => { if (tabs.current === 'set') tabs.redraw(); });
 AppKit.poll(refresh, 120000, () => sheet.isOpen);
 

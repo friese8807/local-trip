@@ -1,0 +1,17 @@
+// 지방 출장 위젯 — Scriptable 앱에 이 글 전체를 붙여 넣어요. (처음 한 번만)
+// 앱 '설정 → 홈 화면 위젯'의 '코드 복사'로 받으면 아래 두 줄이 이미 채워져 있어요.
+const SRV = "__SRV__";
+const TOK = "__TOK__";
+
+// ---- 아래는 고치지 않아요. 위젯 본체를 인터넷에서 받아 항상 최신으로 유지해요. ----
+const fm = module.filename.includes("Documents/iCloud") || module.filename.includes("Mobile Documents") ? FileManager.iCloud() : FileManager.local();
+const dir = module.filename.slice(0, module.filename.lastIndexOf("/"));
+const core = fm.joinPath(dir, "local-trip-widget-core.js");
+try {
+  const r = new Request("https://friese8807.github.io/local-trip/widget-core.js?t=" + Date.now());
+  r.timeoutInterval = 15;
+  const code = await r.loadString();
+  if (code.includes("LOCALTRIP_WIDGET")) fm.writeString(core, code);   // 표식이 있을 때만 저장 (오류 페이지를 저장하지 않게)
+} catch (e) {}
+if (fm.isFileStoredIniCloud(core) && !fm.isFileDownloaded(core)) await fm.downloadFileFromiCloud(core);
+await importModule("local-trip-widget-core")({ srv: SRV.startsWith("__") ? "" : SRV, tok: TOK.startsWith("__") ? "" : TOK });

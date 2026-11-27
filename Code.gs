@@ -64,6 +64,7 @@ function handle_(req) {
     if (String(req.token || '') !== tok) return { ok: false, code: 'auth', message: '연결 암호가 맞지 않아요. 설정에서 다시 연결해 주세요.' };
     var pr = pushRoute_(req, 'me', ''); if (pr) return { ok: true, data: pr };
     if (req.action === 'load') return { ok: true, data: load_() };
+    if (req.action === 'widget') return { ok: true, data: widget_() };
     if (req.action === 'arrival') return { ok: true, data: arrival_(String(req.station || ''), String(req.toward || '')) };
     if (req.action === 'calendar') return { ok: true, data: addEvents_(req.events || []) };
     return { ok: false, code: 'bad', message: '모르는 요청이에요' };
@@ -121,6 +122,31 @@ function load_() {
     months.push({ ym: m, m: (+m.slice(5)) + '월', n: trips.filter(function (t) { return t.from.slice(0, 7) === m; }).length });
   }
   return { today: today, trip: next, trips: trips.slice(-40), history: history, monthly: months, at: new Date().toISOString() };
+}
+
+/** 아이폰 위젯(Scriptable)용 짧은 자료: 다음 기차 한 장 + 그다음 일정 몇 개. 5분 동안은 캐시 */
+function widget_() {
+  var now = new Date(), c = CacheService.getScriptCache(), k = 'wg:' + Utilities.formatDate(now, TZ, 'yyyyMMddHH') + Math.floor(now.getMinutes() / 5);
+  var hit = c.get(k); if (hit) return JSON.parse(hit);
+  var today = ymd_(now), hm = hm_(now), out = { at: hm, today: today, day: mdw_(today) };
+  var trips = findTrips_(events_(addDays_(today, -10), addDays_(today, 70)), today);
+  var t = trips.filter(function (x) { return x.to >= today; })[0];
+  if (t) {
+    out.trip = { city: t.dest.city, from: t.from, to: t.to, fromL: mdw_(t.from), toL: mdw_(t.to), now: t.from <= today };
+    var all = [];
+    Object.keys(t.days).sort().forEach(function (d) { t.days[d].forEach(function (x) { all.push({ d: d, x: x }); }); });
+    var up = all.filter(function (o) { return o.d > today || (o.d === today && o.x.e >= hm); });
+    var tr = up.filter(function (o) { return o.x.m === 'ktx'; })[0];
+    var lab = function (o) { var x = o.x; return { d: o.d, dl: mdw_(o.d), s: x.s, e: x.e, k: x.k === 'meet' ? 'meet' : x.m, t: x.k === 'meet' ? x.title.replace(/^\[[^\]]+\]\s*/, '') : x.from + ' → ' + x.to }; };
+    if (tr) {
+      var x = tr.x, tg = (x.tags || []).join(' ');
+      out.train = { d: tr.d, dl: mdw_(tr.d), line: x.line, s: x.s, e: x.e, from: x.from, to: x.to, car: x.car || '', seat: x.seat || '',
+        dir: /역방향/.test(tg) ? '역방향' : (/순방향/.test(tg) || /산천/.test(x.line)) ? '순방향' : '' };
+      out.after = up.filter(function (o) { return o.d > tr.d || (o.d === tr.d && o.x.s > tr.x.s); }).slice(0, 4).map(lab);
+    } else out.after = up.slice(0, 4).map(lab);
+  }
+  c.put(k, JSON.stringify(out), 300);
+  return out;
 }
 
 /** 캘린더 전부에서 한 번에 받아 날짜별로 둔다 (캘린더를 날마다 다시 부르지 않게) */
