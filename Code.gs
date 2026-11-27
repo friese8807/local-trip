@@ -68,7 +68,10 @@ function handle_(req) {
     if (req.action === 'calendar') return { ok: true, data: addEvents_(req.events || []) };
     return { ok: false, code: 'bad', message: '모르는 요청이에요' };
   } catch (err) {
-    return { ok: false, code: 'error', message: '서버에서 처리하지 못했어요: ' + String(err && err.message || err) };
+    var em = String(err && err.message || err);
+    // 새 기능(기차 알림)이 쓰는 권한을 아직 허용하지 않았을 때 — 무엇을 하면 되는지 알려 준다
+    if (/permission|authoriz|권한|허가/i.test(em)) return { ok: false, code: 'auth-scope', message: '기차 알림에 필요한 권한이 아직 없어요. 스크립트 편집기에서 setup 을 한 번 실행하고 \'허용\'을 눌러 주세요.' };
+    return { ok: false, code: 'error', message: '서버에서 처리하지 못했어요: ' + em };
   }
 }
 
@@ -366,7 +369,9 @@ function pushRoute_(req, who, name) {
   if (a === 'pushMsg') return { msg: popMsg_(ep) };
   if (a === 'pushSub') { pushSub_(ep, who, name); return { on: true }; }
   if (a === 'pushOff') { pushOff_(ep); return { on: false }; }
-  if (a === 'pushTest') return { res: pushTo_(function (x) { return x.endpoint === ep; }, '알림이 잘 와요 🔔', (name ? name + ' ' : '') + '휴대폰에 알림이 켜져 있어요') };
+  if (a === 'pushTest') { var r = pushTo_(function (x) { return x.endpoint === ep; }, '알림이 잘 와요 🔔', (name ? name + ' ' : '') + '휴대폰에 알림이 켜져 있어요');
+    if (r.some(function (x) { return /^오류 .*(permission|authoriz|권한)/i.test(x); })) throw new Error('permission');
+    return { res: r }; }
   return null;
 }
 function pushList_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PUSH_SUBS') || '[]'); } catch (e) { return []; } }
