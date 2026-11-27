@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>부산 출장 원스톱</title>
+<title>지방 출장 원스톱</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex, nofollow">
 <meta name="mobile-web-app-capable" content="yes">
@@ -313,7 +313,7 @@ button{touch-action:manipulation}
 <div class="ak-boot"><div><img src="icon-180-v1.png" alt=""><p>불러오는 중…</p></div></div>
 
 <header class="ak-top">
-  <h1 id="ttl">부산 출장<small id="sttl">출장 동선 한 번에</small></h1>
+  <h1 id="ttl">지방 출장<small id="sttl">출장 동선 한 번에</small></h1>
   <span class="ak-status"><i class="ak-dot" id="dot"></i><span id="st">불러오는 중…</span></span>
   <button class="ak-icon-btn" id="refresh" type="button" aria-label="새로고침"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
 </header>
@@ -633,12 +633,12 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795801597';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795802755';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
 AppKit.keyboardSafe();
-const LS = AppKit.store('busan-trip');   // 저장소 접두어 — 같은 github.io 주소의 다른 앱과 섞이지 않게
+const LS = AppKit.store('local-trip');   // 저장소 접두어 — 같은 github.io 주소의 다른 앱과 섞이지 않게
 const { esc } = AppKit;
 const API_URL = '';                    // Apps Script …/exec 주소. 비어 있거나 #demo 로 열면 예시 데이터로 동작
 const HASH = new URLSearchParams(location.hash.slice(1));
@@ -669,7 +669,7 @@ const ic = (k, cls = '') => `<svg class="ak-ic ${cls}" viewBox="0 0 24 24">${P[k
 /* ── 예시 데이터 (서버 연결 전·#demo) — 12월 3일 실제 출장 일정 모양 그대로 ── */
 const DEMO = {
   trip: {
-    id: 't1203', from: '2026-12-03', to: '2026-12-05', origin: '기흥',
+    id: 't1203', from: '2026-12-03', to: '2026-12-05', origin: '기흥', dest: { city: '부산', region: '부산광역시', station: '부산' },
     project: 'SI-26-377-C 2026년도 해양수산정보 공동활용체계 구축',
     days: {
       '2026-12-03': [
@@ -700,12 +700,23 @@ const DEMO = {
     off: [{ n: '김서진', r: '해양사업본부 · 대리', w: '12/4(금) 연차' }],
   },
   history: [
-    { id: 't1203', from: '2026-12-03', to: '2026-12-05', place: '해양수산부 · 국립해양조사원', title: '감리 최종보고 · 해양예보방송 최종보고회', mates: 0, train: 'KTX 313 / 370', soon: true },
-    { id: 't1127', from: '2026-11-27', to: '2026-11-29', place: '해양수산부(별관)', title: '[해빅SI, SM] NiFi 운영자 교육 및 운영서버 배포', mates: 5, train: 'KTX' },
-    { id: 't1113', from: '2026-11-13', to: '2026-11-13', place: '국립해양조사원', title: '[해양예보방송] 중간점검 회의', mates: 1, train: 'KTX 당일' },
-    { id: 't1023', from: '2026-10-23', to: '2026-10-24', place: '해양수산부', title: '[해빅SI] 요구사항 협의', mates: 2, train: 'KTX' },
+    { id: 't1203', city: '부산', from: '2026-12-03', to: '2026-12-05', place: '해양수산부 · 국립해양조사원', title: '감리 최종보고 · 해양예보방송 최종보고회', mates: 0, train: 'KTX 313 / 370', soon: true },
+    { id: 't1127', city: '부산', from: '2026-11-27', to: '2026-11-29', place: '해양수산부(별관)', title: '[해빅SI, SM] NiFi 운영자 교육 및 운영서버 배포', mates: 5, train: 'KTX' },
+    { id: 't1113', city: '부산', from: '2026-11-13', to: '2026-11-13', place: '국립해양조사원', title: '[해양예보방송] 중간점검 회의', mates: 1, train: 'KTX 당일' },
+    { id: 't1106', city: '세종', from: '2026-11-06', to: '2026-11-06', place: '정부세종청사', title: '정보화사업 사전협의 (행정안전부)', mates: 1, train: 'KTX 오송 당일' },
+    { id: 't1023', city: '목포', from: '2026-10-23', to: '2026-10-24', place: '목포항 수심측량 현장', title: '[연안 정밀조사] 현장 점검', mates: 2, train: 'KTX 목포' },
   ],
   monthly: [{ m: '7월', n: 2 }, { m: '8월', n: 3 }, { m: '9월', n: 4 }, { m: '10월', n: 3 }, { m: '11월', n: 5 }, { m: '12월', n: 1 }],
+};
+
+/* ── 지방 출장지: 도시 → 도착역·주로 타는 열차 (출발은 기흥=동탄·수서 쪽, 마곡=광명·서울역 쪽) ── */
+const DEST = {
+  부산: { region: '부산광역시', station: '부산', line: 'KTX·SRT 경부선' }, 세종: { region: '세종특별자치시', station: '오송', line: 'KTX·SRT 경부선' },
+  대전: { region: '대전광역시', station: '대전', line: 'KTX·SRT 경부선' }, 울산: { region: '울산광역시', station: '울산', line: 'KTX·SRT 경부선' },
+  포항: { region: '경상북도 포항시', station: '포항', line: 'KTX 동해선' }, 창원: { region: '경상남도 창원시', station: '창원중앙', line: 'KTX 경전선' },
+  광주: { region: '광주광역시', station: '광주송정', line: 'KTX·SRT 호남선' }, 목포: { region: '전라남도 목포시', station: '목포', line: 'KTX·SRT 호남선' },
+  여수: { region: '전라남도 여수시', station: '여수엑스포', line: 'KTX 전라선' }, 군산: { region: '전북특별자치도 군산시', station: '익산', line: 'KTX 호남선 + 차량' },
+  강릉: { region: '강원특별자치도 강릉시', station: '강릉', line: 'KTX 강릉선' }, 기타: { region: '', station: '직접 입력', line: '' },
 };
 
 /* ── 시간·날짜 도우미 ── */
@@ -764,7 +775,7 @@ async function refresh() {
 }
 function header() {
   const t = S.data?.trip; if (!t) return;
-  document.getElementById('sttl').textContent = `${md(t.from)}(${wd(t.from)}) ~ ${md(t.to)}(${wd(t.to)}) · ${tripLabel(t)}`;
+  document.getElementById('sttl').textContent = `${t.dest?.city ? t.dest.city + ' · ' : ''}${md(t.from)}(${wd(t.from)}) ~ ${md(t.to)}(${wd(t.to)}) · ${tripLabel(t)}`;
 }
 
 /* ── 출장 탭 ── */
@@ -774,7 +785,7 @@ function tripCard(t) {
   const meets = Object.values(t.days).flat().filter(x => x.k === 'meet');
   const allW = daysOf(t).reduce((n, d) => n + warnsOf(t.days[d]).length, 0);
   return `<div class="trip">
-    <div class="t">${esc(meets.map(m => m.place.replace(/\s*\d층.*$/, '')).filter((v, i, a) => a.indexOf(v) === i).join(' · ') || '부산')}</div>
+    <div class="t">${esc(meets.map(m => m.place.replace(/\s*\d층.*$/, '')).filter((v, i, a) => a.indexOf(v) === i).join(' · ') || esc(t.dest?.city || '출장지'))}</div>
     <button class="edit" type="button" data-open="edit">고치기</button>
     <div class="m">${esc(t.project)}</div>
   </div>
@@ -825,7 +836,7 @@ function dayBar(items) {
     <div class="lg"><span><i style="background:#7fb6e0"></i>이동</span><span><i style="background:#4f93c9"></i>KTX</span><span><i style="background:#a58ae6"></i>회의</span>${G.some(g => g && g.transfer && g.lv !== 'go') ? '<span><i style="background:var(--p-warn);outline:1px solid var(--p-warn-ink)"></i>빠듯한 환승</span>' : ''}</div></div>`;
 }
 
-/* 출장 화면(B안): 큰 숫자 3개 + 확인할 것 + 가는 길/부산에서 묶음 */
+/* 출장 화면(B안): 큰 숫자 3개 + 확인할 것 + 가는 길/(출장지)에서 묶음 */
 function viewB(items, day, t) {
   const ktx = items.find(x => x.m === 'ktx');
   const meets = items.filter(x => x.k === 'meet');
@@ -852,7 +863,7 @@ function viewB(items, day, t) {
     ${W.map(w => `<div class="alert">${ic('alert')}<div><b>${esc(w.before.from)} 환승이 빠듯해요</b> — ${esc(gapText(w))}. 한 대 앞 열차를 타면 마음 편해요.</div></div>`).join('')}
     ${g1.length ? `<div class="grp"><div class="grp-h">${goHome ? '돌아오는 길' : '가는 길'}<span>${dur(toMin(g1[g1.length - 1].e) - toMin(g1[0].s))}</span></div>
       ${g1.map((x, i) => leg(x, i)).join('')}</div>` : ''}
-    ${g2.length ? `<div class="grp"><div class="grp-h">부산에서<span>회의 ${meets.length}건</span></div>${g2.map((x, i) => leg(x, i + firstMeet)).join('')}</div>` : ''}`;
+    ${g2.length ? `<div class="grp"><div class="grp-h">${esc(t.dest?.city || '현지')}에서<span>회의 ${meets.length}건</span></div>${g2.map((x, i) => leg(x, i + firstMeet)).join('')}</div>` : ''}`;
 }
 
 function actions(d) {
@@ -875,12 +886,12 @@ function renderPlan(sc) {
 /* ── 보관함 탭 ── */
 function renderTrips(sc) {
   const d = S.data || {}; const mx = Math.max(1, ...(d.monthly || []).map(x => x.n));
-  sc.innerHTML = `<div class="sec">월별 부산 출장</div><div class="card"><div class="chart">${(d.monthly || []).map((x, i, a) =>
+  sc.innerHTML = `<div class="sec">월별 지방 출장</div><div class="card"><div class="chart">${(d.monthly || []).map((x, i, a) =>
       `<div><b>${x.n}</b><i class="${i === a.length - 1 ? 'cur' : ''}" style="height:${Math.round(x.n / mx * 70)}px"></i><span>${esc(x.m)}</span></div>`).join('')}</div>
       <p class="note" style="margin-top:10px">올해 하반기 ${(d.monthly || []).reduce((n, x) => n + x.n, 0)}번 다녀왔어요.</p></div>
     <div class="sec">지난 출장</div>
     ${(d.history || []).map(h => `<button class="card tc" type="button" data-trip="${esc(h.id)}">
-      <div class="hd">${h.soon ? '<span class="tag vio">다가오는 출장</span>' : ''}<span class="tag">${md(h.from)}${h.to !== h.from ? ' ~ ' + md(h.to) : ''}</span></div>
+      <div class="hd">${h.soon ? '<span class="tag vio">다가오는 출장</span>' : ''}${h.city ? `<span class="tag go">${esc(h.city)}</span>` : ''}<span class="tag">${md(h.from)}${h.to !== h.from ? ' ~ ' + md(h.to) : ''}</span></div>
       <div class="ti">${esc(h.title).replace(/(\S)\(/g, '$1​(')}</div>
       <div class="info"><div>장소<b>${esc(h.place)}</b></div><div>열차<b>${esc(h.train)}</b></div><div>동행<b>${h.mates ? h.mates + '명' : '없음'}</b></div></div>
     </button>`).join('') || '<div class="ak-empty">아직 지난 출장이 없어요</div>'}`;
@@ -918,7 +929,7 @@ function openSheet(kind) {
     const ktx = Object.values(t.days).flat().filter(x => x.m === 'ktx');
     b.innerHTML = `<h2 class="sheet-h">출장신청서 초안</h2><p class="sheet-p">그룹웨어 출장(파견) 신청서 칸에 맞춰 채웠어요. 상신은 그룹웨어에서 직접 해 주세요.</p>
       <table class="kv">
-        <tr><th>출장지</th><td>부산광역시 (${esc([...new Set(meets.map(m => m.place.replace(/\s*\d층.*$/, '')))].join(', '))})</td></tr>
+        <tr><th>출장지</th><td>${esc(t.dest?.region || t.dest?.city || '')} (${esc([...new Set(meets.map(m => m.place.replace(/\s*\d층.*$/, '')))].join(', '))})</td></tr>
         <tr><th>기간</th><td>${t.from.replace(/-/g, '.')}(${wd(t.from)}) ~ ${md(t.to)}(${wd(t.to)}) · ${tripLabel(t)}</td></tr>
         <tr><th>관련 사업</th><td>${esc(t.project).replace(/(\S)\(/g, '$1​(')}</td></tr>
         <tr><th>목적</th><td>${meets.map(m => esc(m.title)).join('<br>')}</td></tr>
@@ -931,7 +942,7 @@ function openSheet(kind) {
   if (kind === 'mates') {
     const row = p => `<div class="person"><span class="av">${esc(p.n.slice(-2))}</span><div class="ti">${esc(p.n)} <small>${esc(p.r)} · ${esc(p.w)}</small></div></div>`;
     b.innerHTML = `<h2 class="sheet-h">동행자 확인</h2><p class="sheet-p">그룹웨어 출장·휴가 신청서를 출장 기간으로 찾아봤어요.</p>
-      <div class="sec">같은 날 부산 가는 사람</div>${(d.mates?.same || []).map(row).join('') || '<p class="sheet-p">없어요</p>'}
+      <div class="sec">같은 날 ${esc(t.dest?.city || '같은 곳')} 가는 사람</div>${(d.mates?.same || []).map(row).join('') || '<p class="sheet-p">없어요</p>'}
       <div class="sec">이 기간 휴가자</div>${(d.mates?.off || []).map(row).join('') || '<p class="sheet-p">없어요</p>'}
       <button class="btn ghost" type="button" data-do="addmate">동행자로 신청서에 넣기</button>`;
   }
@@ -940,6 +951,8 @@ function openSheet(kind) {
     const n = t ? nights(t) : 0;
     b.innerHTML = `<h2 class="sheet-h">출장 정보</h2><p class="sheet-p">회의만 넣으면 지하철·KTX 동선을 만들어 드려요.</p>
       <div class="fld"><label>기간</label><div class="segc">${[['0', '당일'], ['1', '1박'], ['2', '2박']].map(([v, l]) => `<button type="button" data-seg="nights" data-v="${v}" class="${+v === n ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="fld"><label for="fDest">출장지</label><select id="fDest">${Object.keys(DEST).map(c => `<option ${t?.dest?.city === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+        <p class="sheet-p" id="fSt" style="margin:6px 2px 0">도착역: ${esc(DEST[t?.dest?.city || '부산'].station)}역 · ${esc(DEST[t?.dest?.city || '부산'].line)}</p></div>
       <div class="fld"><label for="fFrom">출발 날짜</label><input id="fFrom" type="date" value="${t?.from || ''}"></div>
       <div class="fld"><label>출발지</label><div class="segc">${['기흥', '마곡'].map(v => `<button type="button" data-seg="origin" data-v="${v}" class="${t?.origin === v ? 'on' : ''}">${v === '기흥' ? '기흥 집' : '마곡'}</button>`).join('')}</div></div>
       <div class="fld"><label for="fProj">관련 사업</label><select id="fProj"><option>${esc(t?.project || '')}</option><option>해양예보방송 고도화</option></select></div>
@@ -980,6 +993,7 @@ document.addEventListener('click', async e => {
   if (act === 'build') { await api('build'); sheet.close(); AppKit.toast('동선을 다시 만들었어요'); }
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'fDest') { const x = DEST[e.target.value]; document.getElementById('fSt').textContent = `도착역: ${x.station}${x.station === '직접 입력' ? '' : '역'}${x.line ? ' · ' + x.line : ''}`; return; }
   const k = e.target.dataset?.set; if (!k) return;
   const v = /^\d+$/.test(e.target.value) ? +e.target.value : e.target.value;
   LS.set(k, v); if (k === 'warnMin') S.warnMin = v;
