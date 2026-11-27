@@ -267,6 +267,53 @@ button{touch-action:manipulation}
 .ticket .tp{padding-right:92px}
 .ticket .tn span:last-child{display:none}
 
+/* 위쪽: 달력 + 작은 출장 카드 (반반) */
+.top2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;align-items:stretch}
+.mcal{background:var(--solid);border:1px solid var(--line);border-radius:18px;padding:10px 8px 8px}
+.mcal .mh{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px 6px}
+.mcal .mh b{font-size:15px;font-weight:800}.mcal .mh span{font-size:11px;font-weight:700;color:var(--accent)}
+.mcal .wk,.mcal .gd{display:grid;grid-template-columns:repeat(7,1fr)}
+.mcal .wk i{font-style:normal;text-align:center;font-size:9.5px;font-weight:700;color:var(--muted);padding-bottom:2px}
+.mcal .wk i.su,.mcal .gd .su{color:#d9534f}.mcal .wk i.sa,.mcal .gd .sa{color:#3d7fc2}
+.mcal .gd>*{position:relative;height:23px;display:grid;place-items:center;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);border:0;background:none;padding:0;font-family:inherit}
+.mcal .gd .past{opacity:.45}
+.mcal .gd .in{background:color-mix(in srgb,var(--accent) 20%,transparent);font-weight:800;cursor:pointer;opacity:1}
+.mcal .gd .in.s{border-radius:12px 0 0 12px}.mcal .gd .in.e{border-radius:0 12px 12px 0}.mcal .gd .in.s.e{border-radius:12px}
+.mcal .gd .in.on{background:var(--accent);color:var(--on-accent)}
+.mcal .gd .td::after{content:"";position:absolute;inset:1px 3px;border:1.5px solid var(--p-violet-ink);border-radius:9px}
+.mcal .gd em{position:absolute;bottom:1px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--p-violet-ink)}
+.mcal .gd .on em{background:currentColor}
+.trip2{position:relative;background:var(--solid);border:1px solid var(--line);border-radius:18px;padding:12px 12px 10px;display:flex;flex-direction:column;min-width:0}
+.trip2 small{font-size:11.5px;font-weight:700;color:var(--muted)}
+.trip2>b{font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.15;color:var(--chip-ink)}
+.trip2 p{margin:6px 0 8px;font-size:12.5px;line-height:1.45;color:var(--ink);font-weight:600;word-break:keep-all;flex:1}
+.trip2 .tg{display:flex;flex-wrap:wrap;gap:4px}.trip2 .tg .tag{font-size:11px;padding:3px 7px}
+.trip2 .ed{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:0;background:var(--chip);color:var(--chip-ink);display:grid;place-items:center;cursor:pointer}
+.trip2 .ed .ak-ic{width:16px;height:16px}
+/* 누르는 줄: 화살표 + 눌림 */
+button.leg{width:100%;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:0}
+.grp-h+button.leg{border-top:1px solid var(--line)}
+button.leg .ti,button.leg .ds{display:block}
+button.leg .cv{flex:none;font-size:20px;color:var(--muted);margin-left:-2px}
+button.leg:active,.tk-wrap:active{opacity:.6}
+.tk-wrap{cursor:pointer;display:block}
+/* 빈 시간: 길이만큼 공간 */
+.idle{position:relative;display:flex;align-items:center;margin-left:16px;border-left:2px dashed color-mix(in srgb,var(--accent) 45%,transparent);min-height:16px}
+.idle span{margin-left:22px;font-size:12px;font-weight:700;color:var(--muted);background:var(--soft);border-radius:999px;padding:3px 10px}
+.idle.out{margin:0 0 0 30px;border-left-color:color-mix(in srgb,var(--p-violet-ink) 40%,transparent)}
+.idle+button.leg{border-top:0}
+.dayline .seg{cursor:pointer}
+/* 일정 상세 시트 */
+.lh{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.lh small{font-size:12px;font-weight:700;color:var(--muted)}.lh .sheet-h{margin:0}
+.mi.big{width:46px;height:46px}.mi.big .ak-ic{width:24px;height:24px}
+.nbs{display:grid;gap:8px;margin-top:12px}
+.nb{display:grid;gap:1px;text-align:left;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;border-radius:14px;padding:9px 12px;cursor:pointer}
+.nb small{font-size:11px;font-weight:700;color:var(--muted)}.nb b{font-size:14px}.nb span{font-size:12px;color:var(--muted)}
+.pn{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pn .btn{margin-top:8px}
+a.btn{text-decoration:none}
+#sheetBody .ticket{margin:8px 0 4px}
+
 /* 하루 시간 막대 (C안에서 가져옴 — 사용자 요청) : 실제 시각 비례 */
 .dayline{background:var(--solid);border:1px solid var(--line);border-radius:18px;padding:14px 14px 10px;margin-top:10px}
 .dayline .bar{position:relative;height:30px;border-radius:9px;background:var(--soft);overflow:hidden}
@@ -653,7 +700,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795805375';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795805705';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -812,6 +859,31 @@ function header() {
 /* ── 출장 탭 ── */
 function curDay(t) { const ds = daysOf(t); return ds.includes(S.day) ? S.day : ds[0]; }
 
+/* 위쪽 왼쪽: 출장 달력 — 출장 기간을 띠로 칠하고, 회의 있는 날은 점, 고른 날은 진하게. 출장 날을 누르면 그날로 */
+function miniCal(t, day) {
+  const m = (day || t.from).slice(0, 7), y = +m.slice(0, 4), mo = +m.slice(5) - 1;
+  const first = new Date(Date.UTC(y, mo, 1)), n = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate(), lead = first.getUTCDay();
+  const today = S.data?.today || AppKit.kstDate(), cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<i></i>');
+  for (let dd = 1; dd <= n; dd++) {
+    const d = `${m}-${String(dd).padStart(2, '0')}`, w = (lead + dd - 1) % 7, inT = d >= t.from && d <= t.to;
+    const meet = inT && (t.days[d] || []).some(x => x.k === 'meet');
+    const cls = [inT && 'in', d === t.from && 's', d === t.to && 'e', d === day && 'on', d === today && 'td', w === 0 && 'su', w === 6 && 'sa', d < today && 'past'].filter(Boolean).join(' ');
+    cells.push(inT ? `<button type="button" class="${cls}" data-day="${d}" aria-label="${md(d)}">${dd}${meet ? '<em></em>' : ''}</button>` : `<span class="${cls}">${dd}</span>`);
+  }
+  return `<div class="mcal" data-noswipe><div class="mh"><b>${y === +today.slice(0, 4) ? '' : y + '년 '}${mo + 1}월</b><span>${tripLabel(t)}</span></div>
+    <div class="wk">${[...WD].map((x, i) => `<i class="${i === 0 ? 'su' : i === 6 ? 'sa' : ''}">${x}</i>`).join('')}</div><div class="gd">${cells.join('')}</div></div>`;
+}
+/* 위쪽 오른쪽: 작은 출장 카드 */
+function tripCard2(t) {
+  const meets = Object.values(t.days).flat().filter(x => x.k === 'meet');
+  const allW = daysOf(t).reduce((n, d) => n + warnsOf(t.days[d]).length, 0);
+  const places = [...new Set(meets.map(m => m.place.replace(/\s*\d층.*$/, '')))];
+  return `<div class="trip2"><button class="ed" type="button" data-open="edit" aria-label="출장 고치기"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M16.5 3.5l4 4L8 20H4v-4z"/></svg></button>
+    <small>${esc(t.dest?.station ? t.dest.station + '역' : '출장지')}</small><b>${esc(t.dest?.city || '출장')}</b>
+    <p>${places.length ? places.map(esc).join('<br>') : '회의 없음'}</p>
+    <div class="tg"><span class="tag">회의 ${meets.length}</span><span class="tag">${esc(t.origin)} 출발</span>${allW ? `<span class="tag warn">확인 ${allW}</span>` : ''}</div></div>`;
+}
 function tripCard(t) {
   const meets = Object.values(t.days).flat().filter(x => x.k === 'meet');
   const allW = daysOf(t).reduce((n, d) => n + warnsOf(t.days[d]).length, 0);
@@ -871,7 +943,7 @@ function ticket(k) {
 }
 
 /* 하루 시간 막대: 가로축은 실제 시각 비례(칸 수로 나누면 휘어 보임), 빠듯한 환승은 빗금 */
-function dayBar(items) {
+function dayBar(items, day) {
   const h0 = Math.min(6, Math.floor(toMin(items[0].s) / 60)), h1 = Math.max(18, Math.ceil(toMin(items[items.length - 1].e) / 60));
   const span = (h1 - h0) * 60, pct = m => ((m - h0 * 60) / span * 100).toFixed(2);
   const G = gaps(items);
@@ -879,10 +951,10 @@ function dayBar(items) {
     const g = G[i];
     const gap = g && g.transfer && g.lv !== 'go' ? `<i class="seg gap" style="left:${pct(toMin(items[i - 1].e))}%;width:${(g.g / span * 100).toFixed(2)}%"></i>` : '';
     const cls = x.k === 'meet' ? 'meet' : x.m === 'ktx' ? 'ktx' : 'move';
-    return gap + `<i class="seg ${cls}" style="left:${pct(toMin(x.s))}%;width:${Math.max(.8, (toMin(x.e) - toMin(x.s)) / span * 100).toFixed(2)}%"></i>`;
+    return gap + `<i class="seg ${cls}" data-leg="${day}|${i}" style="left:${pct(toMin(x.s))}%;width:${Math.max(1.6, (toMin(x.e) - toMin(x.s)) / span * 100).toFixed(2)}%"></i>`;
   }).join('');
   const ax = []; for (let h = h0; h <= h1; h += 3) ax.push(`<span style="left:${pct(h * 60)}%">${h}시</span>`);
-  return `<div class="dayline"><div class="bar">${segs}</div><div class="ax">${ax.join('')}</div>
+  return `<div class="dayline" data-noswipe><div class="bar">${segs}</div><div class="ax">${ax.join('')}</div>
     <div class="lg"><span><i style="background:#7fb6e0"></i>이동</span><span><i style="background:#4f93c9"></i>KTX</span><span><i style="background:#a58ae6"></i>회의</span>${G.some(g => g && g.transfer && g.lv !== 'go') ? '<span><i style="background:var(--p-warn);outline:1px solid var(--p-warn-ink)"></i>빠듯한 환승</span>' : ''}</div></div>`;
 }
 
@@ -899,21 +971,27 @@ function viewB(items, day, t) {
   const G = gaps(items);
   const leg = (x, i) => {
     const g = G[i]; const warn = g && g.transfer && g.lv !== 'go';
-    return `<div class="leg ${x.k === 'meet' ? 'mt' : ''}"><span class="mi ${x.k === 'meet' ? 'meet' : x.m}">${ic(x.k === 'meet' ? 'meet' : x.m)}</span>
-      <div class="bd2"><div class="ti">${legTitle(x)}</div><div class="ds">${x.k === 'meet' ? esc(x.place) : esc([x.line, ...(x.tags || [])].join(' · '))}</div>
-      ${warn ? `<div class="tags"><span class="tag ${g.lv}">${esc(gapText(g))}</span></div>` : ''}</div>
-      <div class="tt">${x.approx ? '~' : ''}${x.s}<small>${x.e}</small></div></div>`;
+    return `<button type="button" class="leg ${x.k === 'meet' ? 'mt' : ''}" data-leg="${day}|${i}"><span class="mi ${x.k === 'meet' ? 'meet' : x.m}">${ic(x.k === 'meet' ? 'meet' : x.m)}</span>
+      <span class="bd2"><span class="ti">${legTitle(x)}</span><span class="ds">${x.k === 'meet' ? esc(x.place) : esc([x.line, ...(x.tags || [])].join(' · '))}</span>
+      ${warn ? `<span class="tags"><span class="tag ${g.lv}">${esc(gapText(g))}</span></span>` : ''}</span>
+      <span class="tt">${x.approx ? '~' : ''}${x.s}<small>${x.e}</small></span><span class="cv">›</span></button>`;
   };
+  /* 앞 일정이 끝나고 다음 일정까지 빈 시간: 10분 넘으면 그 길이만큼 공간을 두고 '○○ 비어요' */
+  const idle = i => { if (i <= 0) return ''; const a = items[i - 1], b = items[i]; if (a.endApprox) return '';
+    const m = toMin(b.s) - toMin(a.e); if (m < 10 || (G[i] && G[i].transfer && G[i].lv !== 'go')) return '';
+    const h = Math.round(Math.min(120, 16 + m * .42));
+    return `<div class="idle" style="height:${h}px"><span>${m >= 40 ? '☕ ' : ''}${dur(m)} ${b.k === 'meet' ? '— 회의 전 여유' : '비어요'}</span></div>`; };
+  const list = (arr, off) => arr.map((x, k) => (k ? idle(off + k) : '') + leg(x, off + k)).join('');
   return `<div class="big">
       <div><b class="num">${items[0].approx ? '~' : ''}${items[0].s}</b><span>${esc(items[0].from || '')} 출발</span></div>
       <div><b class="num">${ktx ? ktx.e : last.e}</b><span>${esc(ktx ? ktx.to : last.to || '')} 도착</span></div>
       <div><b class="num">${goHome ? last.e : meets.length + '건'}</b><span>${goHome ? '집 도착' : '회의'}</span></div>
     </div>
-    ${ktx ? ticket(ktx) : ''}${dayBar(items)}
+    ${ktx ? `<div role="button" tabindex="0" data-leg="${day}|${items.indexOf(ktx)}" class="tk-wrap">${ticket(ktx)}</div>` : ''}${dayBar(items, day)}
     ${W.map(w => `<div class="alert">${ic('alert')}<div><b>${esc(w.before.from)} 환승이 빠듯해요</b> — ${esc(gapText(w))}. 한 대 앞 열차를 타면 마음 편해요.</div></div>`).join('')}
     ${g1.length ? `<div class="grp"><div class="grp-h">${goHome ? '돌아오는 길' : '가는 길'}<span>${dur(toMin(g1[g1.length - 1].e) - toMin(g1[0].s))}</span></div>
-      ${g1.map((x, i) => leg(x, i)).join('')}</div>` : ''}
-    ${g2.length ? `<div class="grp"><div class="grp-h">${esc(t.dest?.city || '현지')}에서<span>회의 ${meets.length}건</span></div>${g2.map((x, i) => leg(x, i + firstMeet)).join('')}</div>` : ''}`;
+      ${list(g1, 0)}</div>` : ''}
+    ${g2.length ? `${g1.length ? idle(firstMeet).replace('class="idle"', 'class="idle out"') : ''}<div class="grp"><div class="grp-h">${esc(t.dest?.city || '현지')}에서<span>회의 ${meets.length}건</span></div>${list(g2, firstMeet)}</div>` : ''}`;
 }
 
 function actions(d) {
@@ -930,7 +1008,7 @@ function renderPlan(sc) {
   const t = d.trip, day = curDay(t), items = t.days[day] || [];
   const body = !items.length ? emptyDay() : viewB(items, day, t);
   sc.innerHTML = `${d.past ? `<div class="alert" style="background:var(--p-blue);color:var(--p-blue-ink);margin-top:12px"><span>지난 출장을 보고 있어요.</span><button class="edit" id="backNext" type="button" style="margin-left:auto;border:0;background:var(--solid);color:var(--chip-ink);border-radius:999px;padding:6px 12px;font:inherit;font-weight:700">다가오는 출장</button></div>` : ''}
-    <div class="card" style="margin-top:12px;padding:4px 16px 14px">${tripCard(t)}</div>
+    <div class="top2">${miniCal(t, day)}${tripCard2(t)}</div>
     ${dayChips(t, day)}${body}${actions(d)}`;
 }
 
@@ -968,6 +1046,27 @@ function renderSet(sc) {
 
 /* ── 시트 ── */
 const sheet = AppKit.sheet('#sheet');
+/* 일정 하나 자세히: 시간·구간·좌석/장소, 앞뒤 일정과 빈 시간, 지도·길찾기, 이전/다음 */
+function legSheet(key) {
+  const [day, si] = key.split('|'), i = +si, t = V().trip, items = (t && t.days[day]) || [], x = items[i]; if (!x) return;
+  const b = document.getElementById('sheetBody'), prev = items[i - 1], next = items[i + 1];
+  const len = toMin(x.e) - toMin(x.s), meet = x.k === 'meet';
+  const name = meet ? x.title : `${x.from} → ${x.to}`;
+  const gapTo = (a, c) => a && c && !a.endApprox ? toMin(c.s) - toMin(a.e) : null;
+  const near = (y, label, m) => !y ? '' : `<button type="button" class="nb" data-leg="${day}|${items.indexOf(y)}"><small>${label}</small><b>${esc(y.k === 'meet' ? y.title : y.from + ' → ' + y.to)}</b><span>${y.s}–${y.e}${m != null ? ` · ${label === '앞 일정' ? '끝나고' : '시작까지'} ${dur(Math.max(0, m))}` : ''}</span></button>`;
+  const q = encodeURIComponent(meet ? x.place : x.m === 'ktx' ? x.to + '역' : x.to + (x.m === 'sub' || x.m === 'gtx' ? '역' : ''));
+  const rows = [['날짜', `${md(day)}(${wd(day)})`], ['시간', `${x.approx ? '약 ' : ''}${x.s} – ${x.e} · ${dur(len)}`],
+    ...(meet ? [['장소', x.place]] : [['구간', `${x.from} → ${x.to}`], ['수단', `${modeName[x.m] || ''} · ${x.line}`]]),
+    ...(x.car ? [['좌석', `${x.car}호차 ${x.seat}`]] : []), ...((x.tags || []).length && !x.car ? [['메모', x.tags.join(' · ')]] : [])];
+  b.innerHTML = `<div class="lh"><span class="mi big ${meet ? 'meet' : x.m}">${ic(meet ? 'meet' : x.m)}</span><div><small>${meet ? '회의' : modeName[x.m] || '이동'}</small><h2 class="sheet-h">${esc(name)}</h2></div></div>
+    ${x.m === 'ktx' ? ticket(x) : ''}
+    <table class="kv">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
+    <div class="nbs">${near(prev, '앞 일정', gapTo(prev, x))}${near(next, '다음 일정', gapTo(x, next))}</div>
+    <a class="btn" href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener">${ic(meet ? 'meet' : 'walk')}${meet ? '카카오맵에서 장소 보기' : '카카오맵에서 ' + esc(x.m === 'ktx' ? x.to + '역' : x.to) + ' 보기'}</a>
+    ${x.m === 'ktx' ? '<a class="btn ghost" href="https://www.letskorail.com/" target="_blank" rel="noopener">코레일 예매 확인</a>' : ''}
+    <div class="pn"><button class="btn ghost" type="button" ${prev ? `data-leg="${day}|${i - 1}"` : 'disabled'}>‹ 이전</button><button class="btn ghost" type="button" ${next ? `data-leg="${day}|${i + 1}"` : 'disabled'}>다음 ›</button></div>`;
+  b.scrollTop = 0; if (!sheet.isOpen) sheet.open();
+}
 function openSheet(kind) {
   const d = V(), t = d.trip, b = document.getElementById('sheetBody');
   if (kind === 'cal') {
@@ -1029,8 +1128,9 @@ const tabs = AppKit.tabs({
 });
 
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-open],[data-day],[data-do],[data-seg],[data-addrow],[data-delrow],[data-trip],#refresh,#connect,#disconnect,#backNext');
+  const el = e.target.closest('[data-leg],[data-open],[data-day],[data-do],[data-seg],[data-addrow],[data-delrow],[data-trip],#refresh,#connect,#disconnect,#backNext');
   if (!el) return;
+  if (el.dataset.leg) return legSheet(el.dataset.leg);
   if (el.id === 'refresh') return refresh();
   if (el.dataset.open) return openSheet(el.dataset.open);
   if (el.dataset.day) { S.day = el.dataset.day; LS.set('day', S.day); return tabs.redraw(); }
