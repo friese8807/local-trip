@@ -247,6 +247,26 @@ button{touch-action:manipulation}
 .ticket .bt div{font-size:11px;opacity:.8}
 .ticket .bt b{display:block;font-size:16px;margin-top:1px}
 
+/* 날짜 고르기 (사용자가 고른 B안: 달력 칸) */
+.dB{position:relative;display:flex;justify-content:space-between;gap:8px;margin:14px 0 4px;padding:0 6px}
+.dB .span{position:absolute;left:18%;right:18%;top:44px;height:3px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--accent) 0 8px,transparent 8px 13px);opacity:.5}
+.dB button{position:relative;flex:1;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;display:grid;justify-items:center;gap:3px;padding:0}
+.dB small{font-size:12px;font-weight:700;color:var(--muted)}
+.dB b{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:21px;font-weight:800;background:var(--solid);border:2px solid var(--line);font-variant-numeric:tabular-nums;position:relative;z-index:1}
+.dB em{font-style:normal;font-size:12px;font-weight:800;color:var(--muted)}
+.dB .dot{position:absolute;top:18px;right:calc(50% - 30px);z-index:2;font-style:normal;font-size:10.5px;font-weight:800;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;background:var(--p-violet-ink);color:#fff;padding:0 4px}
+.dB button.we small{color:#d9534f}
+.dB button.on b{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:0 3px 10px color-mix(in srgb,var(--accent) 45%,transparent)}
+.dB button.on em{color:var(--accent)}
+/* 기차표 속 작은 지도 */
+.ticket .tmap{position:absolute;right:10px;top:8px;width:74px;height:90px;opacity:.95;pointer-events:none}
+.ticket .tmap .land{fill:rgba(255,255,255,.16);stroke:rgba(255,255,255,.45);stroke-width:.8}
+.ticket .tmap .route{fill:none;stroke:#ffe27a;stroke-width:2;stroke-dasharray:3 2.5;stroke-linecap:round}
+.ticket .tmap .p0{fill:#fff}.ticket .tmap .p1{fill:#ffe27a;stroke:#fff;stroke-width:1.2}
+.ticket .tmap text{fill:#fff;font-size:8.5px;font-weight:800;paint-order:stroke;stroke:rgba(10,30,50,.45);stroke-width:2px}
+.ticket .tp{padding-right:92px}
+.ticket .tn span:last-child{display:none}
+
 /* 하루 시간 막대 (C안에서 가져옴 — 사용자 요청) : 실제 시각 비례 */
 .dayline{background:var(--solid);border:1px solid var(--line);border-radius:18px;padding:14px 14px 10px;margin-top:10px}
 .dayline .bar{position:relative;height:30px;border-radius:9px;background:var(--soft);overflow:hidden}
@@ -633,7 +653,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795803600';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795805375';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -804,14 +824,18 @@ function tripCard(t) {
     ${allW ? `<span class="tag warn">확인할 곳 ${allW}곳</span>` : '<span class="tag go">갈아타기 여유 충분</span>'}</div>`;
 }
 
+/* 날짜 고르기 (B안 달력 칸): 요일 · 큰 날짜 동그라미 · 가는 날/현지/오는 날, 회의 수 배지, 출장 기간 점선 */
+function dayRole(t, d) {
+  const it = t.days[d] || [], n = it.filter(x => x.k === 'meet').length;
+  const role = d === t.from ? '가는 날' : d === t.to ? '오는 날' : '현지';
+  return { role, sub: n ? `회의 ${n}` : !it.length ? '일정 없음' : it.some(x => x.m === 'ktx') ? '기차' : '이동', n };
+}
 function dayChips(t, day) {
   const ds = daysOf(t);
   if (ds.length < 2) return '';
-  return `<div class="days" data-noswipe>${ds.map(d => {
-    const it = t.days[d]; const n = it.filter(x => x.k === 'meet').length;
-    const sub = !it.length ? '일정 없음' : n ? `회의 ${n}` : it.some(x => x.m === 'ktx') ? (d === t.to ? '귀경' : '이동') : '이동';
-    return `<button type="button" data-day="${d}" class="${d === day ? 'on' : ''}"><b>${md(d)} ${wd(d)}</b><span>${sub}</span></button>`;
-  }).join('')}</div>`;
+  const dd = d => new Date(d + 'T00:00:00+09:00');
+  return `<div class="dB" data-noswipe><i class="span"></i>${ds.map(d => { const r = dayRole(t, d), w = dd(d).getDay();
+      return `<button type="button" data-day="${d}" class="${d === day ? 'on' : ''} ${w === 0 || w === 6 ? 'we' : ''}"><small>${WD[w]}요일</small><b>${dd(d).getDate()}</b><em>${r.role}</em>${r.n ? `<i class="dot">${r.n}</i>` : ''}</button>`; }).join('')}</div>`;
 }
 
 function emptyDay() {
@@ -824,8 +848,23 @@ const legDesc = x => x.k === 'meet' ? esc(x.place) : `${esc(x.line)}${x.approx ?
 const tagHtml = x => (x.tags || []).map(t => `<span class="tag ${/확인/.test(t) ? 'dash' : ''}">${esc(t)}</span>`).join('');
 
 /* 기차표: 그날 KTX 를 표 모양으로 크게 */
+/* 기차표 속 작은 지도: 우리나라 윤곽(대략) + 출발·도착역 점과 곡선 — 바깥 지도 없이 SVG 로 그려 오프라인에서도 보인다 */
+const ST_XY = { 동탄: [127.10, 37.20], 수서: [127.10, 37.49], 광명: [126.88, 37.42], 서울: [126.97, 37.55], 용산: [126.96, 37.53], 평택지제: [127.06, 36.99], 기흥: [127.12, 37.27], 구성: [127.10, 37.30],
+  부산: [129.04, 35.12], 오송: [127.33, 36.62], 대전: [127.43, 36.33], 서대전: [127.41, 36.32], 울산: [129.14, 35.55], 포항: [129.34, 36.07], 창원중앙: [128.68, 35.24], 마산: [128.57, 35.21],
+  광주송정: [126.79, 35.14], 목포: [126.39, 34.79], 여수엑스포: [127.74, 34.75], 익산: [126.95, 35.94], 강릉: [128.90, 37.76], 동대구: [128.63, 35.88], 신경주: [129.21, 35.80], 김천구미: [128.18, 36.11],
+  천안아산: [127.10, 36.79], 전주: [127.16, 35.85], 순천: [127.50, 34.95], 진주: [128.11, 35.17], 정읍: [126.85, 35.58] };
+const KR = [[126.6,37.75],[127.1,38.3],[128.3,38.62],[128.6,38.3],[128.9,37.9],[129.1,37.5],[129.4,36.9],[129.45,36.2],[129.55,36.0],[129.4,35.5],[129.2,35.2],[129.05,35.06],[128.6,34.86],[128.0,34.8],[127.6,34.62],[127.3,34.5],[126.9,34.36],[126.5,34.3],[126.3,34.55],[126.4,34.9],[126.3,35.3],[126.6,35.8],[126.7,36.0],[126.5,36.4],[126.15,36.72],[126.4,37.0],[126.8,37.25],[126.6,37.5],[126.5,37.75]];
+function miniMap(from, to) {
+  const a = ST_XY[from], b = ST_XY[to]; if (!a || !b) return '';
+  const X = lon => ((lon - 125.9) / 3.9 * 84 + 4).toFixed(1), Y = lat => ((38.8 - lat) / 5.6 * 104 + 4).toFixed(1);
+  const land = 'M' + KR.map(p => X(p[0]) + ' ' + Y(p[1])).join('L') + 'Z';
+  const [x1, y1, x2, y2] = [X(a[0]), Y(a[1]), X(b[0]), Y(b[1])].map(Number), mx = (x1 + x2) / 2 + (y2 - y1) * .25, my = (y1 + y2) / 2 - (x2 - x1) * .25;
+  const lab = (x, y, t, end) => `<text x="${x > 60 ? x - 5 : x + 5}" y="${y + (end ? 12 : -5)}" text-anchor="${x > 60 ? 'end' : 'start'}">${esc(t)}</text>`;
+  return `<svg class="tmap" viewBox="0 0 92 112" aria-label="${esc(from)}에서 ${esc(to)}까지 지도"><path class="land" d="${land}"/><ellipse class="land" cx="${X(126.55)}" cy="${Y(33.38)}" rx="5" ry="2.2"/>
+    <path class="route" d="M${x1} ${y1}Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2} ${y2}"/><circle class="p0" cx="${x1}" cy="${y1}" r="3.2"/><circle class="p1" cx="${x2}" cy="${y2}" r="4"/>${lab(x1, y1, from)}${lab(x2, y2, to, 1)}</svg>`;
+}
 function ticket(k) {
-  return `<div class="ticket"><div class="tp"><div class="tn"><span>${esc(k.line)}</span><span>${k.tags?.includes('순방향') ? '순방향' : '일반실'}</span></div>
+  return `<div class="ticket">${miniMap(k.from, k.to)}<div class="tp"><div class="tn"><span>${esc(k.line)}</span><span>${k.tags?.includes('순방향') ? '순방향' : '일반실'}</span></div>
     <div class="rt"><div><b class="num">${k.s}</b><span>${esc(k.from)}</span></div><div class="ar">${dur(toMin(k.e) - toMin(k.s))}<br>→</div>
     <div class="r"><b class="num">${k.e}</b><span>${esc(k.to)}</span></div></div></div>
     <div class="bt"><div>열차<b>${esc(k.no || '-')}</b></div><div>호차<b>${esc(k.car || '-')}</b></div><div>좌석<b>${esc(k.seat || '-')}</b></div></div></div>`;
