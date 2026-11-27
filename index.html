@@ -287,7 +287,7 @@ button.leg.flash{animation:flash 1.4s ease-out}
 @media (prefers-color-scheme:dark){.idle .lunch{background:#3d2f15;color:#f6c978;border-color:#6b5222}}
 /* 기차표 속 작은 지도 */
 .ticket .bt{grid-template-columns:1fr .8fr .9fr 1.3fr}
-.ticket .bt b.dir{font-size:14px;margin-top:3px;display:block;width:fit-content;white-space:nowrap;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.18)}
+.ticket .bt b.dir{font-size:13px;margin-top:4px;display:flex;align-items:center;gap:5px;width:fit-content;white-space:nowrap;letter-spacing:.02em;padding:3px 11px 3px 9px !important;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.18)}
 .ticket .bt b.dir.rev{background:#ffd27a;color:#4a3200}
 .ticket .bt b.dir.unk{font-size:12px;opacity:.8}
 .ticket .tmap .p0{fill:#fff;stroke:rgba(10,30,50,.5);stroke-width:1}
@@ -452,6 +452,7 @@ a.btn{text-decoration:none}
 .wg-steps{margin:8px 0 0;padding-left:20px;font-size:13.5px;line-height:1.6}.wg-steps li{margin:4px 0}.wg-steps a{color:var(--accent);font-weight:700;text-decoration:none}
 .wg-note{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
 .ticket .bt b .plug{font-style:normal;font-size:13px;margin-left:4px;vertical-align:1px}
+.ticket .bt b.dir .da{font-size:12px;font-weight:900;opacity:.85}
 </style>
 </head>
 <body>
@@ -778,7 +779,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795809233';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795809468';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1127,7 +1128,7 @@ function ticket(k) {
     <div class="rt"><div><b class="num">${k.s}</b><span>${esc(k.from)}</span></div><div class="ar">${dur(toMin(k.e) - toMin(k.s))}<br>→</div>
     <div class="r"><b class="num">${k.e}</b><span>${esc(k.to)}</span></div></div></div>
     <div class="bt"><div>열차<b>${esc(k.no || '-')}</b></div><div>호차<b>${esc(k.car || '-')}</b></div><div>좌석<b>${esc(k.seat || '-')}${plug && k.seat ? '<i class="plug" title="콘센트 있는 자리">🔌</i>' : ''}</b></div>
-      <div>방향<b class="dir ${dir === '역방향' ? 'rev' : dir ? 'fwd' : 'unk'}">${dir ? `${dir === '역방향' ? '⇠' : '⇢'} ${dir}` : '확인 필요'}</b></div></div></div>`;
+      <div>방향<b class="dir ${dir === '역방향' ? 'rev' : dir ? 'fwd' : 'unk'}">${dir ? `<span class="da">${dir === '역방향' ? '←' : '→'}</span><span>${dir}</span>` : '확인 필요'}</b></div></div></div>`;
 }
 
 /* 하루 시간 막대: 가로축은 실제 시각 비례(칸 수로 나누면 휘어 보임), 빠듯한 환승은 빗금 */
