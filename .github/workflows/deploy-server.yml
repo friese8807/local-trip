@@ -40,13 +40,13 @@ jobs:
           # 처음이면 서버(Apps Script 프로젝트)를 새로 만들고 웹 앱으로 배포한다 — 사용자가 편집기에서 만들 필요 없게
           if [ -z "$SCRIPT_ID" ] && [ "$CREATE_IF_MISSING" = 1 ]; then
             mkdir gas && cd gas
-            O=$($C create --title "$TITLE" --type standalone 2>&1); echo "$O" | grep -v -i token
-            SCRIPT_ID=$(grep -oE '"scriptId" *: *"[^"]+"' .clasp.json | cut -d'"' -f4)
+            O=$($C create --title "$TITLE" --type standalone 2>&1) || true; echo "$O" | grep -v -i token
+            SCRIPT_ID=$(grep -oE '"scriptId" *: *"[^"]+"' .clasp.json 2>/dev/null | cut -d'"' -f4 || true)
             [ -n "$SCRIPT_ID" ] || { echo "::error::서버 프로젝트를 만들지 못했어요: $(echo "$O" | tail -1)"; exit 1; }
             printf '%s' '{"timeZone":"Asia/Seoul","exceptionLogging":"STACKDRIVER","runtimeVersion":"V8","webapp":{"executeAs":"USER_DEPLOYING","access":"ANYONE_ANONYMOUS"}}' > appsscript.json
             rm -f *.js *.gs; cp "$ROOT/$CODE" Code.js
-            P=$($C push -f 2>&1); echo "$P"; echo "$P" | grep -q Pushed || { echo "::error::붙여 넣기 실패: $(echo "$P" | tail -1)"; exit 1; }
-            D=$($C deploy -d "첫 배포 ${GITHUB_SHA::7}" 2>&1); echo "$D"
+            P=$($C push -f 2>&1) || true; echo "$P"; echo "$P" | grep -q Pushed || { echo "::error::붙여 넣기 실패: $(echo "$P" | tail -1)"; exit 1; }
+            D=$($C deploy -d "첫 배포 ${GITHUB_SHA::7}" 2>&1) || true; echo "$D"
             DEPLOY_ID=$(echo "$D" | grep -oE 'AKfyc[A-Za-z0-9_-]+' | head -1)
             [ -n "$DEPLOY_ID" ] || { echo "::error::웹 앱 배포 실패: $(echo "$D" | tail -1)"; exit 1; }
             cd "$ROOT"; printf 'SCRIPT_ID=%s\nDEPLOY_ID=%s\n' "$SCRIPT_ID" "$DEPLOY_ID" > server-ids.env
