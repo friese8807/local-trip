@@ -287,7 +287,7 @@ button.leg.flash{animation:flash 1.4s ease-out}
 @media (prefers-color-scheme:dark){.idle .lunch{background:#3d2f15;color:#f6c978;border-color:#6b5222}}
 /* 기차표 속 작은 지도 */
 .ticket .bt{grid-template-columns:1fr .8fr .9fr 1.3fr}
-.ticket .bt b.dir{font-size:14px;margin-top:3px;display:inline-block;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.18)}
+.ticket .bt b.dir{font-size:14px;margin-top:3px;display:block;width:fit-content;white-space:nowrap;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.18)}
 .ticket .bt b.dir.rev{background:#ffd27a;color:#4a3200}
 .ticket .bt b.dir.unk{font-size:12px;opacity:.8}
 .ticket .tmap .p0{fill:#fff;stroke:rgba(10,30,50,.5);stroke-width:1}
@@ -446,6 +446,8 @@ a.btn{text-decoration:none}
 .ls.c{opacity:1;transform:none;background:var(--p-blue);color:var(--p-blue-ink);border-color:transparent;padding:10px 6px;cursor:default}
 .ls.c small{color:inherit;opacity:.8}.ls.c b{font-size:16px}.ls.c span{font-size:12.5px;font-weight:800;color:inherit;white-space:normal;text-align:center;word-break:keep-all}
 .ls.none{visibility:hidden}
+.dayline .seg{display:flex;align-items:center;justify-content:center;overflow:hidden}
+.dayline .seg span{font-style:normal;font-size:10.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;text-shadow:0 1px 1px rgba(0,0,0,.25);pointer-events:none}
 </style>
 </head>
 <body>
@@ -772,7 +774,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795808189';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795808487';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1083,11 +1085,11 @@ const ST_XY = { 동탄: [127.10, 37.20], 수서: [127.10, 37.49], 광명: [126.8
   구포: [128.99, 35.21], 부전: [129.06, 35.16], 밀양: [128.75, 35.47], 경산: [128.73, 35.82], 경주: [129.21, 35.80], 태화강: [129.35, 35.54], 창원: [128.61, 35.26], 진영: [128.73, 35.30],
   공주: [127.09, 36.44], 계룡: [127.24, 36.27], 논산: [127.10, 36.20], 나주: [126.72, 35.01], 김제: [126.88, 35.80], 남원: [127.38, 35.41], 곡성: [127.29, 35.28], 구례구: [127.47, 35.17],
   여천: [127.66, 34.77], 아산: [127.10, 36.79], 온양온천: [127.00, 36.78], 홍성: [126.66, 36.60], 서천: [126.69, 36.08], 군산: [126.70, 35.97], 목포역: [126.39, 34.79] };
-const KR = [[126.6,37.75],[127.1,38.3],[128.3,38.62],[128.6,38.3],[128.9,37.9],[129.1,37.5],[129.4,36.9],[129.45,36.2],[129.55,36.0],[129.4,35.5],[129.2,35.2],[129.05,35.06],[128.6,34.86],[128.0,34.8],[127.6,34.62],[127.3,34.5],[126.9,34.36],[126.5,34.3],[126.3,34.55],[126.4,34.9],[126.3,35.3],[126.6,35.8],[126.7,36.0],[126.5,36.4],[126.15,36.72],[126.4,37.0],[126.8,37.25],[126.6,37.5],[126.5,37.75]];
+const KR = [[126.68,37.78],[127.0,38.02],[127.3,38.2],[127.7,38.32],[128.05,38.3],[128.35,38.6],[128.59,38.2],[128.9,37.78],[129.12,37.52],[129.2,37.3],[129.4,37.0],[129.42,36.45],[129.4,36.15],[129.57,36.07],[129.47,35.8],[129.45,35.5],[129.28,35.25],[129.13,35.08],[128.95,35.05],[128.65,34.88],[128.43,34.83],[128.05,34.85],[127.9,34.72],[127.73,34.7],[127.5,34.58],[127.3,34.48],[127.0,34.48],[126.75,34.3],[126.5,34.3],[126.38,34.55],[126.38,34.78],[126.33,35.05],[126.42,35.3],[126.47,35.6],[126.62,35.98],[126.55,36.12],[126.5,36.35],[126.35,36.5],[126.13,36.72],[126.25,36.9],[126.4,36.98],[126.62,36.98],[126.85,36.96],[126.75,37.08],[126.68,37.18],[126.65,37.32],[126.58,37.45],[126.55,37.62]];
 function miniMap(from, to) {
   const xy = s => ST_XY[s] || ST_XY[String(s).replace(/역$/, '')];
   const a = xy(from), b = xy(to); if (!a || !b) return '';
-  const X = lon => ((lon - 125.9) / 3.9 * 84 + 4).toFixed(1), Y = lat => ((38.8 - lat) / 5.6 * 104 + 4).toFixed(1);
+  const X = lon => ((lon - 124.95) * 14.6 + 4).toFixed(1), Y = lat => ((38.8 - lat) * 18 + 4).toFixed(1);
   const land = 'M' + KR.map(p => X(p[0]) + ' ' + Y(p[1])).join('L') + 'Z';
   const [x1, y1, x2, y2] = [X(a[0]), Y(a[1]), X(b[0]), Y(b[1])].map(Number), mx = (x1 + x2) / 2 + (y2 - y1) * .25, my = (y1 + y2) / 2 - (x2 - x1) * .25;
   const lab = (x, y, t, end) => `<text class="${end ? 'l1' : 'l0'}" x="${x > 60 ? x - 6 : x + 6}" y="${y + (end ? 13 : -6)}" text-anchor="${x > 60 ? 'end' : 'start'}">${end ? '도착 ' : '출발 '}${esc(t)}</text>`;
@@ -1114,7 +1116,12 @@ function dayBar(items, day) {
     const g = G[i];
     const gap = g && g.transfer && g.lv !== 'go' ? `<i class="seg gap" style="left:${pct(toMin(items[i - 1].e))}%;width:${(g.g / span * 100).toFixed(2)}%"></i>` : '';
     const cls = x.k === 'meet' ? 'meet' : x.m === 'ktx' ? 'ktx' : 'move';
-    return gap + `<i class="seg ${cls}" data-leg="${day}|${i}" style="left:${pct(toMin(x.s))}%;width:${Math.max(1.6, (toMin(x.e) - toMin(x.s)) / span * 100).toFixed(2)}%"></i>`;
+    /* 긴 칸에는 글자(넓으면 '🚄 KTX 123'), 조금 넓으면 기호만 */
+    const w = Math.max(1.6, (toMin(x.e) - toMin(x.s)) / span * 100);
+    const sym = x.k === 'meet' ? '💼' : x.m === 'ktx' ? '🚄' : x.m === 'sub' || x.m === 'gtx' ? '🚇' : x.m === 'taxi' ? '🚕' : '🚶';
+    const word = x.k === 'meet' ? x.title.replace(/^\[[^\]]*\]\s*/, '') : x.m === 'ktx' ? (x.line || 'KTX').replace(/^KTX-산천/, '산천') : (x.line || '');
+    const lab = w >= 16 ? `<span>${sym} ${esc(word)}</span>` : w >= 6 ? `<span>${sym}</span>` : '';
+    return gap + `<i class="seg ${cls}" data-leg="${day}|${i}" style="left:${pct(toMin(x.s))}%;width:${w.toFixed(2)}%">${lab}</i>`;
   }).join('');
   const ax = []; for (let h = h0; h <= h1; h += 3) ax.push(`<span style="left:${pct(h * 60)}%">${h}시</span>`);
   /* 오늘이면 지금 시각 위치에 빨간 세로선 + 지난 구간은 흐리게 (1분마다 nowTick 이 옮김) */
