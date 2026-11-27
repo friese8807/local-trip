@@ -231,6 +231,22 @@ button{touch-action:manipulation}
 .leg.mt{background:none}
 .leg.mt .ti{color:var(--p-violet-ink)}
 
+/* 기차표 (C안에서 가져옴 — 사용자 요청) */
+.ticket{position:relative;margin-top:10px;border-radius:20px;overflow:hidden;color:#fff;background:linear-gradient(135deg,#3f86c0,#2a5f8f)}
+@media (prefers-color-scheme:dark){.ticket{background:linear-gradient(135deg,#2f6a99,#1b3f60)}}
+.ticket .tp{padding:14px 16px 12px}
+.ticket .tn{font-size:12.5px;font-weight:700;opacity:.85;display:flex;justify-content:space-between}
+.ticket .rt{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;margin-top:8px}
+.ticket .rt b{display:block;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.1}
+.ticket .rt span{font-size:14px;font-weight:700;opacity:.9}
+.ticket .rt .r{text-align:right}
+.ticket .rt .ar{font-size:12px;opacity:.8;padding:0 8px 8px;text-align:center}
+.ticket .bt{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px dashed rgba(255,255,255,.35);padding:10px 16px 13px;position:relative}
+.ticket .bt::before,.ticket .bt::after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--bg)}
+.ticket .bt::before{left:-10px}.ticket .bt::after{right:-10px}
+.ticket .bt div{font-size:11px;opacity:.8}
+.ticket .bt b{display:block;font-size:16px;margin-top:1px}
+
 /* 하루 시간 막대 (C안에서 가져옴 — 사용자 요청) : 실제 시각 비례 */
 .dayline{background:var(--solid);border:1px solid var(--line);border-radius:18px;padding:14px 14px 10px;margin-top:10px}
 .dayline .bar{position:relative;height:30px;border-radius:9px;background:var(--soft);overflow:hidden}
@@ -617,7 +633,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795800837';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795801597';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -785,6 +801,14 @@ const legTitle = x => x.k === 'meet' ? esc(x.title) : `${esc(x.from)} → ${esc(
 const legDesc = x => x.k === 'meet' ? esc(x.place) : `${esc(x.line)}${x.approx ? ' · 시각은 대략' : ''} · ${dur(toMin(x.e) - toMin(x.s))}`;
 const tagHtml = x => (x.tags || []).map(t => `<span class="tag ${/확인/.test(t) ? 'dash' : ''}">${esc(t)}</span>`).join('');
 
+/* 기차표: 그날 KTX 를 표 모양으로 크게 */
+function ticket(k) {
+  return `<div class="ticket"><div class="tp"><div class="tn"><span>${esc(k.line)}</span><span>${k.tags?.includes('순방향') ? '순방향' : '일반실'}</span></div>
+    <div class="rt"><div><b class="num">${k.s}</b><span>${esc(k.from)}</span></div><div class="ar">${dur(toMin(k.e) - toMin(k.s))}<br>→</div>
+    <div class="r"><b class="num">${k.e}</b><span>${esc(k.to)}</span></div></div></div>
+    <div class="bt"><div>열차<b>${esc(k.no || '-')}</b></div><div>호차<b>${esc(k.car || '-')}</b></div><div>좌석<b>${esc(k.seat || '-')}</b></div></div></div>`;
+}
+
 /* 하루 시간 막대: 가로축은 실제 시각 비례(칸 수로 나누면 휘어 보임), 빠듯한 환승은 빗금 */
 function dayBar(items) {
   const h0 = Math.min(6, Math.floor(toMin(items[0].s) / 60)), h1 = Math.max(18, Math.ceil(toMin(items[items.length - 1].e) / 60));
@@ -824,7 +848,7 @@ function viewB(items, day, t) {
       <div><b class="num">${ktx ? ktx.e : last.e}</b><span>${esc(ktx ? ktx.to : last.to || '')} 도착</span></div>
       <div><b class="num">${goHome ? last.e : meets.length + '건'}</b><span>${goHome ? '집 도착' : '회의'}</span></div>
     </div>
-    ${dayBar(items)}
+    ${ktx ? ticket(ktx) : ''}${dayBar(items)}
     ${W.map(w => `<div class="alert">${ic('alert')}<div><b>${esc(w.before.from)} 환승이 빠듯해요</b> — ${esc(gapText(w))}. 한 대 앞 열차를 타면 마음 편해요.</div></div>`).join('')}
     ${g1.length ? `<div class="grp"><div class="grp-h">${goHome ? '돌아오는 길' : '가는 길'}<span>${dur(toMin(g1[g1.length - 1].e) - toMin(g1[0].s))}</span></div>
       ${g1.map((x, i) => leg(x, i)).join('')}</div>` : ''}
