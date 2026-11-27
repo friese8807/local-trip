@@ -723,7 +723,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795806390';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795806510';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1060,9 +1060,8 @@ function viewB(items, day, t) {
 }
 
 function actions(d) {
-  const nNew = (d.cal || []).filter(c => !c.has).length;
+  /* 일정은 캘린더에서 가져오므로 '캘린더에 등록' 큰 버튼은 뺌 (지하철 추천 줄의 '캘린더에 넣기'만 남김) */
   return `<div class="sec">할 일</div><div class="acts">
-    <button class="btn" type="button" data-open="cal">${ic('cal')}캘린더에 등록${nNew ? ` · 새로 ${nNew}건` : ''}</button>
     <button class="act2" type="button" data-open="form">${ic('doc')}<span><b>출장신청서 초안</b><span>사업·목적 채워 둠</span></span></button>
     <button class="act2" type="button" data-open="mates">${ic('users')}<span><b>동행자 확인</b><span>같은 날 ${d.mates?.same?.length || 0}명 · 휴가 ${d.mates?.off?.length || 0}명</span></span></button>
   </div>`;
