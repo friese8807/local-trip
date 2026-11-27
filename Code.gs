@@ -9,6 +9,7 @@
  * 요청(POST, text/plain JSON): { action: 'load' | 'calendar' | 'ping', token, ... } → { ok, data } / { ok:false, code, message }
  */
 
+// 서버 배포 다시 돌리기 (비밀값 넣은 뒤 첫 실행)
 var TZ = 'Asia/Seoul';
 var APP_URL = 'https://friese8807.github.io/local-trip/';
 /* 설정 — 바꾸려면 스크립트 속성에 같은 이름으로 넣는다 */
