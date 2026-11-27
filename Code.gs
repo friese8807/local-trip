@@ -62,7 +62,9 @@ function handle_(req) {
     if (req.action === 'ping') return { ok: true, data: { ready: !!tok } };
     if (!tok) return { ok: false, code: 'setup', message: '서버 준비가 아직 안 됐어요. 편집기에서 setup 을 한 번 실행해 주세요.' };
     if (String(req.token || '') !== tok) return { ok: false, code: 'auth', message: '연결 암호가 맞지 않아요. 설정에서 다시 연결해 주세요.' };
+    var pr = pushRoute_(req, 'me', ''); if (pr) return { ok: true, data: pr };
     if (req.action === 'load') return { ok: true, data: load_() };
+    if (req.action === 'arrival') return { ok: true, data: arrival_(String(req.station || ''), String(req.toward || '')) };
     if (req.action === 'calendar') return { ok: true, data: addEvents_(req.events || []) };
     return { ok: false, code: 'bad', message: '모르는 요청이에요' };
   } catch (err) {
@@ -85,6 +87,10 @@ function setup() {
   Logger.log('휴대폰에서 이 링크를 열면 바로 연결돼요: ' + link);
   Logger.log('찾은 캘린더 ' + names.length + '개 · 기차표 캘린더 "' + cfg_('TRAIN_CAL') + '" ' + (names.indexOf(cfg_('TRAIN_CAL')) >= 0 ? '있음' : '없음 ✗')
     + ' · 휴가&출장 캘린더 "' + cfg_('ABS_CAL') + '" ' + (names.indexOf(cfg_('ABS_CAL')) >= 0 ? '있음' : '없음 ✗'));
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'trainAlerts') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('trainAlerts').timeBased().everyMinutes(1).create();
+  UrlFetchApp.fetch('https://web.push.apple.com/', { muteHttpExceptions: true });   // 푸시 보내기(외부 연결) 권한 확인
+  Logger.log('기차 알림: 1분마다 확인해서 출발 5분 전·도착 5분 전에 휴대폰으로 알려요 (앱 설정에서 이 휴대폰으로 받기를 켜 주세요)');
   var d = load_();
   Logger.log('다가오는 출장: ' + (d.trip ? d.trip.dest.city + ' ' + d.trip.from + '~' + d.trip.to : '없음') + ' · 지난 출장 ' + d.history.length + '번');
 }
@@ -266,3 +272,159 @@ function addDays_(s, n) { var d = new Date(s + 'T12:00:00+09:00'); d.setTime(d.g
 function monthShift_(m, n) { var y = +m.slice(0, 4), mo = +m.slice(5) - 1 + n; y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12; return y + '-' + ('0' + (mo + 1)).slice(-2); }
 function mdw_(s) { var d = new Date(s + 'T12:00:00+09:00'); return (+s.slice(5, 7)) + '/' + (+s.slice(8)) + '(' + '일월화수목금토'.charAt(+Utilities.formatDate(d, TZ, 'u') % 7) + ')'; }
 function uniq_(a) { return a.filter(function (v, i) { return v && a.indexOf(v) === i; }); }
+
+/* ───────── 기차 알림 (1분마다) — 출발 5분 전 · 도착 5분 전 ─────────
+ * '업무할일'의 오늘 기차표 일정을 보고, 출발·도착까지 5분 남은 때 한 번씩 휴대폰으로 보낸다. 같은 알림은 하루 한 번 */
+function trainAlerts() {
+  var now = new Date(), hr = +Utilities.formatDate(now, TZ, 'H');
+  if (hr < 5) return;
+  if (!pushCount_()) return;
+  var cal = CalendarApp.getCalendarsByName(cfg_('TRAIN_CAL'))[0]; if (!cal) return;
+  var props = PropertiesService.getScriptProperties(), day = ymd_(now);
+  var from = new Date(now.getTime() - 3 * 3600e3), to = new Date(now.getTime() + 30 * 60e3);
+  cal.getEvents(from, to).forEach(function (x) {
+    if (x.isAllDayEvent()) return;
+    var t = parseTrain_({ title: String(x.getTitle() || ''), start: x.getStartTime(), end: x.getEndTime() }); if (!t) return;
+    var tg = t.tags.join(' '), dir = /역방향/.test(tg) ? '역방향' : (/순방향/.test(tg) || /산천/.test(t.line)) ? '순방향' : '';
+    var seat = (t.car ? t.car + '호차 ' + t.seat : '') + (dir ? ' · ' + dir : '');
+    [['dep', x.getStartTime(), '🚄 ' + t.line + ' 출발 5분 전', t.s + ' ' + t.from + ' → ' + t.to + (seat ? ' · ' + seat : '')],
+     ['arr', x.getEndTime(), '🛬 ' + t.to + ' 도착 5분 전', t.e + ' ' + t.to + '역 도착 · 내릴 준비하세요' + (t.car ? ' · ' + t.car + '호차' : '')]].forEach(function (a) {
+      var left = (a[1].getTime() - now.getTime()) / 60e3;
+      var key = 'ta:' + day + ':' + a[0] + ':' + t.line + ':' + t.s;
+      if (left > 5.5 || left < 0 || props.getProperty(key)) return;
+      props.setProperty(key, '1');
+      pushTo_(function () { return true; }, a[2], a[3]);
+    });
+  });
+  props.getKeys().forEach(function (k) { if (k.indexOf('ta:') === 0 && k.split(':')[1] !== day) props.deleteProperty(k); });
+}
+
+/** 편집기에서 실행: 알림을 켠 휴대폰으로 기차 알림 모양을 시험으로 보낸다 */
+function testTrainPush() {
+  return pushTo_(function () { return true; }, '🚄 KTX-산천 313 출발 5분 전 · 시험', '08:22 동탄 → 부산 · 3호차 3C · 순방향 (시험 알림이에요)');
+}
+
+var PUSH_SUB_URL = 'https://friese8807.github.io/local-trip/';
+// ════════════════════════ 휴대폰 푸시 알림 ════════════════════════
+// friese-mobile-webapp-kit · web-push. 내용 없는 푸시를 VAPID 서명으로 보내고, 휴대폰(sw.js)이 pushMsg 로 문구를 받아 띄운다.
+// 구독 목록·열쇠는 스크립트 속성(PUSH_SUBS·VAPID_*). 처음 한 번 편집기에서 allowPush() 실행 → 외부 연결 권한 허용.
+// route: pushKey · pushMsg · pushSub · pushOff · pushTest (아래 pushRoute_ 한 줄로 연결)
+
+/** 편집기에서 한 번 실행: '외부 서비스 연결' 권한 허용 창을 띄운다 */
+function allowPush() {
+  UrlFetchApp.fetch('https://web.push.apple.com/', { muteHttpExceptions: true });
+  Logger.log('알림 권한이 허용돼 있어요. 이제 앱에서 휴대폰 알림을 켜 보세요.');
+}
+/** route 에서: const pr = pushRoute_(req, who, name); if (pr) return pr; — 푸시 요청이 아니면 null */
+function pushRoute_(req, who, name) {
+  const a = req.action, ep = String(req.endpoint || '');
+  if (a === 'pushKey') return { key: vapid_().pub };
+  if (a === 'pushMsg') return { msg: popMsg_(ep) };
+  if (a === 'pushSub') { pushSub_(ep, who, name); return { on: true }; }
+  if (a === 'pushOff') { pushOff_(ep); return { on: false }; }
+  if (a === 'pushTest') return { res: pushTo_(function (x) { return x.endpoint === ep; }, '알림이 잘 와요 🔔', (name ? name + ' ' : '') + '휴대폰에 알림이 켜져 있어요') };
+  return null;
+}
+function pushList_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PUSH_SUBS') || '[]'); } catch (e) { return []; } }
+function pushSave_(l) { PropertiesService.getScriptProperties().setProperty('PUSH_SUBS', JSON.stringify(l.slice(-30))); }
+function pushSub_(ep, who, name) {
+  if (!/^https:\/\/[^\s]{10,900}$/.test(ep)) throw new Error('알림 주소가 올바르지 않아요');
+  const l = pushList_().filter(function (x) { return x.endpoint !== ep; });
+  l.push({ endpoint: ep, who: String(who || ''), name: String(name || '').slice(0, 20), at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') });
+  pushSave_(l);
+}
+function pushOff_(ep) { pushSave_(pushList_().filter(function (x) { return x.endpoint !== ep; })); }
+function pushCount_() { return pushList_().length; }
+function msgKey_(ep) { return 'pm_' + pBig_(pSha_(String(ep))).toString(16); }
+function popMsg_(ep) {
+  const c = CacheService.getScriptCache(), k = msgKey_(ep); let list = [];
+  try { list = JSON.parse(c.get(k) || '[]'); } catch (e) { list = []; }
+  const m = list.shift() || null; c.put(k, JSON.stringify(list), 21600);
+  return m;
+}
+/** 조건에 맞는 휴대폰마다 문구를 맡기고 내용 없는 푸시를 보낸다. 결과 문자열 배열. 오류는 삼킨다(본래 동작을 막지 않게). */
+function pushTo_(match, title, body) {
+  const out = [];
+  try {
+    const all = pushList_(), targets = all.filter(match); if (!targets.length) return out;
+    const v = vapid_(), c = CacheService.getScriptCache(), gone = {};
+    targets.forEach(function (t) {
+      const k = msgKey_(t.endpoint); let list = [];
+      try { list = JSON.parse(c.get(k) || '[]'); } catch (e) {}
+      list.push({ title: String(title).slice(0, 80), body: String(body).slice(0, 300) }); c.put(k, JSON.stringify(list.slice(-5)), 21600);
+      const res = UrlFetchApp.fetch(t.endpoint, { method: 'post', payload: '', muteHttpExceptions: true,
+        headers: { TTL: '86400', Urgency: 'high', Authorization: 'vapid t=' + jwt_(v, t.endpoint.match(/^https:\/\/[^\/]+/)[0]) + ', k=' + v.pub } });
+      const code = res.getResponseCode(), txt = code + ' ' + String(res.getContentText() || '').slice(0, 120);
+      out.push(txt); t.last = Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm') + ' ' + txt;
+      if (code === 404 || code === 410) gone[t.endpoint] = 1;
+    });
+    pushSave_(all.filter(function (x) { return !gone[x.endpoint]; }));
+  } catch (e) { out.push('오류 ' + e); }
+  return out;
+}
+// ---- VAPID (ES256, P-256) — Apps Script V8 의 BigInt 로 직접 서명 ----
+function pB64u_(x) { return (typeof x === 'string' ? Utilities.base64EncodeWebSafe(x, Utilities.Charset.UTF_8) : Utilities.base64EncodeWebSafe(x)).replace(/=+$/, ''); }
+function pSha_(x) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, x); }
+function pBig_(bytes) { var h = '0x0'; bytes.forEach(function (b) { h += ('0' + ((b + 256) % 256).toString(16)).slice(-2); }); return BigInt(h); }
+function pBytes_(x, n) { var h = x.toString(16); while (h.length < n * 2) h = '0' + h; var o = []; for (var i = 0; i < n; i++) { var v = parseInt(h.substr(i * 2, 2), 16); o.push(v > 127 ? v - 256 : v); } return o; }
+var P256_ = null;
+function p256_() {
+  if (!P256_) P256_ = { p: BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'), n: BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+    G: [BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')] };
+  return P256_;
+}
+function pMod_(a, m) { a = a % m; return a < BigInt(0) ? a + m : a; }
+function pInv_(a, m) { var t = BigInt(0), nt = BigInt(1), r = m, nr = pMod_(a, m), q, x; while (nr !== BigInt(0)) { q = r / nr; x = t - q * nt; t = nt; nt = x; x = r - q * nr; r = nr; nr = x; } return pMod_(t, m); }
+function pAdd_(P, Q) {
+  if (!P) return Q; if (!Q) return P;
+  var p = p256_().p, l;
+  if (P[0] === Q[0]) { if (pMod_(P[1] + Q[1], p) === BigInt(0)) return null; l = pMod_(BigInt(3) * P[0] * P[0] - BigInt(3), p) * pInv_(BigInt(2) * P[1], p) % p; }
+  else l = pMod_(Q[1] - P[1], p) * pInv_(Q[0] - P[0], p) % p;
+  var x = pMod_(l * l - P[0] - Q[0], p);
+  return [x, pMod_(l * (P[0] - x) - P[1], p)];
+}
+function pMul_(k, P) { var R = null; while (k > BigInt(0)) { if (k % BigInt(2) === BigInt(1)) R = pAdd_(R, P); P = pAdd_(P, P); k = k / BigInt(2); } return R; }
+function pRnd_(extra) { return pBig_(pSha_(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + String(extra || '') + Date.now())); }
+function vapid_() {
+  const P_ = PropertiesService.getScriptProperties();
+  var d = P_.getProperty('VAPID_D'), pub = P_.getProperty('VAPID_PUB');
+  if (!d || !pub) {
+    var n = p256_().n, D = pMod_(pRnd_(), n - BigInt(1)) + BigInt(1), Q = pMul_(D, p256_().G);
+    d = D.toString(16); pub = pB64u_([4].concat(pBytes_(Q[0], 32), pBytes_(Q[1], 32)));
+    P_.setProperties({ VAPID_D: d, VAPID_PUB: pub });
+  }
+  return { d: BigInt('0x' + d), pub: pub };
+}
+function jwt_(v, aud) {
+  var msg = pB64u_(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' + pB64u_(JSON.stringify({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: PUSH_SUB_URL }));
+  var c = p256_(), e = pBig_(pSha_(msg)), r = BigInt(0), s = BigInt(0);
+  while (r === BigInt(0) || s === BigInt(0)) {
+    var k = pMod_(pRnd_(v.d.toString(16) + msg), c.n - BigInt(1)) + BigInt(1);
+    r = pMod_(pMul_(k, c.G)[0], c.n);
+    s = pMod_(pInv_(k, c.n) * (e + r * v.d), c.n);
+  }
+  return msg + '.' + pB64u_(pBytes_(r, 32).concat(pBytes_(s, 32)));
+}
+
+/* ───────── 지하철 실시간 도착 (서울 열린데이터광장 '실시간 지하철 도착정보') ─────────
+ * 스크립트 속성 SEOUL_SUBWAY_KEY 에 인증키(data.seoul.go.kr → 실시간 지하철 인증키, 무료)를 넣으면 동작한다.
+ * station: 역 이름('기흥역'·'구성' 모두 됨), toward: 가는 쪽 다음 역(이 이름이 '○○방면'에 들어간 열차를 앞에) */
+function arrival_(station, toward) {
+  var key = PropertiesService.getScriptProperties().getProperty('SEOUL_SUBWAY_KEY');
+  if (!key) return { nokey: true };
+  var st = station.replace(/역$/, '').trim(); if (!st) return { list: [] };
+  var cache = CacheService.getScriptCache(), ck = 'arr:' + st, hit = cache.get(ck), j;
+  if (hit) j = JSON.parse(hit);
+  else {
+    var r = UrlFetchApp.fetch('http://swopenapi.seoul.go.kr/api/subway/' + encodeURIComponent(key) + '/json/realtimeStationArrival/0/20/' + encodeURIComponent(st), { muteHttpExceptions: true });
+    try { j = JSON.parse(r.getContentText()); } catch (e) { return { error: '실시간 정보를 받지 못했어요 (' + r.getResponseCode() + ')' }; }
+    cache.put(ck, JSON.stringify(j), 15);
+  }
+  var msg = (j.errorMessage && j.errorMessage.code !== 'INFO-000') ? j.errorMessage.message : (j.code && j.code !== 'INFO-000' ? j.message : '');
+  var list = (j.realtimeArrivalList || []).map(function (a) {
+    return { line: String(a.trainLineNm || ''), updn: String(a.updnLine || ''), msg: String(a.arvlMsg2 || ''), at: String(a.arvlMsg3 || ''),
+      sec: +a.barvlDt || 0, last: a.lstcarAt === '1', exp: /급행/.test(a.btrainSttus || ''), toward: toward && String(a.trainLineNm || '').indexOf(toward.replace(/역$/, '')) >= 0 };
+  });
+  list.sort(function (a, b) { return (b.toward - a.toward) || (a.sec - b.sec); });
+  return { list: list.slice(0, 8), at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), note: msg && !list.length ? msg : '' };
+}
