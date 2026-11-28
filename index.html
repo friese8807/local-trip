@@ -835,7 +835,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795853506';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795853752';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1503,8 +1503,9 @@ function trainsAround(list, st, line, to) {
   const ends = rev ? [L.st[L.st.length - 1], L.st[0]] : [L.st[0], L.st[L.st.length - 1]];
   return { L, bi, rev, T, ends, at: k => L.st[rev ? bi - k : bi + k] };
 }
-/* 열차 위 글은 서울시 안내문(arvlMsg2) 그대로, 괄호 속 역 이름과 [ ] 만 뗌: '4분 후'·'3번째 전역'·'전역 출발'·'기흥 도착' (어림값 쓰지 않음 — 서이사님) */
-const mins = a => String(a.msg || '').replace(/\s*\(.*?\)\s*/g, '').replace(/[\[\]]/g, '').trim();
+/* 열차 위 글은 서울시 안내문(arvlMsg2) 그대로 쓰되 짧게: 괄호 속 역·[ ] 떼고 '3번째 전역'→'3전역', '4분 30초 후'→'4분', '기흥 도착'→'도착' (어림값 쓰지 않음 — 서이사님) */
+const mins = a => String(a.msg || '').replace(/\s*\(.*?\)\s*/g, '').replace(/[\[\]]/g, '').replace(/번째\s*/, '').replace(/(\d+)분(\s*\d+초)?\s*후/, '$1분').replace(/(\d+)초\s*후/, '곧')
+  .replace(/^(?!전역).*\s(도착|출발|진입)$/, '$1').trim();
 /* 노선도 띠 위에 지금 오는 열차를 올림(기준역 쪽을 향함). 내가 탈 쪽(왼쪽에서 오는) 열차는 진하게, 반대편은 옅게 */
 function liveOnRoute(list, st, line, to) {
   const rw = document.querySelector('.rmap .rw'); if (!rw) return;
