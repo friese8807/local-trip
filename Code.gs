@@ -444,13 +444,26 @@ function cityHit_(tr, s) {
 }
 function shortPlace_(p) { return String(p || '').split(/,|\s{2,}/)[0].replace(/\s*\d+층.*$/, '').trim(); }
 
+/** 종일 일정(여러 날 포함): 시간 일정과 같은 기준(내 캘린더 / 참석자에 내 이름 / 출장지 이름)으로 출장 날짜마다 tr.allday[날짜] 에 */
+function allDay_(x, tr, own, attend, me) {
+  var mine = own.indexOf(x.cal) >= 0, invited = attend.indexOf(x.cal) >= 0 && (x.desc + ' ' + x.title).indexOf(me) >= 0;
+  if (!mine && !invited && !cityHit_(tr, x.title + ' ' + x.loc)) return;
+  var last = addDays_(ymd_(x.end), -1); if (last < x.date) last = x.date;
+  var a = x.date > tr.from ? x.date : tr.from, b = last < tr.to ? last : tr.to;
+  var at = x.title.split(/\s+@\s+/);
+  for (var d = a; d <= b; d = addDays_(d, 1))
+    (tr.allday[d] = tr.allday[d] || []).push({ title: at[0].trim(), place: shortPlace_(x.loc) || (at[1] || '').trim(), att: attendees_(x), from: x.date, to: last, cal: x.cal });
+}
+
 function fillTrip_(tr, ev, trainCal) {
   var absCal = cfg_('ABS_CAL'), me = cfg_('ME');
   var own = cfg_('OWN_CALS').split(','), attend = cfg_('ATTEND_CALS').split(',');
   tr.days = {}; tr.cal = []; tr.origin = '';
   for (var d = tr.from; d <= tr.to; d = addDays_(d, 1)) tr.days[d] = [];
   var same = {}, off = {};
+  tr.allday = {};
   ev.forEach(function (x) {
+    if (x.allDay && x.cal !== absCal && x.cal !== trainCal) { allDay_(x, tr, own, attend, me); return; }
     if (x.date < tr.from || x.date > tr.to) return;
     if (x.cal === trainCal && !x.allDay) {
       var t = parseTrain_(x), subs = t ? [] : parseSubway_(x);
@@ -495,7 +508,10 @@ function attendees_(x) {
   var out = [], seen = {};
   var add = function (n) { n = String(n || '').trim(); var k = n.replace(/\s+/g, ''); if (n && !seen[k]) { seen[k] = 1; out.push(n); } };
   var m = String(x.desc || '').match(/참석(?:인원|자)\s*[:：]\s*([^\n]+)/);
-  if (m) m[1].split(/[,，、·\/]|\s{2,}/).forEach(add);
+  // 괄호 안 쉼표는 나누지 않음: '프리랜서(문설주, 송인원)' 는 한 칸
+  if (m) { var cur = '', dep = 0; (m[1] + ',').split('').forEach(function (ch) {
+    if (ch === '(' || ch === '（') dep++; if ((ch === ')' || ch === '）') && dep) dep--;
+    if (!dep && /[,，、·\/]/.test(ch)) { add(cur); cur = ''; } else cur += ch; }); }
   try { if (x.ev && x.ev.getGuestList) x.ev.getGuestList(true).forEach(function (g) { add(g.getName() || String(g.getEmail()).split('@')[0]); }); } catch (e) {}
   return out.slice(0, 20);
 }
