@@ -1,16 +1,16 @@
 // LOCALTRIP_WIDGET — 지방 출장 위젯 본체 (Scriptable 앱용)
 // 로더가 실행될 때마다 이 파일을 새로 받아 씁니다. 여기만 고쳐서 올리면 모든 폰의 위젯이 바뀝니다.
-// 모양: 3안 '지금 할 일' + 앱 출장 카드(2안)의 흰 카드·파란 큰 숫자·물결 배경 — 맨 위에 곧 탈 지하철(실시간 위치 띠)·기차·타는 중인 기차·다음 회의를 크게,
+// 모양: 3안 '지금 할 일' + 앱 출장 카드(2안)의 흰 카드·파란 큰 숫자 — 맨 위에 곧 탈 지하철(실시간 위치 띠)·기차·타는 중인 기차·다음 회의를 크게,
 //        그 아래 다음 기차표, 큰 위젯은 오늘 일정. 오늘 할 일이 없으면 다음 기차표(예전 A안).
 // 크기: 작은·중간·큰 위젯, 잠금 화면(사각형·한 줄·원)
 
 const APP_URL = "https://friese8807.github.io/local-trip/";
 
-// 앱의 출장 카드(2안 + 물결)와 같은 모양: 흰 카드, 큰 숫자는 파랑, 아래 바다 물결 (어두운 화면이면 남색 카드)
+// 앱의 출장 카드(2안)와 같은 모양: 흰 카드, 큰 숫자는 파랑 (어두운 화면이면 남색 카드)
 const DARK = (() => { try { return Device.isUsingDarkAppearance(); } catch (e) { return false; } })();
 const C = DARK
-  ? { ink: Color.white(), sub: new Color("#aab4c3"), pill: new Color("#2a3a52"), pillInk: new Color("#cfe3f7"), warn: new Color("#ffd27a"), big: new Color("#8cc4f5"), band: new Color("#ffffff", 0.08), track: new Color("#ffffff", 0.25), bg: "#18212f", wave: ["#2f6fa8", "#1f5a92"] }
-  : { ink: new Color("#16202c"), sub: new Color("#6b7684"), pill: new Color("#e7f0fa"), pillInk: new Color("#1f4f80"), warn: new Color("#ffe1a3"), big: new Color("#1f6fb2"), band: new Color("#eef5fc"), track: new Color("#d3dce6"), bg: "#ffffff", wave: ["#9fd0f2", "#5aa9e0"] };
+  ? { ink: Color.white(), sub: new Color("#aab4c3"), pill: new Color("#2a3a52"), pillInk: new Color("#cfe3f7"), warn: new Color("#ffd27a"), big: new Color("#8cc4f5"), band: new Color("#ffffff", 0.08), track: new Color("#ffffff", 0.25), bg: "#18212f" }
+  : { ink: new Color("#16202c"), sub: new Color("#6b7684"), pill: new Color("#e7f0fa"), pillInk: new Color("#1f4f80"), warn: new Color("#ffe1a3"), big: new Color("#1f6fb2"), band: new Color("#eef5fc"), track: new Color("#d3dce6"), bg: "#ffffff" };
 const pad = n => String(n).padStart(2, "0");
 const FONT = { r: "systemFont", m: "mediumSystemFont", s: "semiboldSystemFont", b: "boldSystemFont", rb: "boldRoundedSystemFont" };
 function txt(st, s, size, color, w, scale) {
@@ -49,20 +49,8 @@ async function getData(o) {
   return d;
 }
 
-/* 배경: 카드 색 + 아래 물결 두 겹 (앱 출장 카드의 물결과 같은 곡선) */
-const SIZE = { small: [158, 158], medium: [338, 158], large: [338, 354] };
-function bg(w, fam) {
-  const [W, H] = SIZE[fam] || SIZE.medium, dc = new DrawContext(); dc.size = new Size(W, H); dc.opaque = true; dc.respectScreenScale = true;
-  dc.setFillColor(new Color(C.bg)); dc.fillRect(new Rect(0, 0, W, H));
-  [[H - 30, C.wave[0], 0.55], [H - 22, C.wave[1], 0.45]].forEach(([y, col, a]) => {
-    const p = new Path(), q = W / 8; p.move(new Point(0, y));
-    // Scriptable: addQuadCurve(끝점, 조절점)
-    for (let i = 0; i < 4; i++) p.addQuadCurve(new Point(q * (2 * i + 2), y), new Point(q * (2 * i + 1), y + (i % 2 ? 6 : -6)));
-    p.addLine(new Point(W, H)); p.addLine(new Point(0, H)); p.closeSubpath();
-    dc.addPath(p); dc.setFillColor(new Color(col, a)); dc.fillPath();
-  });
-  w.backgroundImage = dc.getImage();
-}
+/* 배경: 카드 색만 (물결은 뺌 — 앱 출장 카드와 같게) */
+function bg(w, fam) { w.backgroundColor = new Color(C.bg); }
 const nextLine = d => { const a = (d.after || [])[0]; return a ? `다음: ${a.d !== (d.train || {}).d ? md(a.d) + " " : ""}${a.s} ${a.k === "meet" ? "회의" : a.t}` : ""; };
 const YEL = C.big;   // 큰 숫자 색 (예전 이름 그대로)
 // 지하철 노선 공식 색 (앱 LINE_COLOR 와 같게, 자주 타는 것만)

@@ -241,7 +241,8 @@ function subDetail_(desc) {
   var out = [], alts = [];
   String(desc || '').split('\n').forEach(function (ln) {
     // '※ 대안: GTX 구성 08:00 → 동탄 08:07' · '참고 …' 는 탈 구간이 아님 → 같은 구간에 '대안 08:00' 꼬리표만
-    if (/^\s*(※|\*|참고|대안)/.test(ln)) { var a = ln.match(/(\S+?)\s+(\d{1,2}:\d{2})\s*→\s*(\S+?)\s+(\d{1,2}:\d{2})/); if (a) alts.push({ from: stNm_(a[1]), to: stNm_(a[3]), s: t2_(a[2]) }); return; }
+    if (/^\s*(※|\*|참고|대안)/.test(ln)) { var re = /(\S+?)\s+(\d{1,2}:\d{2})\s*→\s*(\S+?)\s+(\d{1,2}:\d{2})/g, a;   // '/' 로 여러 개 적어도 모두
+      while ((a = re.exec(ln))) alts.push({ from: stNm_(a[1]), to: stNm_(a[3]), s: t2_(a[2]) }); return; }
     // '환승 도보 5분' 은 바로 앞 갈아타기(마지막 구간을 타기 전) 걷는 시간
     var w = ln.match(/환승\s*도보\s*(\d+)\s*분/); if (w) { if (out.length >= 2) out[out.length - 1].walk = +w[1]; else if (out.length) out[0].walkAfter = +w[1]; return; }
     var m = ln.match(/^[-·\s]*([^\s→-][^→]*?)\s+(\S+?)\s+(\d{1,2}:\d{2})\s*(경|쯤)?\s*→\s*(\S+?)\s+(\d{1,2}:\d{2})\s*(경|쯤)?\s*(?:\(([^)]*)\))?\s*$/);
@@ -318,7 +319,7 @@ function learnFast_(ev) {
       var legs = parseSubway_(x, false);
       legs.forEach(function (l, i) {
         var k = l.from + '>' + l.to, o = mine[k] || (mine[k] = {});
-        if (l.tags[0]) o.tag = l.tags[0];
+        var ft = (l.tags || []).filter(function (t) { return /^빠른/.test(t); })[0]; if (ft) o.tag = ft;   // 칸 정보만 ('대안 09:49' 같은 꼬리표는 아님)
         if (l.line && l.line !== '지하철') o.line = l.line;
         if (l.term) o.term = l.term;
         if (l.s && l.e && !l.endApprox && toMin_(l.e) > toMin_(l.s)) o.min = toMin_(l.e) - toMin_(l.s);
@@ -352,7 +353,7 @@ function fastFill_(legs) {
     if (!l.e) { l.e = l.s; l.endApprox = true; }
     if (!l.walk && i && o.walk) l.walk = o.walk;
     if (!(l.tags || []).some(function (t) { return /^빠른/.test(t); })) {
-      var t = o.tag || '';
+      var t = /^빠른/.test(o.tag || '') ? o.tag : '';
       var n2 = legs[i + 1];
       if (!t && n2 && n2.from === l.to) { var f = fastOf_(l.from, l.to, n2.to, l.term); if (f) t = '빠른환승 ' + f; }
       if (t) { l.tags = [t].concat(l.tags || []); l.fastAuto = o.tag ? 'mine' : 'data'; }

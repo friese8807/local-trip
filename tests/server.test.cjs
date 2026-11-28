@@ -148,3 +148,12 @@ test('본부 캘린더 일정: 내 이름·초대·내가 만든 것만 출장 �
   assert.deepEqual(titles, ['[해빅SI] 최종보고회']);
   assert.ok(t.mates.same.some(m => m.n === '가나다'), '그 일정의 사람은 같은 곳 사람들로');
 });
+
+test('"※ 대안" 이 여럿이면 모두 꼬리표로, 칸 정보로 배우지 않음 (꼬리표가 두 번 붙던 것)', () => {
+  const E = gas.event, cals = require('./fixtures.cjs')(E);
+  cals['업무할일'].push(E('[지하철] 기흥(10:05) → 수원(10:26)', '2026-12-03', '06:05', '06:26', { desc: '수인분당선 기흥 06:05 → 수원 06:26 (인천행)\n※ 대안: 기흥 05:49 → 수원 06:10 (인천행) / 기흥 06:17 → 수원 06:38 (인천행)' }));
+  const d = gas({ now: '2026-12-01T09:00', cals }).load_();
+  const l = d.trips.find(x => x.from === '2026-12-03').days['2026-12-03'].find(x => x.from === '기흥' && x.to === '수원');
+  assert.deepEqual(l.tags, ['대안 05:49', '대안 06:17']);
+  assert.ok(!d.fast['기흥>수원'].tag);
+});
