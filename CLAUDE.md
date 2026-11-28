@@ -56,7 +56,8 @@ npm run bump                               # index.html BUILD · sw.js CACHE · 
 (SendUserFile, display: render — 패널 위 눈 아이콘이 미리보기). 패널 안에서 탭·시트를 눌러 볼 수 있음.
 **데스크톱 패널은 바깥 서버 연결을 막아 실제 데이터 모드가 안 됨** → 실제 데이터는 '캘린더 스냅숏'으로: 구글 캘린더 커넥터로
 업무할일·SI팀·공통·휴가&출장·기본 캘린더 일정을 읽어 fixtures.cjs 모양 파일을 **스크래치 폴더에만** 만들고(실명 → 저장소에 넣지 않음, 만든 사람·손님 메일은 me/other@example.com 으로)
-`npm run preview -- --demo --now <지금> --cals 그파일 --out …` (서버와 같은 Code.gs 로직이 돌아 화면이 앱과 같음). 휴대폰 브라우저에서 열면 실제 데이터 모드(연결)도 됨. 시안 3개는 `--dv` 로 안마다 하나씩 띄우거나 `npm run shot` 사진을 나란히.
+`npm run preview -- --demo --now <지금> --cals 그파일 --out …` (서버와 같은 Code.gs 로직이 돌아 화면이 앱과 같음). 휴대폰 브라우저에서 열면 실제 데이터 모드(연결)도 됨.
+미리보기 바깥 위쪽 ☀️ 주간 / 🌙 야간 버튼(앱 CSS 의 prefers-color-scheme 규칙을 직접 켜고 끔), 화면 안은 스크롤 막대 없이 마우스로 끌어서 위아래로(서이사님 요청). 시안 3개는 `--dv` 로 안마다 하나씩 띄우거나 `npm run shot` 사진을 나란히.
 Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확인), `/mockup 바꿀 화면`(시안 3개 사진).
 
 ## 배포

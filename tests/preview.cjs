@@ -25,6 +25,34 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 /* 앱보다 먼저 도는 준비. 공통: 서비스 워커 끔(미리보기는 늘 최신 코드), version.txt·저장소 안 파일 요청은 조용히 넘김 */
 const common = `
   try { Object.defineProperty(navigator, 'serviceWorker', { value: undefined, configurable: true }); } catch (e) {}
+  /* 주간·야간: 바깥 미리보기 페이지가 postMessage 로 알려 주면 앱 CSS 의 (prefers-color-scheme) 규칙을 직접 켜고 끔 */
+  let MODE = '', RULES = null;   // [규칙, 어두운 화면 규칙인가] — 처음 한 번 모아 둠 (바꾼 뒤엔 원래 조건 글이 사라짐)
+  const theme = () => { if (!MODE) return;
+    if (!RULES) { RULES = []; const walk = rules => { for (const r of rules) {
+        if (r.media && /prefers-color-scheme/.test(r.media.mediaText)) RULES.push([r, /dark/.test(r.media.mediaText)]);
+        else if (r.cssRules) walk(r.cssRules); } };
+      for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) {} } }
+    RULES.forEach(([r, dk]) => { r.media.mediaText = (dk === (MODE === 'dark')) ? 'all' : 'not all'; });
+    document.documentElement.style.colorScheme = MODE; };
+  addEventListener('message', e => { if (e.data && e.data.previewMode) { MODE = e.data.previewMode; theme(); } });
+  /* 휴대폰처럼: 스크롤 막대 숨김 + 마우스로 누른 채 끌어서 위아래로 (살짝 누르면 그냥 누르기) */
+  addEventListener('DOMContentLoaded', () => { const st = document.createElement('style');
+    st.textContent = '*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}html,body{cursor:grab}';
+    document.head.appendChild(st); });
+  const scroller = el => { for (; el && el !== document.documentElement; el = el.parentElement) { const cs = getComputedStyle(el);
+    if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) return el; }
+    return document.scrollingElement; };
+  let drag = null, moved = false;
+  addEventListener('mousedown', e => { if (e.button || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const el = scroller(e.target); drag = { el, x: e.clientX, y: e.clientY, t: el.scrollTop, l: el.scrollLeft, vy: 0, ly: e.clientY, lt: performance.now() }; moved = false; }, true);
+  addEventListener('mousemove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!moved && Math.hypot(dx, dy) < 6) return; moved = true; document.documentElement.style.cursor = 'grabbing';
+    drag.el.scrollTop = drag.t - dy; drag.el.scrollLeft = drag.l - dx;
+    const now = performance.now(); drag.vy = (e.clientY - drag.ly) / Math.max(1, now - drag.lt); drag.ly = e.clientY; drag.lt = now; e.preventDefault(); }, true);
+  addEventListener('mouseup', () => { if (!drag) return; const d = drag; drag = null; document.documentElement.style.cursor = '';
+    if (moved) { let v = d.vy * 16; const glide = () => { if (Math.abs(v) < .5) return; d.el.scrollTop -= v; v *= .92; requestAnimationFrame(glide); }; glide(); } }, true);
+  addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  addEventListener('DOMContentLoaded', () => { theme(); parent.postMessage({ previewReady: 1 }, '*'); });
   ${dv ? `window.__DV = ${JSON.stringify(dv)};` : ''}
   const F = window.fetch.bind(window), local = u => /version\\.txt/.test(u) ? Promise.resolve(new Response('preview')) : !/^https?:/.test(u) ? Promise.resolve(new Response('', { status: 404 })) : null;`;
 const shim = demo ? `<script>(() => {${common}
@@ -51,17 +79,39 @@ const page = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta n
 <title>지방 출장 미리보기</title>
 <style>
 :root{color-scheme:light dark}
-body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:18px 10px;box-sizing:border-box;
-  background:${dark ? '#0d1117' : '#e9eef5'};font:13px/1.4 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard',sans-serif;color:${dark ? '#c9d1d9' : '#3c4a5c'}}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:14px 10px;box-sizing:border-box;
+  background:#e9eef5;font:13px/1.4 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard',sans-serif;color:#3c4a5c;transition:background .25s,color .25s}
+body.dk{background:#0d1117;color:#c9d1d9}
+.mode{display:flex;gap:4px;background:rgba(127,127,127,.18);border-radius:999px;padding:4px}
+.mode button{border:0;border-radius:999px;padding:7px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:transparent;color:inherit}
+.mode button.on{background:#fff;color:#1b2a3c;box-shadow:0 1px 4px rgba(0,0,0,.18)}body.dk .mode button.on{background:#2b3442;color:#fff}
 .cap{font-weight:700}.cap small{font-weight:500;opacity:.75;margin-left:6px}
 .phone{width:min(390px,94vw);aspect-ratio:390/844;border-radius:54px;padding:12px;background:#111;box-shadow:0 18px 50px rgba(0,0,0,.28),inset 0 0 0 2px #333;position:relative}
 .phone::before{content:'';position:absolute;top:22px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;z-index:2}
-.scr{width:100%;height:100%;border-radius:42px;overflow:hidden;background:${dark ? '#0f1722' : '#d6e6f5'};display:flex;flex-direction:column}
-.sb{height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0;font-weight:700;font-size:15px;color:${dark ? '#fff' : '#111'}}
+.scr{width:100%;height:100%;border-radius:42px;overflow:hidden;background:#d6e6f5;display:flex;flex-direction:column}
+.sb{height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0;font-weight:700;font-size:15px;color:#111}
+body.dk .scr{background:#0f1722}body.dk .sb{color:#fff}
 iframe{width:100%;flex:1;border:0;background:#fff;display:block}
 </style></head><body>
+<div class="mode" role="group" aria-label="화면 모드"><button type="button" data-m="light">☀️ 주간</button><button type="button" data-m="dark">🌙 야간</button></div>
 <div class="cap">지방 출장 · 미리보기<small>${demo ? now.replace('T', ' ') + ' 기준 · ' + (calsFile ? '캘린더 스냅숏' : '예시 일정') : '실제 데이터 · 처음 한 번 설정 탭에서 서버 연결'}${dark ? ' · 어두운 화면' : ''}</small></div>
 <div class="phone"><div class="scr"><div class="sb"><span>${demo ? now.slice(11) : '지방 출장'}</span><span>LTE ▮▮▮</span></div><iframe title="앱 미리보기" srcdoc="${inner.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe></div></div>
+<script>
+/* 주간·야간: 앱 CSS 의 (prefers-color-scheme) 규칙을 직접 켜고 꺼서 기기 설정과 상관없이 바로 바꿈 */
+(() => {
+  const fr = document.querySelector('iframe'), K = 'local-trip-preview-mode';
+  let mode = ${JSON.stringify(dark ? 'dark' : 'light')}; try { mode = localStorage.getItem(K) || mode; } catch (e) {}
+  const apply = () => {
+    document.body.classList.toggle('dk', mode === 'dark');
+    document.querySelectorAll('.mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+    try { fr.contentWindow.postMessage({ previewMode: mode }, '*'); } catch (e) {}
+  };
+  addEventListener('message', e => { if (e.data && e.data.previewReady) apply(); });
+  document.querySelectorAll('.mode button').forEach(b => b.onclick = () => { mode = b.dataset.m; try { localStorage.setItem(K, mode); } catch (e) {} apply(); });
+  fr.addEventListener('load', () => { apply(); setTimeout(apply, 300); });
+  apply();
+})();
+</script>
 </body></html>`;
 fs.writeFileSync(out, page);
 console.log(out);
