@@ -109,8 +109,7 @@ function load_() {
   var trips = findTrips_(ev, today);
   var next = trips.filter(function (t) { return t.to >= today; })[0] || null;
   var past = trips.filter(function (t) { return t.to < today; }).reverse();
-  var future = trips.filter(function (t) { return t.to >= today; });   // 지금 출장 + 다가오는 출장 모두 (보관함 달력에 표시)
-  var history = future.concat(past).slice(0, 60).map(function (t) {
+  var history = (next ? [next] : []).concat(past).slice(0, 60).map(function (t) {
     var meets = [], trains = [];
     Object.keys(t.days).forEach(function (d) { t.days[d].forEach(function (x) { if (x.k === 'meet') meets.push(x); if (x.m === 'ktx') trains.push(x.no || x.line); }); });
     return { id: t.id, city: t.dest.city, from: t.from, to: t.to, soon: t === next,
@@ -445,28 +444,13 @@ function cityHit_(tr, s) {
 }
 function shortPlace_(p) { return String(p || '').split(/,|\s{2,}/)[0].replace(/\s*\d+층.*$/, '').trim(); }
 
-/** 종일 일정(여러 날 포함): 시간 일정과 같은 기준(내 캘린더 / 참석자에 내 이름 / 출장지 이름)으로 출장 날짜마다 tr.allday[날짜] 에 */
-function allDay_(x, tr, own, attend, me) {
-  var mine = own.indexOf(x.cal) >= 0, invited = attend.indexOf(x.cal) >= 0 && (x.desc + ' ' + x.title).indexOf(me) >= 0;
-  if (!mine && !invited && !cityHit_(tr, x.title + ' ' + x.loc)) return;
-  var last = addDays_(ymd_(x.end), -1); if (last < x.date) last = x.date;
-  var a = x.date > tr.from ? x.date : tr.from, b = last < tr.to ? last : tr.to;
-  var at = x.title.split(/\s+@\s+/);
-  for (var d = a; d <= b; d = addDays_(d, 1))
-    (tr.allday[d] = tr.allday[d] || []).push({ title: at[0].trim(), place: shortPlace_(x.loc) || (at[1] || '').trim(), att: attendees_(x), from: x.date, to: last, cal: x.cal });
-}
-
 function fillTrip_(tr, ev, trainCal) {
   var absCal = cfg_('ABS_CAL'), me = cfg_('ME');
   var own = cfg_('OWN_CALS').split(','), attend = cfg_('ATTEND_CALS').split(',');
   tr.days = {}; tr.cal = []; tr.origin = '';
   for (var d = tr.from; d <= tr.to; d = addDays_(d, 1)) tr.days[d] = [];
-  var same = {};
-  tr.allday = {};
+  var same = {}, off = {};
   ev.forEach(function (x) {
-    if (x.allDay && x.cal !== absCal && x.cal !== trainCal) { allDay_(x, tr, own, attend, me); return; }
-    // 휴가&출장: 하루짜리 일정에 사람마다 (MM/DD~MM/DD) 기간이 적혀 있어 출장 전 2주 일정까지 보고 기간으로 판단
-    if (x.cal === absCal) { if (x.date >= addDays_(tr.from, -14) && x.date <= tr.to) absPeople_(x, tr, me, same); return; }
     if (x.date < tr.from || x.date > tr.to) return;
     if (x.cal === trainCal && !x.allDay) {
       var t = parseTrain_(x), subs = t ? [] : parseSubway_(x);
@@ -475,6 +459,7 @@ function fillTrip_(tr, ev, trainCal) {
         if (!tr.origin && x.date === tr.from) tr.origin = subs[0].from; }
       return;
     }
+    if (x.cal === absCal) { absPeople_(x, tr, me, same, off); return; }
     if (x.allDay) return;
     if (SUB_TITLE_.test(x.title) || /^(KTX|SRT)/.test(x.title)) return;
     // 내 캘린더(업무할일·서의성)는 출장 날 일정 모두, 본부 캘린더(해양SI·공통)는 참석자에 내 이름이 있으면, 그 밖은 출장지 이름이 있으면
@@ -488,55 +473,20 @@ function fillTrip_(tr, ev, trainCal) {
   if (!tr.origin) { var k0 = (tr.days[tr.from] || []).filter(function (y) { return y.m === 'ktx'; })[0];
     tr.origin = k0 ? (/^(동탄|수서|평택지제|수원)/.test(k0.from) ? '기흥' : '마곡') : (new Date(tr.from + 'T12:00:00+09:00').getUTCDay() % 6 === 0 ? '기흥' : '마곡'); }
   if (tr.origin === '구성' || tr.origin === '기흥역') tr.origin = '기흥';
-  // 내 신청서의 '(동행: …)' 에만 있는 사람(본부 밖)도 동행으로
-  (same.__with || []).forEach(function (n) { if (!same[n]) same[n] = { n: n, r: '', team: '', rank: '', place: same.__myPlace || '', from: tr.from, to: tr.to, purpose: '', with: true, ext: true, w: '' }; });
-  delete same.__with; delete same.__myPlace;
-  // 출장지 회의·종일 일정의 참석자도 같은 곳에 있던 사람 (프리랜서(문설주, 송인원)·인턴(강우석) 처럼 괄호 안 이름도)
-  var seenAt = function (n, d, place, title) {
-    if (!n || n === me) return; var o = same[n];
-    if (o) { if (o.src === '일정') { if (d < o.from) o.from = d; if (d > o.to) o.to = d; } return; }
-    same[n] = { n: n, team: '', rank: '', r: '', place: place, from: d, to: d, purpose: title, with: false, src: '일정', w: mdw_(d) + ' ' + place };
-  };
-  var names_ = function (att) { var out = [];
-    (att || []).forEach(function (a) { var t = String(a).replace(/(프리랜서|프리렌서|인턴|외부|컨소시엄|담당자|협력사|외)\s*/g, ' ');
-      (t.match(/[가-힣]{2,4}[A-Z]?/g) || []).forEach(function (n) { if (!/^(이사|부장|차장|과장|대리|주임|사원|책임|선임|팀장|본부장|연구원|담당|참석|일동)$/.test(n)) out.push(n.replace(/(이사|부장|차장|과장|대리|주임|사원|팀장)$/, '')); }); });
-    return out; };
-  Object.keys(tr.days).forEach(function (d) {
-    tr.days[d].forEach(function (x) { if (x.k === 'meet') names_(x.att).forEach(function (n) { seenAt(n, d, x.place, x.title.replace(/^\[[^\]]+\]\s*/, '')); }); });
-    (tr.allday[d] || []).forEach(function (x) { names_(x.att).forEach(function (n) { seenAt(n, d, x.place || tr.dest.city, x.title.replace(/^\[[^\]]+\]\s*/, '')); }); });
-  });
-  var L = Object.keys(same).map(function (k) { return same[k]; });
-  L.forEach(function (o) { if (!o.src) o.src = o.ext ? '동행' : '출장'; });
-  L.sort(function (a, b) { return (b.with - a.with) || ((a.src === '일정') - (b.src === '일정')) || (a.from < b.from ? -1 : a.from > b.from ? 1 : 0) || (a.n < b.n ? -1 : 1); });
-  tr.mates = { same: L };
+  tr.mates = { same: Object.keys(same).map(function (k) { return same[k]; }), off: Object.keys(off).map(function (k) { return off[k]; }) };
   tr.project = '';
 }
 
 /** 휴가&출장 일정 설명: "해양SI 1팀/(이사) 서의성 : 해양수산부(별관)(11/27~11/29)_목적…" 한 줄에 한 사람 */
-/** 휴가&출장 설명 한 줄 "팀/(직급) 이름 : 장소(MM/DD~MM/DD)_목적_사업" → 출장 기간이 겹치고 같은 지역(출장지 이름·기관)이면 같은 곳 출장자.
- *  휴가는 보지 않음(서이사님: 필요 없음). 내 줄의 '(동행: …)' 과 남의 줄의 '서의성 이사 신청서 동행' 으로 내 동행을 표시 */
-function absPeople_(x, tr, me, same) {
-  var y = +x.date.slice(0, 4), xm = +x.date.slice(5, 7);
-  var ymd = function (m, d) { var yy = y + (m < xm - 6 ? 1 : m > xm + 6 ? -1 : 0); return yy + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2); };
+function absPeople_(x, tr, me, same, off) {
+  var kind = /휴가|연차|반차/.test(x.title) ? '휴가' : /출장/.test(x.title) ? '출장' : '';
   String(x.desc).split(/\n/).forEach(function (line) {
     var m = line.match(/^\s*([^/]+)\/\(([^)]+)\)\s*(\S+)\s*:\s*(.*)$/); if (!m) return;
-    var name = m[3], rest = m[4];
-    if (/^(연차|반차|반반차|시간차|경조사|병가|공가|휴가|특별휴가|보건)/.test(rest) || (/휴가|연차|반차/.test(x.title) && !/출장/.test(x.title))) return;
-    var rg = rest.match(/\((\d{1,2})\/(\d{1,2})\s*~\s*(\d{1,2})\/(\d{1,2})\)/);
-    var from = rg ? ymd(+rg[1], +rg[2]) : x.date, to = rg ? ymd(+rg[3], +rg[4]) : x.date;
-    if (to < tr.from || from > tr.to) return;
-    var parts = rest.split('_'), place = parts[0].replace(/\(\d{1,2}\/\d{1,2}\s*~\s*\d{1,2}\/\d{1,2}\)/, '').trim();
-    var c = cityOf_(place); if (!cityHit_(tr, place) && !(c && c[0] === tr.dest.city)) return;
-    if (name === me) {
-      var w = rest.match(/동행\s*[:：]\s*([^)]+)\)/);
-      if (w) same.__with = w[1].split(/[,，]/).map(function (s) { return s.trim().replace(/\s*(이사|부장|차장|과장|대리|주임|사원|책임|선임|연구원|팀장)$/, ''); }).filter(String);
-      same.__myPlace = place; return;
-    }
-    var purpose = String(parts[1] || '').replace(/\s*\(.*$/, '').trim();
-    var prev = same[name];
-    if (prev && prev.from <= from && prev.to >= to) return;
-    same[name] = { n: name, team: m[1].trim(), rank: m[2].trim(), r: m[1].trim() + ' · ' + m[2].trim(), place: place, from: from, to: to, purpose: purpose,
-      with: new RegExp(me + '\\s*\\S*\\s*신청서\\s*동행').test(rest), w: mdw_(from) + ' ' + place };
+    var name = m[3], rest = m[4], who = { n: name, r: m[1].trim() + ' · ' + m[2].trim(), w: mdw_(x.date) + ' ' + rest.split('_')[0].replace(/\(\d+\/\d+~\d+\/\d+\)/, '').trim() };
+    if (name === me) return;
+    var k = /휴가|연차|반차/.test(rest) ? '휴가' : kind;
+    if (k === '출장' && cityHit_(tr, rest) && !same[name]) same[name] = who;
+    if (k === '휴가' && !off[name]) { who.w = mdw_(x.date) + ' ' + (rest.match(/연차|반차|반반차|휴가|경조사/) || ['휴가'])[0]; off[name] = who; }
   });
 }
 
@@ -545,10 +495,7 @@ function attendees_(x) {
   var out = [], seen = {};
   var add = function (n) { n = String(n || '').trim(); var k = n.replace(/\s+/g, ''); if (n && !seen[k]) { seen[k] = 1; out.push(n); } };
   var m = String(x.desc || '').match(/참석(?:인원|자)\s*[:：]\s*([^\n]+)/);
-  // 괄호 안 쉼표는 나누지 않음: '프리랜서(문설주, 송인원)' 는 한 칸
-  if (m) { var cur = '', dep = 0; (m[1] + ',').split('').forEach(function (ch) {
-    if (ch === '(' || ch === '（') dep++; if ((ch === ')' || ch === '）') && dep) dep--;
-    if (!dep && /[,，、·\/]/.test(ch)) { add(cur); cur = ''; } else cur += ch; }); }
+  if (m) m[1].split(/[,，、·\/]|\s{2,}/).forEach(add);
   try { if (x.ev && x.ev.getGuestList) x.ev.getGuestList(true).forEach(function (g) { add(g.getName() || String(g.getEmail()).split('@')[0]); }); } catch (e) {}
   return out.slice(0, 20);
 }
