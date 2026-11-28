@@ -130,3 +130,11 @@ test('출장지에서 열린 팀 일정의 "인원 : …" 도 같은 곳 사람 
   assert.ok(p && p.src === '일정' && p.from === '2026-12-03', JSON.stringify(L));
   assert.ok(!L.find(m => m.n === '라마바'), '다른 지역 일정 사람은 빼기');
 });
+
+test('출장 신청은 하루여도 출장지 종일 일정(여러 날)의 참석자면 그 기간까지', () => {
+  const E = gas.event, cals = require('./fixtures.cjs')(E);
+  cals['해양사업본부(휴가&출장)'].push(E('[출장] 가나다', '2026-12-03', '00:00', '00:00', { all: 1, endD: '2026-12-04', desc: '해양사업본부/(대리) 가나다 : 해양수산부(별관)(12/3~12/3)_교육' }));
+  cals['해양사업본부(SI팀)'].push(E('[해빅SI] 배포', '2026-12-03', '00:00', '00:00', { all: 1, endD: '2026-12-06', desc: '참석자: 서의성, 가나다' }));
+  const p = gas({ now: '2026-12-03T09:00', cals }).load_().trip.mates.same.find(m => m.n === '가나다');
+  assert.equal(p.from, '2026-12-03'); assert.equal(p.to, '2026-12-05'); assert.equal(p.src, '출장');
+});

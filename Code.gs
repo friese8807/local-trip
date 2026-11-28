@@ -512,7 +512,7 @@ function fillTrip_(tr, ev, trainCal) {
   // 출장지 회의·종일 일정의 참석자도 같은 곳에 있던 사람 (프리랜서(문설주, 송인원)·인턴(강우석) 처럼 괄호 안 이름도)
   var seenAt = function (n, d, place, title) {
     if (!n || n === me) return; var o = same[n];
-    if (o) { if (o.src === '일정') { if (d < o.from) o.from = d; if (d > o.to) o.to = d; } return; }
+    if (o) { if (d < o.from) o.from = d; if (d > o.to) o.to = d; return; }   // 신청서 기간보다 길게 출장지 일정에 있으면 막대를 늘림
     same[n] = { n: n, team: '', rank: '', r: '', place: place, from: d, to: d, purpose: title, with: false, src: '일정', w: mdw_(d) + ' ' + place };
   };
 
