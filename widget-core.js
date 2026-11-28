@@ -135,7 +135,44 @@ function smallTrain(w, d) {
   w.addSpacer();
   const p = hstack(w); if (k.car) { pill(p, `${k.car}호차 ${k.seat}${plug(k)}`); p.addSpacer(4); } if (k.dir) pill(p, (k.dir === "역방향" ? "⇠ " : "⇢ ") + k.dir, k.dir === "역방향");
 }
+
+/* ── 중간 위젯 A안: 지금 할 일 + 시간 막대 + 남은 일정 (오늘 일정이 있는 날) ── */
+const DOTH = { ktx: "#4f93c9", meet: "#a58ae6", sub: "#F5A200", gtx: "#9A6292", walk: "#8a94a3" };
+/* 시간 막대: 오늘 일정 칸(종류 색, 지난 건 옅게) + 지금 빨간 선 + 아래 시각 눈금 */
+function timeBar(p, L, at, width, labels) {
+  const H = labels ? 22 : 10, s0 = Math.floor(Math.min(...L.map(x => toMin(x.s))) / 60) * 60, e0 = Math.ceil(Math.max(...L.map(x => toMin(x.e))) / 60) * 60, sp = Math.max(60, e0 - s0);
+  const X = m => Math.max(0, Math.min(width, (m - s0) / sp * width));
+  const c = new DrawContext(); c.size = new Size(width, H); c.opaque = false; c.respectScreenScale = true;
+  const rr = (x, y, w, h, r, col) => { const q = new Path(); q.addRoundedRect(new Rect(x, y, w, h), r, r); c.addPath(q); c.setFillColor(col); c.fillPath(); };
+  rr(0, 1, width, 8, 4, C.track);
+  L.forEach(x => { const a = X(toMin(x.s)), b = X(toMin(x.e)); rr(a, 1, Math.max(3, b - a), 8, 3, new Color(DOTH[x.k] || "#8a94a3", x.done ? 0.35 : 1)); });
+  const nx = X(toMin(at)); if (toMin(at) >= s0 && toMin(at) <= s0 + sp) rr(nx - 1, 0, 2, 10, 1, new Color("#E5342A"));
+  if (labels) { c.setFont(Font.mediumSystemFont(8)); c.setTextColor(C.sub);
+    const step = sp > 600 ? 180 : sp > 300 ? 120 : 60;
+    for (let m = s0; m <= s0 + sp; m += step) { const x = X(m); c.drawTextInRect(`${m / 60}시`, new Rect(Math.min(width - 18, Math.max(0, x - 9)), 12, 22, 10)); } }
+  const im = p.addImage(c.getImage()); im.imageSize = new Size(width, H);
+}
+const KI = { ktx: "🚄", meet: "💼", sub: "🚇", gtx: "🚇", walk: "🚶" };
+function miniRow(p, x, now, w) {
+  const r = hstack(p); if (w) r.size = new Size(w, 15);
+  const c = x.done ? C.sub : C.ink;
+  const dt = r.addStack(); dt.size = new Size(6, 6); dt.cornerRadius = 3; dt.backgroundColor = x.done ? C.track : new Color(DOTH[x.k] || "#8a94a3"); r.addSpacer(4);
+  txt(r, x.s, 10.5, now ? C.big : c, "b", 0.8); r.addSpacer(4); txt(r, x.t, 10.5, now ? C.big : c, now ? "b" : "m", 0.7); r.addSpacer();
+}
+function mediumToday(w, d) {
+  const f = d.focus, L = d.list, at = d.at, cur = L.findIndex(x => !x.done), h = f ? hero(f, d) : null, CW = 336;
+  const hd = hstack(w); txt(hd, h ? h.head : `오늘 일정 · ${d.trip.city} 출장`, 10.5, C.sub, "s"); hd.addSpacer(); txt(hd, d.when + " 갱신", 9.5, C.sub);
+  w.addSpacer(2);
+  const r = hstack(w);
+  const a = vstack(r); txt(a, h ? h.big : "일정 끝", 24, YEL, "rb", 0.5); txt(a, h ? h.cap : "", 11, C.ink, "b", 0.6); if (h && !h.strip && h.foot) txt(a, h.foot, 10, C.sub, "s", 0.6);
+  if (h && h.strip) { r.addSpacer(8); const s = vstack(r); strip(s, f, 190); } else r.addSpacer();
+  w.addSpacer(5); timeBar(w, L, at, CW, true); w.addSpacer(3);
+  const rest = L.slice(Math.max(0, cur)).slice(0, 4), g = hstack(w); g.topAlignContent();   // 남은 일정 4개: 두 줄씩 두 칸
+  if (cur >= 0) [0, 2].forEach(i => { const col = vstack(g); col.size = new Size(CW / 2, 0); rest.slice(i, i + 2).forEach((x, j) => miniRow(col, x, i + j === 0, CW / 2 - 6)); });
+  w.addSpacer();
+}
 function medium(w, d, big) {
+  if (!big && (d.list || []).some(x => !x.done)) return mediumToday(w, d);   // 오늘 남은 일정이 있으면 A안, 하루가 끝나면 다음 기차표
   const f = d.focus, k = d.train;
   if (!f) {
     const h = hstack(w); txt(h, `지방 출장 · ${d.trip ? d.trip.city : ""}${k ? " · " + k.dl : ""}`, 11, C.sub, "s"); h.addSpacer(); txt(h, d.when + " 갱신", 10, C.sub);

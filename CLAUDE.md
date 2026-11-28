@@ -29,12 +29,12 @@
 | `Code.gs` | 서버: 캘린더 읽기·출장 찾기·위젯 자료·캘린더 쓰기·기차 알림(푸시)·지하철 실시간 도착 |
 | `sw.js` | 오프라인 캐시 + 푸시 받기. `CACHE` 이름은 `npm run bump` 가 바꿈 |
 | `version.txt` | 배포 번호. 앱이 주기적으로 읽어 바뀌면 새로 열림 |
-| `widget-core.js` | 아이폰 위젯 본체(Scriptable, **3안 '지금 할 일'** + 앱 출장 카드 모양: 흰 카드(어두운 화면은 남색)·파란 큰 숫자(물결은 뺌). 맨 위 곧 탈 지하철(실시간 노선 띠 `strip`: 앱 노선도와 같은 규칙 — 가운데 타는 역·양쪽 3역, 열차 모양 `trainImg` 가 가운데를 향함, 탈 쪽 진하게·반대편 옅게, 글은 서울시 안내문 줄인 것, 급행 빨간 '급')·기차·타는 중·다음 회의를 크게 → 기차표 띠 → 큰 위젯은 오늘 일정, 출장 전이면 D-n). 로더가 매번 이 파일을 받아 씀 → 여기만 고치면 모든 폰 위젯이 바뀜 |
+| `widget-core.js` | 아이폰 위젯 본체(Scriptable, **3안 '지금 할 일'** + 앱 출장 카드 모양: 흰 카드(어두운 화면은 남색)·파란 큰 숫자(물결은 뺌). 맨 위 곧 탈 지하철(실시간 노선 띠 `strip`: 앱 노선도와 같은 규칙 — 가운데 타는 역·양쪽 3역, 열차 모양 `trainImg` 가 가운데를 향함, 탈 쪽 진하게·반대편 옅게, 글은 서울시 안내문 줄인 것, 급행 빨간 '급')·기차·타는 중·다음 회의를 크게 → 기차표 띠 → 큰 위젯은 오늘 일정, 출장 전이면 D-n). **중간 위젯은 오늘 남은 일정이 있으면 A안 `mediumToday`**(지금 할 일 + 시간 막대 `timeBar`(종류 색·지난 건 옅게·지금 빨간 선·시각 눈금) + 남은 일정 4개 두 칸 `miniRow`, 기차표 띠 대신 — 기차가 지금 할 일이면 좌석은 큰 글씨 아래), 하루가 끝나면 예전처럼 다음 기차표. 로더가 매번 이 파일을 받아 씀 → 여기만 고치면 모든 폰 위젯이 바뀜 |
 | `widget-loader.txt` | 위젯 로더. 앱 설정의 '코드 복사'가 `__SRV__`·`__TOK__` 를 채워 복사함. **저장소에는 값 넣지 않음** |
 | `manifest.webmanifest`, `icon*` | 홈 화면 앱 설정·아이콘 |
 | `server-ids.env` | Apps Script 스크립트 ID·배포 ID (배포 워크플로가 씀) |
 | `.github/workflows/deploy-server.yml` | `*.gs` 가 바뀌면 clasp 로 Apps Script 에 올리고 같은 웹앱 주소로 새 버전 배포 |
-| `tests/` | 가짜 Apps Script(`fake-gas.cjs`)·가짜 캘린더(`fixtures.cjs`)·테스트·화면 사진 도구 |
+| `tests/` | 가짜 Apps Script(`fake-gas.cjs`)·가짜 캘린더(`fixtures.cjs`)·테스트·화면 사진 도구. **위젯 사진**: `node tests/widget-shot.cjs --now … [--fam medium|large|small] [--dark] [--live] --out 폴더` (가짜 Scriptable 을 HTML 로 그려 실제 widget-core.js 를 찍음, 시안용) |
 | `scripts/` | `bump_version.py`(버전 올리기), `check_app.cjs`(아이폰 크기 밝은·어두운 화면 점검), `build_fast.py`(빠른환승 공식 자료 → `Code.gs` 의 `FAST_DATA_`) |
 
 ## 명령
