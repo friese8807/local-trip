@@ -329,11 +329,14 @@ button{touch-action:manipulation}
 .rmap .rw>div:first-child::before{left:50%}.rmap .rw>div:last-child::before{right:50%}
 .rmap .rw i{position:relative;width:14px;height:14px;border-radius:50%;background:var(--solid);border:3px solid var(--lc);box-sizing:border-box}
 .rmap .rw span{writing-mode:vertical-rl;font-size:12px;margin-top:5px;color:var(--ink);letter-spacing:-.5px}
-.rmap .rw>div{flex:0 0 26px}.rmap .rw>div.dim{opacity:.35}.rmap .rw>div.dim::before{background:var(--line)}.rmap .rw>div.dim i{border-color:var(--muted)}
+.rmap .rw>div{flex:0 0 26px}.rmap .rw>div.dim>i,.rmap .rw>div.dim>span:not(.tn){opacity:.35}.rmap .rw>div.dim::before{background:var(--line)}.rmap .rw>div.dim i{border-color:var(--muted)}
 .rmap .rw>div.a i,.rmap .rw>div.b i{width:18px;height:18px;margin-top:-2px;background:var(--lc)}.rmap .rw>div.a span,.rmap .rw>div.b span{font-weight:800}
 .rmap .rw>div.a::before{background:linear-gradient(90deg,var(--line) 50%,var(--lc) 50%)}.rmap .rw>div.b::before{background:linear-gradient(90deg,var(--lc) 50%,var(--line) 50%)}
 .lv{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:7px 0;border-top:1px solid var(--line);align-items:center}
 .lv:first-child{border-top:0}.lv .d{font-size:12.5px;color:var(--muted);grid-column:1/3}.lv b{font-size:15px}.lv small{font-size:12px;color:var(--muted);text-align:right}
+.tn svg{width:32px;height:17px;display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}.tn.r svg{transform:scaleX(-1)}.tn.op{opacity:.38}
+.tn em{font-style:normal;font-size:10.5px;font-weight:800;color:var(--ink);line-height:1;margin-bottom:1px}
+.rmap .rw{position:relative;padding-top:34px}.rmap .rw .tn{writing-mode:horizontal-tb;margin:0;letter-spacing:0;position:absolute;top:-33px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;color:var(--lc);z-index:2}
 .pstrip{margin:8px 0 4px}.pstrip .pl{position:relative;height:34px}.pstrip .pl::before{content:'';position:absolute;left:4%;right:0;top:20px;height:3px;border-radius:2px;background:var(--line)}
 .pstrip .pt{position:absolute;top:17px;width:2px;height:9px;margin-left:-1px;background:var(--muted);opacity:.45}
 .pstrip .me{position:absolute;top:13px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--soft)}
@@ -831,7 +834,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795851709';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795852483';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -906,7 +909,7 @@ function routeMap(x) {
   /* 노선 전체를 가로로 밀어 보고 내 구간만 진하게. 가는 쪽이 오른쪽이 되게(타는 역 왼쪽). 내 구간 밖 긴 역 이름은 4자 + … (세로 글자라 칸 높이가 가장 긴 이름에 맞춰짐) */
   const rev = R.j < R.i, st = rev ? [...R.L.st].reverse() : R.L.st, m = st.length - 1;
   const i = rev ? m - R.i : R.i, j = rev ? m - R.j : R.j;
-  return `<div class="lvbox rmap" style="--lc:${c}">${head}<div class="rw" data-noswipe>${st.map((s, k) => `<div class="${k < i || k > j ? 'dim' : ''}${k === i ? ' a' : ''}${k === j ? ' b' : ''}${k > i && k <= j ? ' in' : ''}"><i></i><span>${esc(k >= i && k <= j || s.length <= 5 ? s : s.slice(0, 4) + '…')}</span></div>`).join('')}</div></div>`;
+  return `<div class="lvbox rmap" style="--lc:${c}">${head}<div class="rw" data-noswipe>${st.map((s, k) => `<div class="${k < i || k > j ? 'dim' : ''}${k === i ? ' a' : ''}${k === j ? ' b' : ''}${k > i && k <= j ? ' in' : ''}" data-s="${esc(s)}"><i></i><span>${esc(k >= i && k <= j || s.length <= 5 ? s : s.slice(0, 4) + '…')}</span></div>`).join('')}</div></div>`;
 }
 const ic = (k, cls = '') => `<svg class="ak-ic ${cls}" viewBox="0 0 24 24">${P[k] || P.walk}</svg>`;
 
@@ -1447,7 +1450,7 @@ function legSheet(key) {
   b.innerHTML = `${top}
     ${x.m === 'ktx' ? ticket(x) : ''}
     ${x.home ? `<div class="lvbox" id="live" data-st="${esc(x.to.replace(/역$/, ''))}" data-to="${esc(x.next || '')}" data-walk="${x.walk}"><div class="lh2"><b>🚶 지금 나가면 탈 수 있는 열차</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div></div>` : ''}
-    ${x.m === 'sub' || x.m === 'gtx' ? `<div class="lvbox" id="live" data-st="${esc(x.from)}" data-to="${esc(x.to)}"><div class="lh2"><b>🚇 ${esc(x.from)}역 실시간 도착</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div>
+    ${x.m === 'sub' || x.m === 'gtx' ? `<div class="lvbox" id="live" data-st="${esc(x.from)}" data-to="${esc(x.to)}" data-line="${esc(x.line || '')}"><div class="lh2"><b>🚇 ${esc(x.from)}역 실시간 도착</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div>
       <a class="lv-link" href="https://search.naver.com/search.naver?query=${encodeURIComponent(x.from + '역 ' + (x.m === 'gtx' ? 'GTX-A' : x.line.replace(/^추천.*/, '')) + ' 실시간 도착')}" target="_blank" rel="noopener">네이버에서 실시간 도착 보기 ›</a></div>` : ''}
     ${x.m === 'sub' || x.m === 'gtx' ? routeMap(x) : ''}
     <table class="kv">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
@@ -1485,6 +1488,31 @@ function posStrip(list, st) {
   return `<div class="pstrip" aria-label="${esc(st)}역으로 오는 열차 위치"><div class="pl">${ticks}${dots}<b class="me" style="left:${x(0)}%"></b></div>
     <div class="pax"><span>${max}정거장 전</span><span>${esc(st)}</span></div></div>`;
 }
+/* 기준역 양쪽에서 오는 열차: 노선 역 순서(LINE_ST)로 지금 위치를 놓고, 내가 가는 쪽이 오른쪽(타는 역 왼쪽 — 노선도와 같은 방향) */
+const TRAIN_SVG = '<svg viewBox="0 0 26 14"><path d="M2 2h15c4 0 7 3 8 7v3H2z" fill="currentColor"/><rect x="4" y="4" width="3.5" height="3" rx=".6" fill="#fff"/><rect x="9" y="4" width="3.5" height="3" rx=".6" fill="#fff"/><path d="M15 4h2.5c1.6 0 3 1.2 3.6 3H15z" fill="#fff"/></svg>';
+function trainsAround(list, st, line, to) {
+  const nm = s => String(s || '').replace(/역$/, '').replace(/\(.*\)$/, '').trim(), b = nm(st);
+  const L = LINE_ST.find(L => line && L.r.test(line) && L.st.includes(b)) || LINE_ST.find(L => L.st.includes(b) && (!to || L.st.includes(nm(to)))) || LINE_ST.find(L => L.st.includes(b));
+  if (!L) return null;
+  const bi = L.st.indexOf(b), ti = L.st.indexOf(nm(to)), rev = ti >= 0 && ti < bi;   // 가는 쪽이 오른쪽
+  const T = list.map(a => { const ai = L.st.indexOf(nm(a.at)); if (ai < 0 || a.cd === 2 && ai === bi) return null;
+      let off = (rev ? bi - ai : ai - bi);   // 음수: 왼쪽(내가 가는 쪽에서 오는 열차가 아니라 뒤쪽에서 오는 열차)
+      if (a.cd === 2 || a.cd === 3) off -= Math.sign(off) * .5;   // 그 역을 떠났으면 반 칸 기준역 쪽으로
+      return { a, off }; }).filter(Boolean);
+  const ends = rev ? [L.st[L.st.length - 1], L.st[0]] : [L.st[0], L.st[L.st.length - 1]];
+  return { L, bi, rev, T, ends, at: k => L.st[rev ? bi - k : bi + k] };
+}
+const mins = a => a.sec ? Math.max(1, Math.round(a.sec / 60)) + '분' : (a.msg || '').replace(/\[|\]/g, '').slice(0, 6);
+/* 노선도 띠 위에 지금 오는 열차를 올림(기준역 쪽을 향함). 내가 탈 쪽(왼쪽에서 오는) 열차는 진하게, 반대편은 옅게 */
+function liveOnRoute(list, st, line, to) {
+  const rw = document.querySelector('.rmap .rw'); if (!rw) return;
+  const R = trainsAround(list, st, line, to); if (!R) return;
+  rw.querySelectorAll('.tn').forEach(e => e.remove());
+  const cells = [...rw.children], bix = cells.findIndex(d => d.dataset.s === R.L.st[R.bi]); if (bix < 0) return;
+  R.T.forEach(o => { const ix = bix + Math.trunc(o.off), cell = cells[ix]; if (!cell) return;
+    const e = document.createElement('span'); e.className = `tn ${o.off > 0 ? 'r op' : ''}`; e.innerHTML = `<em>${mins(o.a)}</em>${TRAIN_SVG}`;
+    e.style.left = (50 + (o.off % 1 ? Math.sign(o.off) * 50 : 0)) + '%'; cell.appendChild(e); });
+}
 /* 실시간 도착: 상세 시트가 열려 있는 동안 20초마다. 서버에 인증키가 없거나 예시 모드면 안내만 */
 let liveTm = 0;
 async function liveStart() {
@@ -1500,8 +1528,9 @@ async function liveStart() {
     d.list = markToward(d.list || [], box.dataset.st, box.dataset.to);
     const wk = +box.dataset.walk || 0, ok = wk ? (d.list || []).find(a => a.toward && a.sec >= wk * 60) : null;
     ul.innerHTML = (wk ? `<p class="sheet-p" style="margin:6px 0 2px">${ok ? `지금 나가면 <b>${Math.ceil(ok.sec / 60)}분 뒤</b> 열차(지금 ${esc(ok.at || '')})를 탈 수 있어요.` : '걸어서 ' + wk + '분 안에 오는 열차뿐이에요. 다음 열차 정보가 뜨면 알려 드려요.'}</p>` : '')
-      + posStrip(d.list || [], box.dataset.st) + (d.list || []).map(a => `<div class="lv ${a.toward ? 'tw' : ''}"><span class="d">${esc(a.line.replace(/\s*-\s*/, ' · '))}${a.exp ? ' <i>급행</i>' : ''}${a.last ? ' <i class="lc">막차</i>' : ''}</span>
+      + (document.querySelector('.rmap .rw') ? '' : posStrip(d.list || [], box.dataset.st)) + (d.list || []).map(a => `<div class="lv ${a.toward ? 'tw' : ''}"><span class="d">${esc(a.line.replace(/\s*-\s*/, ' · '))}${a.exp ? ' <i>급행</i>' : ''}${a.last ? ' <i class="lc">막차</i>' : ''}</span>
       <b>${esc(a.msg)}${ok === a ? ' · 탈 수 있음' : ''}</b><small>${a.sec ? Math.ceil(a.sec / 60) + '분 · ' : ''}${esc(a.at)}</small></div>`).join('') || `<p class="sheet-p" style="margin:6px 0 0">${esc(d.note || d.error || '지금 들어오는 열차 정보가 없어요')}</p>`;
+    liveOnRoute(d.list || [], box.dataset.st, box.dataset.line, box.dataset.to);
   } catch (e) { at.textContent = '받지 못했어요'; }
   if (sheet.isOpen && document.getElementById('live')) liveTm = setTimeout(liveStart, 20000);
 }
