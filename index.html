@@ -398,7 +398,8 @@ a.btn{text-decoration:none}
 #sheetBody .ticket{margin:8px 0 4px}
 
 /* 하루 시간 막대 (C안에서 가져옴 — 사용자 요청) : 실제 시각 비례 */
-.dayline{background:var(--solid);border:1px solid var(--line);border-radius:18px;padding:14px 14px 10px;margin-top:10px}
+/* 위쪽 26px 는 '지금 시각' 표시 자리 — 오늘이 아닌 날도 비워 둬 날짜를 넘겨도 카드 높이가 같게(레이아웃 흔들림 방지) */
+.dayline{background:var(--solid);border:1px solid var(--line);border-radius:18px;padding:26px 14px 10px;margin-top:10px}
 .dayline .bar{position:relative;height:30px;border-radius:9px;background:var(--soft);overflow:hidden}
 .dayline .seg{position:absolute;top:0;bottom:0;border-radius:6px}
 .dayline .seg.move{background:#7fb6e0}.dayline .seg.ktx{background:#4f93c9}.dayline .seg.meet{background:#a58ae6}
@@ -466,7 +467,6 @@ a.btn{text-decoration:none}
 .dayline .bar .nowm em{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);font-style:normal;font-size:10.5px;font-weight:800;color:#fff;background:#e5484d;border-radius:6px;padding:1px 5px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dayline .bar .nowm.r em{left:auto;right:-2px;transform:none}
 .dayline .bar .seg.past{opacity:.38}
-.dayline.has-now{padding-top:26px}
 .dayline.is-today .bar{overflow:visible}
 .mcal .mh{align-items:center;justify-content:flex-start;gap:2px}
 .mcal .mh .mv{border:0;background:none;color:var(--muted);font:inherit;font-size:17px;font-weight:700;width:22px;height:24px;padding:0;cursor:pointer;line-height:1}
@@ -820,7 +820,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795845130';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795845304';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
