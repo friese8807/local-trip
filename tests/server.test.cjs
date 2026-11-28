@@ -138,3 +138,13 @@ test('출장 신청은 하루여도 출장지 종일 일정(여러 날)의 참�
   const p = gas({ now: '2026-12-03T09:00', cals }).load_().trip.mates.same.find(m => m.n === '가나다');
   assert.equal(p.from, '2026-12-03'); assert.equal(p.to, '2026-12-05'); assert.equal(p.src, '출장');
 });
+
+test('본부 캘린더 일정: 내 이름·초대·내가 만든 것만 출장 화면에 (장소만 출장지인 남의 일정은 빼고 사람만)', () => {
+  const E = gas.event, cals = require('./fixtures.cjs')(E);
+  cals['해양사업본부(공통)'].push(E('26년 사업 준공계 제출', '2026-12-10', '15:30', '16:30', { loc: '국립해양조사원(부산)', desc: '인원: 가나다 과장' }));
+  cals['해양사업본부(SI팀)'].push(E('[해빅SI] 최종보고회', '2026-12-10', '14:00', '16:00', { loc: '해양수산부 본관, 부산광역시 동구', creator: 'me@example.com' }));
+  const t = gas({ now: '2026-12-01T09:00', cals }).load_().trips.find(x => x.from === '2026-12-10');
+  const titles = t.days['2026-12-10'].filter(x => x.k === 'meet').map(x => x.title);
+  assert.deepEqual(titles, ['[해빅SI] 최종보고회']);
+  assert.ok(t.mates.same.some(m => m.n === '가나다'), '그 일정의 사람은 같은 곳 사람들로');
+});

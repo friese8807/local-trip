@@ -19,6 +19,7 @@ function event(title, d, s, e, o = {}) {
     getStartTime: () => T(d, s), getEndTime: () => (o.endD ? T(o.endD, '00:00') : T(d, e)),
     getLocation: () => o.loc || '', getDescription: () => o.desc || '',
     getGuestList: () => (o.guests || []).map(g => ({ getName: () => g.name || '', getEmail: () => g.email || '' })),
+    getCreators: () => [o.creator || 'someone@example.com'], getGuestByEmail: m => (o.guests || []).some(g => g.email === m) ? {} : null,
   };
 }
 
@@ -37,7 +38,7 @@ module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {}, arri
       getUuid: () => 'abcd-efgh-ijkl-mnop',
       base64EncodeWebSafe: s => Buffer.from(s).toString('base64url'),
     },
-    CalendarApp: { getAllCalendars: () => Object.keys(data).map(calObj), getCalendarsByName: n => [calObj(n)] },
+    CalendarApp: { getAllCalendars: () => Object.keys(data).map(calObj), getCalendarsByName: n => [calObj(n)], getDefaultCalendar: () => ({ getId: () => 'me@example.com' }) },
     PropertiesService: { getScriptProperties: () => { const P = { APP_TOKEN: 'tok', ...(arrivals ? { SEOUL_SUBWAY_KEY: 'test' } : {}), ...props }; return { getProperty: k => P[k] ?? null, setProperty: (k, v) => { P[k] = v; }, getKeys: () => Object.keys(P), deleteProperty: k => delete P[k] }; } },
     CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
     Logger: { log: () => {} },

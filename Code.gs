@@ -183,17 +183,22 @@ function focus_(day, hm, at) {
   return { k: 'move', s: nx.s, from: nx.from, to: nx.to, line: nx.line, min: min };
 }
 
+/** 내 구글 계정 주소 (기본 캘린더 ID = 계정 이메일, 새 권한 없이) */
+function myMail_() { try { return String(CalendarApp.getDefaultCalendar().getId() || '').toLowerCase(); } catch (e) { return ''; } }
+
 /** 캘린더 전부에서 한 번에 받아 날짜별로 둔다 (캘린더를 날마다 다시 부르지 않게) */
 function events_(from, to) {
   var skip = cfg_('SKIP_CALS').split(',').map(function (s) { return s.trim(); });
   var s = new Date(from + 'T00:00:00+09:00'), e = new Date(addDays_(to, 1) + 'T00:00:00+09:00');
-  var out = [];
+  var out = [], myMail = myMail_();
   CalendarApp.getAllCalendars().forEach(function (c) {
     var name = c.getName();
     if (skip.indexOf(name) >= 0) return;
     c.getEvents(s, e).forEach(function (x) {
       out.push({ cal: name, title: String(x.getTitle() || ''), allDay: x.isAllDayEvent(), start: x.getStartTime(), end: x.getEndTime(),
-        date: ymd_(x.getStartTime()), loc: String(x.getLocation() || ''), desc: String(x.getDescription() || ''), ev: x });
+        date: ymd_(x.getStartTime()), loc: String(x.getLocation() || ''), desc: String(x.getDescription() || ''), ev: x,
+        mineMade: !!myMail && ((x.getCreators && x.getCreators()) || []).some(function (e) { return String(e).toLowerCase() === myMail; }),
+        guestMe: !!myMail && !!(x.getGuestByEmail && x.getGuestByEmail(myMail)) });
     });
   });
   out.sort(function (a, b) { return a.start - b.start; });
@@ -458,10 +463,20 @@ function names_(att) { var out = [];
 function atDest_(tr, x) { var t = x.title + ' ' + x.loc + ' ' + ((String(x.desc || '').match(/장소\s*[:：]\s*([^\n]+)/) || [])[1] || '');
   var c = cityOf_(t); return cityHit_(tr, t) || !!(c && c[0] === tr.dest.city); }
 
+/** 출장 화면에 넣을 내 일정인가
+ *  · 내 캘린더(OWN_CALS) → 모두 (단, 본부 캘린더가 OWN_CALS 에 들어 있어도 본부 기준을 씀)
+ *  · 본부 캘린더(ATTEND_CALS) → 제목·설명에 내 이름 / 초대 손님 / 내가 만든 일정 / 제목에 출장지('@ 국립해양조사원(부산)')
+ *    (장소 칸에만 출장지가 있는 남의 일정 — 예: 준공계 제출 — 은 빼고, 그 사람들은 '같은 곳 사람들'에)
+ *  · 그 밖의 캘린더 → 출장지 이름이 있으면 */
+function isMine_(x, own, attend, me, tr) {
+  if (attend.indexOf(x.cal) >= 0) return (x.desc + ' ' + x.title).indexOf(me) >= 0 || !!x.guestMe || !!x.mineMade || cityHit_(tr, x.title);
+  if (own.indexOf(x.cal) >= 0) return true;
+  return cityHit_(tr, x.title + ' ' + x.loc);
+}
+
 /** 종일 일정(여러 날 포함): 시간 일정과 같은 기준(내 캘린더 / 참석자에 내 이름 / 출장지 이름)으로 출장 날짜마다 tr.allday[날짜] 에 */
 function allDay_(x, tr, own, attend, me) {
-  var mine = own.indexOf(x.cal) >= 0, invited = attend.indexOf(x.cal) >= 0 && (x.desc + ' ' + x.title).indexOf(me) >= 0;
-  if (!mine && !invited && !cityHit_(tr, x.title + ' ' + x.loc)) return;
+  if (!isMine_(x, own, attend, me, tr)) return;
   var last = addDays_(ymd_(x.end), -1); if (last < x.date) last = x.date;
   var a = x.date > tr.from ? x.date : tr.from, b = last < tr.to ? last : tr.to;
   var at = x.title.split(/\s+@\s+/);
@@ -496,8 +511,7 @@ function fillTrip_(tr, ev, trainCal) {
     if (x.allDay) return;
     if (SUB_TITLE_.test(x.title) || /^(KTX|SRT)/.test(x.title)) return;
     // 내 캘린더(업무할일·서의성)는 출장 날 일정 모두, 본부 캘린더(해양SI·공통)는 참석자에 내 이름이 있으면, 그 밖은 출장지 이름이 있으면
-    var mine = own.indexOf(x.cal) >= 0, invited = attend.indexOf(x.cal) >= 0 && (x.desc + ' ' + x.title).indexOf(me) >= 0;
-    if (!mine && !invited && !cityHit_(tr, x.title + ' ' + x.loc)) return;
+    if (!isMine_(x, own, attend, me, tr)) return;
     var at = x.title.split(/\s+@\s+/);
     tr.days[x.date].push({ k: 'meet', s: hm_(x.start), e: hm_(x.end), title: at[0].trim(), place: shortPlace_(x.loc) || (at[1] || '').trim() || tr.dest.city, att: attendees_(x) });
   });
