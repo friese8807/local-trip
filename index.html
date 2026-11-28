@@ -291,12 +291,9 @@ button{touch-action:manipulation}
 .hlist .card.tc{margin-top:8px}
 /* 출장 카드 (2안) — 물결은 뺌(서이사님: 볼수록 지저분) */
 .trip2.tc2{align-items:flex-start;overflow:hidden}
-.tc2 .dd{display:flex;align-items:baseline;gap:4px;margin:2px 0 2px}.tc2 .dd b{font-size:34px;font-weight:800;letter-spacing:-.04em;color:var(--chip-ink);line-height:1}
-.tc2 .ct{font-size:19px;font-weight:800;letter-spacing:-.02em}.tc2 .ct span{font-size:12px;color:var(--muted);font-weight:700}
-.tc2 .rg{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:6px}.tc2 .rg em{font-style:normal;white-space:nowrap}
-.tc2 ul{list-style:none;margin:0;padding:0;font-size:12.5px;font-weight:600;line-height:1.5;flex:1;position:relative;z-index:1}.tc2 li{display:flex;gap:6px;align-items:baseline;word-break:keep-all}
-.tc2 li i{width:6px;height:6px;border-radius:50%;background:var(--p-violet-ink);flex:none;transform:translateY(-1px)}
-.tc2 .ft{font-size:11.5px;color:var(--ink);font-weight:700;margin-top:6px;position:relative;z-index:1}.tc2 .ft b{color:var(--p-warn-ink)}
+.tc2 .dd{display:flex;align-items:baseline;gap:4px;margin:2px 0 2px}.tc2 .dd b{font-size:27px;font-weight:800;letter-spacing:-.04em;color:var(--chip-ink);line-height:1}
+.tc2 dl{margin:10px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px 6px;width:100%}.tc2 dl div{background:var(--bg);border-radius:10px;padding:6px 8px}
+.tc2 dt{font-size:10.5px;color:var(--muted);font-weight:700}.tc2 dd{margin:0;font-size:14.5px;font-weight:800}
 /* 종일 일정: 그날 일정 아래 묶음 + 시간 막대 전체를 보라 빗금으로 */
 .adB .tt b{font-size:14px}
 .dayline .seg.allday{left:0;width:100%;top:0;bottom:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,#a58ae6 32%,transparent) 0 8px,color-mix(in srgb,#a58ae6 18%,transparent) 8px 16px);border-radius:inherit;display:flex;align-items:center;justify-content:center;z-index:0;pointer-events:none}
@@ -825,7 +822,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795845841';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795846377';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1093,16 +1090,12 @@ function dday(t) { const td = S.data?.today || AppKit.kstDate(), n = Math.round(
   if (n > 0) return { big: 'D-' + n, txt: '출발까지' }; if (td <= t.to) return { big: (1 - n) + '일째', txt: '출장 중' }; return { big: '끝', txt: '지난 출장' }; }
 /* 달력 옆 출장 카드 (2안): 출발까지 D-n / 출장 n일째를 크게, 도시·기간·기관 목록 (물결은 뺌) */
 function tripCard2(t) {
-  const meets = Object.values(t.days).flat().filter(x => x.k === 'meet');
-  const allW = daysOf(t).reduce((n, d) => n + warnsOf(t.days[d]).length, 0), D = dday(t);
-  const places = [...new Set(meets.map(m => m.place.replace(/\s*\d층.*$/, '')))];
-  const rg = `<em>${md(t.from)}(${wd(t.from)})${t.to !== t.from ? `~${md(t.to)}(${wd(t.to)})` : ''}</em>`;
-  return `<div class="trip2 tc2"><button class="ed" type="button" data-open="edit" aria-label="출장 고치기"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M16.5 3.5l4 4L8 20H4v-4z"/></svg></button>
+  const meets = Object.values(t.days).flat().filter(x => x.k === 'meet'), D = dday(t);
+  const mates = (t.mates?.same || []).filter(m => m.with).length;
+  return `<div class="trip2 tc2"><button class="ed" type="button" data-open="edit" aria-label="출장 정보"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M16.5 3.5l4 4L8 20H4v-4z"/></svg></button>
     <small>${D.txt}</small><div class="dd"><b>${D.big}</b></div>
-    <div class="ct">${esc(t.dest?.city || '출장')}<span> ${esc(t.dest?.station ? t.dest.station + '역' : '')}</span></div><div class="rg">${rg} <em>${tripLabel(t)}</em></div>
-    <ul>${places.length ? places.map(p => `<li><i></i>${esc(p)}</li>`).join('') : '<li>회의 없음</li>'}</ul>
-    <div class="ft">회의 ${meets.length} · ${esc(originOf(t))} 출발${allW ? ` · <b>확인 ${allW}</b>` : ''}</div>
-    </div>`;
+    <dl><div><dt>장소</dt><dd>${esc(t.dest?.city || '출장')}</dd></div><div><dt>기간</dt><dd>${tripLabel(t)}</dd></div>
+      <div><dt>회의</dt><dd>${meets.length}건</dd></div><div><dt>동행</dt><dd>${mates}명</dd></div></dl></div>`;
 }
 function tripCard(t) {
   const meets = Object.values(t.days).flat().filter(x => x.k === 'meet');

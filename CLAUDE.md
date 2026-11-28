@@ -11,6 +11,7 @@
 
 1. **화면 모양이 바뀌는 작업은 시안 3개 이상을 먼저 보여 주고 고른 안만 넣는다.** (아이콘·위젯 모양 포함)
    시안은 `npm run shot` 으로 실제 앱을 찍어 나란히 붙여 보여 준다. 고른 뒤 남은 안의 코드·CSS는 지운다.
+   **고를 때는 직접 입력하게 하지 말고 선택지(AskUserQuestion)로 묻는다**(서이사님 요청).
 2. **비밀값은 채팅·저장소에 쓰지 않는다.** 구글 로그인(`.clasprc.json`)은 GitHub 비밀값 `CLASPRC_JSON` 에만,
    API 키(`SEOUL_SUBWAY_KEY` 등)·`APP_TOKEN` 은 Apps Script 스크립트 속성에만. 테스트 자료의 사람 이름은 가짜로.
 3. 배포 전에 `npm test` 와 `npm run check` 가 통과해야 한다. 화면을 바꿨으면 `npm run bump` 로 버전을 올린다(안 올리면 휴대폰이 옛 화면을 붙잡음).
@@ -127,7 +128,7 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 |---|---|
 | 공통 | `AppKit`(viewport·탭·시트·토스트·저장·폴링), `LS = AppKit.store('local-trip')`, `SRV()`·`TOK()` |
 | 자료 | `refresh()`(서버 `load`), `V()`(지금 보는 출장: 고른 것 → 다음 출장), `header()` |
-| 출장 탭 | `renderPlan` → `miniCal`(그 달 출장 모두·좌우 밀기·오늘 버튼) · `tripCard2`(2안: `dday` 출발까지 D-n/출장 n일째 크게, 도시·기간·기관 목록. 물결은 뺌 — 지저분) · `viewB`(`ticket` → `dayBar` → 가는 길/현지/오는 길 묶음. 큰 숫자 3칸은 뺌 — 서이사님: 의미 없음) · `emptyDay`(일정 없는 날: 막대·체류 카드), 날짜 칩 토요일 파랑·일요일 빨강 · `allDayB`(그날 종일 일정 묶음) |
+| 출장 탭 | `renderPlan` → `miniCal`(그 달 출장 모두·좌우 밀기·오늘 버튼) · `tripCard2`(B안: `dday` 출발까지 D-n/출장 n일째(27px) + 장소·기간·회의·동행 네 칸. 기관 목록·아래 줄은 뺌 — 복잡) · `viewB`(`ticket` → `dayBar` → 가는 길/현지/오는 길 묶음. 큰 숫자 3칸은 뺌 — 서이사님: 의미 없음) · `emptyDay`(일정 없는 날: 막대·체류 카드), 날짜 칩 토요일 파랑·일요일 빨강 · `allDayB`(그날 종일 일정 묶음) |
 | 날짜 | `curDay`(고른 날 → 출장 중이면 오늘 → 첫날/마지막 날), `daysOf`, `md`, `dur`, `toMin` |
 | 추천 동선 | `withSug`(기차만 있으면 집→역 지하철 추천, `HOME_RT`·`HOME_WALK`, 마곡은 양천향교→마곡나루→서울역), `gaps`·`warnsOf`(빠듯한 환승) |
 | 기차표 | `ticket`, `miniMap`(실제 비율 한반도 + `ST_XY` 역 좌표), `seatDir`(산천은 늘 순방향), `plugOf`(콘센트 자리) |
