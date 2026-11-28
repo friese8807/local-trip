@@ -60,7 +60,7 @@ body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:ce
 .sb{height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0;font-weight:700;font-size:15px;color:${dark ? '#fff' : '#111'}}
 iframe{width:100%;flex:1;border:0;background:#fff;display:block}
 </style></head><body>
-<div class="cap">지방 출장 · 미리보기<small>${demo ? now.replace('T', ' ') + ' 기준 · 예시 일정' : '실제 데이터 · 처음 한 번 설정 탭에서 서버 연결'}${dark ? ' · 어두운 화면' : ''}</small></div>
+<div class="cap">지방 출장 · 미리보기<small>${demo ? now.replace('T', ' ') + ' 기준 · ' + (calsFile ? '캘린더 스냅숏' : '예시 일정') : '실제 데이터 · 처음 한 번 설정 탭에서 서버 연결'}${dark ? ' · 어두운 화면' : ''}</small></div>
 <div class="phone"><div class="scr"><div class="sb"><span>${demo ? now.slice(11) : '지방 출장'}</span><span>LTE ▮▮▮</span></div><iframe title="앱 미리보기" srcdoc="${inner.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe></div></div>
 </body></html>`;
 fs.writeFileSync(out, page);
