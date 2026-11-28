@@ -47,7 +47,8 @@ body{margin:0;height:var(--app-h,100%);overflow:hidden;display:flex;flex-directi
   padding:6px max(8px,var(--sar)) max(6px,calc(var(--sab) - 14px)) max(8px,var(--sal))}
 .ak-tabs button{flex:1;border:0;background:none;font:inherit;font-size:11px;font-weight:600;color:var(--muted);
   padding:6px 0;display:grid;gap:2px;justify-items:center;cursor:pointer}
-.ak-tabs button .i{font-size:20px;line-height:1}
+.ak-tabs button .i{width:56px;height:30px;border-radius:15px;display:grid;place-items:center}.ak-tabs button .i svg{width:25px;height:25px;stroke-width:1.8}
+.ak-tabs button.on .i{background:color-mix(in srgb,var(--accent) 16%,transparent)}   /* 고른 탭: 연한 알약 배경 (C안) */
 .ak-tabs button.on{color:var(--accent)}
 /* 아이폰은 16px 보다 작은 입력칸을 누르면 화면을 확대한다 */
 input,select,textarea{font-size:16px}
@@ -521,9 +522,9 @@ a.btn{text-decoration:none}
 </header>
 <main id="sc"></main>
 <nav class="ak-tabs" aria-label="메뉴">
-  <button type="button" data-tab="plan"><span class="i">🚄</span>출장</button>
-  <button type="button" data-tab="trips"><span class="i">🗂️</span>보관함</button>
-  <button type="button" data-tab="set"><span class="i">⚙️</span>설정</button>
+  <button type="button" data-tab="plan"><span class="i"><svg class="ak-ic" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2M3 12.5h18"/></svg></span>출장</button>
+  <button type="button" data-tab="trips"><span class="i"><svg class="ak-ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg></span>보관함</button>
+  <button type="button" data-tab="set"><span class="i"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M4 7h10M18.5 7H20M4 17h3.5M12.5 17H20"/><circle cx="16.2" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></span>설정</button>
 </nav>
 
 <div class="ak-sheet" id="sheet">
@@ -835,7 +836,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795853752';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795856012';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -913,6 +914,7 @@ function routeMap(x) {
   return `<div class="lvbox rmap" style="--lc:${c}">${head}<div class="rw" data-noswipe>${st.map((s, k) => `<div class="${k < i || k > j ? 'dim' : ''}${k === i ? ' a' : ''}${k === j ? ' b' : ''}${k > i && k <= j ? ' in' : ''}" data-s="${esc(s)}"><i></i><span>${esc(k === i || k === j || s.length <= 5 ? s : s.slice(0, 4) + '…')}</span></div>`).join('')}</div></div>`;
 }
 const ic = (k, cls = '') => `<svg class="ak-ic ${cls}" viewBox="0 0 24 24">${P[k] || P.walk}</svg>`;
+
 
 /* ── 예시 데이터 (서버 연결 전·#demo) — 12월 3일 실제 출장 일정 모양 그대로 ── */
 const DEMO = {

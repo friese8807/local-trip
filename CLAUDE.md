@@ -127,7 +127,7 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 | 부분 | 함수·상수 |
 |---|---|
 | 머리말 | `header()`: 제목 `부산 출장`처럼 지역 + 출장 |
-| 공통 | `AppKit`(viewport·탭·시트·토스트·저장·폴링), `LS = AppKit.store('local-trip')`, `SRV()`·`TOK()` |
+| 공통 | `AppKit`(viewport·탭·시트·토스트·저장·폴링), 아래 메뉴 `.ak-tabs`(C안: 가방·달력·조절 선 아이콘, 고른 탭은 연한 알약 배경 — 이모지는 뺌), `LS = AppKit.store('local-trip')`, `SRV()`·`TOK()` |
 | 자료 | `refresh()`(서버 `load`), `V()`(지금 보는 출장: 고른 것 → 다음 출장), `header()` |
 | 출장 탭 | `renderPlan` → `miniCal`(그 달 출장 모두·좌우 밀기·오늘 버튼) · `tripCard2`(B안: `dday` 출발까지 D-n/출장 n일째(27px) + 장소·기간·회의·동행 네 칸. 기관 목록·아래 줄은 뺌 — 복잡) · `viewB`(`ticket` → `dayBar` → 가는 길/현지/오는 길 묶음. 큰 숫자 3칸은 뺌 — 서이사님: 의미 없음) · `emptyDay`(일정 없는 날: 막대·체류 카드), 날짜 칩 토요일 파랑·일요일 빨강 · `allDayB`(그날 종일 일정 묶음) |
 | 날짜 | `curDay`(고른 날 → 출장 중이면 오늘 → 첫날/마지막 날), `daysOf`, `md`, `dur`, `toMin` |
