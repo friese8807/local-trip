@@ -323,6 +323,15 @@ button{touch-action:manipulation}
 /* 지하철 실시간 도착 */
 .lvbox{margin:10px 0 4px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--soft)}
 .lvbox .lh2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.lvbox .lh2 b{font-size:14px}.lvbox .lh2 span{font-size:11.5px;color:var(--muted)}
+.rmap .rw{display:flex;overflow-x:auto;padding:10px 2px 2px;scrollbar-width:none}.rmap .rw::-webkit-scrollbar{display:none}
+.rmap .rw>div{flex:1 0 30px;display:flex;flex-direction:column;align-items:center;position:relative}
+.rmap .rw>div::before{content:"";position:absolute;top:5px;left:0;right:0;height:4px;background:var(--lc)}
+.rmap .rw>div:first-child::before{left:50%}.rmap .rw>div:last-child::before{right:50%}
+.rmap .rw i{position:relative;width:14px;height:14px;border-radius:50%;background:var(--solid);border:3px solid var(--lc);box-sizing:border-box}
+.rmap .rw span{writing-mode:vertical-rl;font-size:12px;margin-top:5px;color:var(--ink);letter-spacing:-.5px}
+.rmap .rw>div{flex:0 0 26px}.rmap .rw>div.dim{opacity:.35}.rmap .rw>div.dim::before{background:var(--line)}.rmap .rw>div.dim i{border-color:var(--muted)}
+.rmap .rw>div.a i,.rmap .rw>div.b i{width:18px;height:18px;margin-top:-2px;background:var(--lc)}.rmap .rw>div.a span,.rmap .rw>div.b span{font-weight:800}
+.rmap .rw>div.a::before{background:linear-gradient(90deg,var(--line) 50%,var(--lc) 50%)}.rmap .rw>div.b::before{background:linear-gradient(90deg,var(--lc) 50%,var(--line) 50%)}
 .lv{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:7px 0;border-top:1px solid var(--line);align-items:center}
 .lv:first-child{border-top:0}.lv .d{font-size:12.5px;color:var(--muted);grid-column:1/3}.lv b{font-size:15px}.lv small{font-size:12px;color:var(--muted);text-align:right}
 .pstrip{margin:8px 0 4px}.pstrip .pl{position:relative;height:34px}.pstrip .pl::before{content:'';position:absolute;left:4%;right:0;top:20px;height:3px;border-radius:2px;background:var(--line)}
@@ -444,7 +453,7 @@ a.btn{text-decoration:none}
 .sw:first-of-type{border-top:0}
 .sw b{display:block;font-size:14.5px}
 .sw span{display:block;font-size:12px;color:var(--muted);margin-top:2px;word-break:keep-all}
-.sw select{border:1px solid var(--line);background:var(--solid);color:var(--ink);border-radius:10px;padding:8px 10px;font:inherit;font-size:16px}
+.sw select{border:1px solid var(--line);background:var(--solid);color:var(--ink);border-radius:10px;padding:8px 10px;width:118px;font:inherit;font-size:16px}
 
 /* 빈 시간: 아이콘 줄과 같은 선 위 점선 + 글은 본문 칸에 맞춤 */
 .idle.ia{margin-left:16px;border-left:2px dashed color-mix(in srgb,var(--accent) 40%,transparent);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px;padding-left:27px}
@@ -822,7 +831,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795850011';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795850605';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -870,6 +879,35 @@ const LINE_COLOR = [[/수인|분당/, '#F5A200'], [/신분당/, '#D4003B'], [/�
   [/(^|\D)1호선/, '#0052A4'], [/(^|\D)2호선/, '#00A84D'], [/(^|\D)3호선/, '#EF7C1C'], [/(^|\D)4호선/, '#00A5DE'], [/(^|\D)5호선/, '#996CAC'],
   [/(^|\D)6호선/, '#CD7C2F'], [/(^|\D)7호선/, '#747F00'], [/(^|\D)8호선/, '#E6186C'], [/(^|\D)9호선/, '#BDB092']];
 const lineColor = x => x && (x.m === 'sub' || x.m === 'gtx') ? (LINE_COLOR.find(([r]) => r.test(x.line || ''))?.[1] || (x.m === 'gtx' ? '#9A6292' : '')) : '';
+/* 노선도: 노선별 역 순서 (자주 타는 노선 + 부산 1~4호선). 이름은 '역' 뗀 모양(stNm_ 과 같게) */
+const LINE_ST = [
+  ['수인분당선', /수인|분당/, '청량리 왕십리 서울숲 압구정로데오 강남구청 선정릉 선릉 한티 도곡 구룡 개포동 대모산입구 수서 복정 가천대 태평 모란 야탑 이매 서현 수내 정자 미금 오리 죽전 보정 구성 신갈 기흥 상갈 청명 영통 망포 매탄권선 수원시청 매교 수원 고색 오목천 어천 야목 사리 한대앞 중앙 고잔 초지 안산 신길온천 정왕 오이도 달월 월곶 소래포구 인천논현 호구포 남동인더스파크 원인재 연수 송도 인하대 숭의 신포 인천'],
+  ['신분당선', /신분당/, '신사 논현 신논현 강남 양재 양재시민의숲 청계산입구 판교 정자 미금 동천 수지구청 성복 상현 광교중앙 광교'],
+  ['GTX-A', /GTX/i, '운정중앙 킨텍스 대곡 연신내 서울 수서 성남 구성 동탄'],
+  ['9호선', /9호선/, '개화 김포공항 공항시장 신방화 마곡나루 양천향교 가양 증미 등촌 염창 신목동 선유도 당산 국회의사당 여의도 샛강 노량진 노들 흑석 동작 구반포 신반포 고속터미널 사평 신논현 언주 선정릉 삼성중앙 봉은사 종합운동장 삼전 석촌고분 석촌 송파나루 한성백제 올림픽공원 둔촌오륜 중앙보훈병원'],
+  ['공항철도', /공항/, '서울 공덕 홍대입구 디지털미디어시티 마곡나루 김포공항 계양 검암 청라국제도시 영종 운서 공항화물청사 인천공항1터미널 인천공항2터미널'],
+  ['부산 1호선', /부산\s*1|1호선/, '다대포해수욕장 다대포항 낫개 신장림 장림 동매 신평 하단 당리 사하 괴정 대티 서대신 동대신 토성 자갈치 남포 중앙 부산 초량 부산진 좌천 범일 범내골 서면 부전 양정 시청 연산 교대 동래 명륜 온천장 부산대 장전 구서 두실 남산 범어사 노포'],
+  ['부산 2호선', /부산\s*2|2호선/, '장산 중동 해운대 동백 벡스코 센텀시티 민락 수영 광안 금련산 남천 경성대·부경대 대연 못골 지게골 문현 국제금융센터·부산은행 전포 서면 부암 가야 동의대 개금 냉정 주례 감전 사상 덕포 모덕 모라 구남 구명 덕천 수정 화명 율리 동원 금곡 호포 증산 부산대양산캠퍼스 남양산 양산'],
+  ['부산 3호선', /부산\s*3|3호선/, '수영 망미 배산 물만골 연산 거제 종합운동장 사직 미남 만덕 남산정 숙등 덕천 구포 강서구청 체육공원 대저'],
+  ['부산 4호선', /부산\s*4|4호선/, '미남 동래 수안 낙민 충렬사 명장 서동 금사 반여농산물시장 석대 영산대 윗반송 고촌 안평'],
+].map(([n, r, l]) => ({ n, r, st: l.split(' ') }));
+/* 이 구간이 지나는 노선·역: 노선 이름이 맞는 것 먼저, 없으면 두 역이 다 있는 노선 */
+function lineRoute(x) {
+  const nm = s => String(s || '').replace(/역$/, '').replace(/\(.*\)$/, '').trim(), a = nm(x.from), b = nm(x.to);
+  const has = L => L.st.includes(a) && L.st.includes(b);
+  const L = LINE_ST.find(L => L.r.test(x.line || '') && has(L)) || LINE_ST.find(has); if (!L) return null;
+  const i = L.st.indexOf(a), j = L.st.indexOf(b);
+  return { L, i, j, path: i <= j ? L.st.slice(i, j + 1) : L.st.slice(j, i + 1).reverse(), dirTo: j > i ? L.st[L.st.length - 1] : L.st[0] };
+}
+function routeMap(x) {
+  const R = lineRoute(x); if (!R) return '';
+  const c = lineColor(x) || '#888', n = R.path.length - 1;
+  const head = `<div class="lh2"><b>🗺️ ${esc(R.L.n)} 노선도</b><span>${esc(R.dirTo)} 방면 · ${n}개 역${x.s && x.e ? ' · ' + dur(toMin(x.e) - toMin(x.s)) : ''}</span></div>`;
+  /* 노선 전체를 가로로 밀어 보고 내 구간만 진하게. 가는 쪽이 오른쪽이 되게(타는 역 왼쪽) */
+  const rev = R.j < R.i, st = rev ? [...R.L.st].reverse() : R.L.st, m = st.length - 1;
+  const i = rev ? m - R.i : R.i, j = rev ? m - R.j : R.j;
+  return `<div class="lvbox rmap" style="--lc:${c}">${head}<div class="rw" data-noswipe>${st.map((s, k) => `<div class="${k < i || k > j ? 'dim' : ''}${k === i ? ' a' : ''}${k === j ? ' b' : ''}${k > i && k <= j ? ' in' : ''}"><i></i><span>${esc(s)}</span></div>`).join('')}</div></div>`;
+}
 const ic = (k, cls = '') => `<svg class="ak-ic ${cls}" viewBox="0 0 24 24">${P[k] || P.walk}</svg>`;
 
 /* ── 예시 데이터 (서버 연결 전·#demo) — 12월 3일 실제 출장 일정 모양 그대로 ── */
@@ -1038,7 +1076,7 @@ function V() {
 }
 function header() {
   const t = V().trip, ttl = document.getElementById('ttl');
-  ttl.firstChild.textContent = t?.dest?.city ? `지방 출장 · ${t.dest.city}` : '지방 출장';
+  ttl.firstChild.textContent = t?.dest?.city ? `${t.dest.city} 출장` : '지방 출장';
   if (!t) { document.getElementById('sttl').textContent = S.data ? '다가오는 출장 없음' : '출장 동선 한 번에'; return; }
   document.getElementById('sttl').textContent = `${t.dest?.station ? t.dest.station + '역 · ' : ''}${md(t.from)}(${wd(t.from)}) ~ ${md(t.to)}(${wd(t.to)}) · ${tripLabel(t)}`;
 }
@@ -1411,6 +1449,7 @@ function legSheet(key) {
     ${x.home ? `<div class="lvbox" id="live" data-st="${esc(x.to.replace(/역$/, ''))}" data-to="${esc(x.next || '')}" data-walk="${x.walk}"><div class="lh2"><b>🚶 지금 나가면 탈 수 있는 열차</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div></div>` : ''}
     ${x.m === 'sub' || x.m === 'gtx' ? `<div class="lvbox" id="live" data-st="${esc(x.from)}" data-to="${esc(x.to)}"><div class="lh2"><b>🚇 ${esc(x.from)}역 실시간 도착</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div>
       <a class="lv-link" href="https://search.naver.com/search.naver?query=${encodeURIComponent(x.from + '역 ' + (x.m === 'gtx' ? 'GTX-A' : x.line.replace(/^추천.*/, '')) + ' 실시간 도착')}" target="_blank" rel="noopener">네이버에서 실시간 도착 보기 ›</a></div>` : ''}
+    ${x.m === 'sub' || x.m === 'gtx' ? routeMap(x) : ''}
     <table class="kv">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
     ${x.sug ? `<p class="sheet-p" style="margin-top:10px">캘린더에 지하철 일정이 없어서 카카오맵 소요 시간으로 여유 있게 잡은 추천이에요. 실제 열차 시각은 카카오맵에서 확인하고 넣어 주세요.</p>
       <a class="btn" href="${x.link}" target="_blank" rel="noopener">${ic('sub')}카카오맵에서 실제 열차 시각 보기</a>
@@ -1421,6 +1460,7 @@ function legSheet(key) {
   b.dataset.legPrev = prev ? `${day}|${i - 1}` : ''; b.dataset.legNext = next ? `${day}|${i + 1}` : '';
   document.getElementById('sheet').classList.add('legfix');   // 앞뒤로 넘겨도 시트 높이 그대로
   b.scrollTop = 0; if (!sheet.isOpen) sheet.open();
+  const rw = b.querySelector('.rmap .rw'), ra = rw && rw.querySelector('.a'); if (ra) rw.scrollLeft = Math.max(0, ra.offsetLeft - rw.clientWidth / 3);
   liveStart();
 }
 (() => { let x0 = null, y0 = 0;
