@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-/* 데스크톱 미리보기 — 앱(index.html)을 아이폰 모양 틀에 넣어 HTML 한 장으로 만든다.
- * Claude 데스크톱 오른쪽 패널(또는 브라우저)에서 열면 탭·시트를 실제처럼 눌러 볼 수 있다. 서버 대신 가짜 일정(tests/fake-gas.cjs)을 쓴다.
+/* 데스크톱 미리보기 — 앱(index.html, 작업 중인 최신 코드)을 아이폰 모양 틀에 넣어 HTML 한 장으로 만든다.
+ * Claude 데스크톱 오른쪽 패널(눈 아이콘 = 미리보기)이나 브라우저에서 열면 탭·시트를 실제처럼 눌러 볼 수 있다.
  *
- *   node tests/preview.cjs [--now 2026-12-03T07:40] [--cals 파일.cjs] [--dark] [--out 파일.html] [--dv A]
+ *   node tests/preview.cjs [--out 파일.html] [--dv A]                       실제 데이터: 미리보기의 설정 탭에서 서버 주소·연결 암호로 한 번 연결
+ *   node tests/preview.cjs --demo [--now 2026-12-03T07:40] [--cals 파일.cjs]  예시 일정(tests/fake-gas.cjs)
  *
+ *   연결 암호는 미리보기 안(그 패널의 저장소)에만 남고 이 파일·저장소·채팅에는 들어가지 않는다.
  *   --now   한국 시각 (앱과 가짜 서버가 이 시각이라고 믿음, 비우면 지금)
  *   --cals  가짜 캘린더 파일 (fixtures.cjs 모양) — 특정 상황 재현
  *   --out   만들 파일 (기본: 운영체제 임시 폴더) — 저장소 안에 만들지 않기 */
@@ -11,31 +13,37 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const gas = require('./fake-gas.cjs');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
 const kst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16);
+const demo = !!arg('demo', false) || !!arg('cals') || !!arg('now');
 const now = arg('now', kst), calsFile = arg('cals'), dark = !!arg('dark', false), dv = arg('dv');
 const out = arg('out', path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'local-trip-')), 'preview.html'));
 
-const server = gas({ now, ...(calsFile ? { cals: require(path.resolve(calsFile))(gas.event) } : {}) });
-const DATA = { load: server.load_(), widget: server.widget_() };
+const server = demo ? gas({ now, ...(calsFile ? { cals: require(path.resolve(calsFile))(gas.event) } : {}) }) : null;
+const DATA = demo ? { load: server.load_(), widget: server.widget_() } : null;
 const app = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 /* 앱보다 먼저 도는 흉내: 시계 고정 · 저장소(메모리) · 서비스 워커 끔 · 서버 요청은 가짜 일정으로 */
-const shim = `<script>(() => {
+/* 앱보다 먼저 도는 준비. 공통: 서비스 워커 끔(미리보기는 늘 최신 코드), version.txt·저장소 안 파일 요청은 조용히 넘김 */
+const common = `
+  try { Object.defineProperty(navigator, 'serviceWorker', { value: undefined, configurable: true }); } catch (e) {}
+  ${dv ? `window.__DV = ${JSON.stringify(dv)};` : ''}
+  const F = window.fetch.bind(window), local = u => /version\\.txt/.test(u) ? Promise.resolve(new Response('preview')) : !/^https?:/.test(u) ? Promise.resolve(new Response('', { status: 404 })) : null;`;
+const shim = demo ? `<script>(() => {${common}
   const NOW = new Date(${JSON.stringify(now)} + ':00+09:00').getTime(), RD = Date, T0 = RD.now();
   window.Date = class extends RD { constructor(...a) { a.length ? super(...a) : super(NOW + (RD.now() - T0)); } static now() { return NOW + (RD.now() - T0); } };
   const mem = {}, st = { getItem: k => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; }, clear: () => { for (const k in mem) delete mem[k]; }, key: i => Object.keys(mem)[i] ?? null, get length() { return Object.keys(mem).length; } };
   try { Object.defineProperty(window, 'localStorage', { value: st, configurable: true }); } catch (e) {}
   st.setItem('local-trip.srv', JSON.stringify('https://srv.test/exec')); st.setItem('local-trip.tok', JSON.stringify('tok'));
-  try { Object.defineProperty(navigator, 'serviceWorker', { value: undefined, configurable: true }); } catch (e) {}
-  ${dv ? `window.__DV = ${JSON.stringify(dv)};` : ''}
   const D = ${JSON.stringify(DATA)};
   const ok = d => new Response(JSON.stringify({ ok: true, data: d }), { headers: { 'Content-Type': 'application/json' } });
-  const F = window.fetch.bind(window);
   window.fetch = async (u, o) => { u = String(u && u.url || u);
     if (u.startsWith('https://srv.test')) { const b = JSON.parse((o && o.body) || '{}');
       return b.action === 'widget' ? ok(D.widget) : b.action === 'arrival' ? ok({ list: [], at: '' }) : b.action === 'load' || !b.action ? ok(D.load) : ok({}); }
-    if (/version\\.txt/.test(u)) return new Response('preview');
-    if (!/^https?:/.test(u)) return new Response('', { status: 404 });   // 저장소 안 파일(위젯 로더 등)은 미리보기에서 없음
-    try { return await F(u, o); } catch (e) { return new Response('', { status: 404 }); } };
+    return local(u) || F(u, o).catch(() => new Response('', { status: 404 })); };
+})();</script>` : `<script>(() => {${common}
+  /* 실제 데이터: 저장소가 막혀 있으면(패널에 따라) 이 화면을 여는 동안만 기억 */
+  try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); } catch (e) {
+    const mem = {}; Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: k => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; }, clear() {}, key: () => null, length: 0 } }); }
+  window.fetch = (u, o) => { const s = String(u && u.url || u); return local(s) || F(u, o); };
 })();</script>`;
 const inner = app.replace(/<head>/i, '<head>' + shim);
 
@@ -52,8 +60,8 @@ body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:ce
 .sb{height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0;font-weight:700;font-size:15px;color:${dark ? '#fff' : '#111'}}
 iframe{width:100%;flex:1;border:0;background:#fff;display:block}
 </style></head><body>
-<div class="cap">지방 출장 · 미리보기<small>${now.replace('T', ' ')} 기준 · 예시 일정${dark ? ' · 어두운 화면' : ''}</small></div>
-<div class="phone"><div class="scr"><div class="sb"><span>${now.slice(11)}</span><span>LTE ▮▮▮</span></div><iframe title="앱 미리보기" srcdoc="${inner.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe></div></div>
+<div class="cap">지방 출장 · 미리보기<small>${demo ? now.replace('T', ' ') + ' 기준 · 예시 일정' : '실제 데이터 · 처음 한 번 설정 탭에서 서버 연결'}${dark ? ' · 어두운 화면' : ''}</small></div>
+<div class="phone"><div class="scr"><div class="sb"><span>${demo ? now.slice(11) : '지방 출장'}</span><span>LTE ▮▮▮</span></div><iframe title="앱 미리보기" srcdoc="${inner.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe></div></div>
 </body></html>`;
 fs.writeFileSync(out, page);
 console.log(out);

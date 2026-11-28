@@ -46,13 +46,14 @@ npm run shot -- --now 2026-12-03T07:40 --day 2026-12-03            # 그 시각�
 npm run shot -- --now 2026-11-28T10:20 --leg "2026-11-27|1"         # 상세 시트 사진
 npm run shot -- --now 2026-12-01T09:00 --tab trips --dv A          # 보관함 · 시안 스위치(window.__DV) 켜고 찍기 (한국 시간대로 찍음)
 npm run shot -- --now 2026-11-28T12:00 --sheet mates --cals 파일.cjs  # 시트 열고 · 가짜 캘린더 파일(fixtures.cjs 모양)로 특정 상황 재현
-npm run preview -- --now 2026-12-03T07:40 [--cals 파일.cjs] [--dark] --out 파일.html   # 데스크톱 미리보기: 아이폰 틀 안의 앱(예시 일정)을 HTML 한 장으로
+npm run preview -- --out 파일.html         # 데스크톱 미리보기(아이폰 틀, 최신 코드): 실제 데이터 — 미리보기 설정 탭에서 서버 주소·연결 암호로 한 번 연결
+npm run preview -- --demo --now 2026-12-03T07:40 [--cals 파일.cjs] --out 파일.html   # 같은 틀에 예시 일정
 npm run bump                               # index.html BUILD · sw.js CACHE · version.txt 함께 올림
 ```
 
 사진은 운영체제 임시 폴더에 찍힌다(저장소 안에 찍지 않기 — 커밋에 섞임).
 **화면 작업은 데스크톱 미리보기로 같이 본다**(서이사님 요청): 화면을 바꿀 때마다 `npm run preview` 로 만든 HTML 을 Claude 데스크톱 오른쪽 패널에 띄운다
-(SendUserFile, display: render). 패널 안에서 탭·시트를 눌러 볼 수 있음. 시안 3개는 `--dv` 로 안마다 하나씩 띄우거나 `npm run shot` 사진을 나란히.
+(SendUserFile, display: render — 패널 위 눈 아이콘이 미리보기). 패널 안에서 탭·시트를 눌러 볼 수 있음. 실제 데이터 모드가 기본(연결 암호는 패널에만 저장). 시안 3개는 `--dv` 로 안마다 하나씩 띄우거나 `npm run shot` 사진을 나란히.
 Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확인), `/mockup 바꿀 화면`(시안 3개 사진).
 
 ## 배포
