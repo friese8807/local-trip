@@ -1,0 +1,7 @@
+node_modules/
+*.png.tmp
+check-*.png
+shot-*.png
+.clasprc.json
+.env
+.DS_Store

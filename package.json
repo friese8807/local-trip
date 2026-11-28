@@ -1,0 +1,14 @@
+{
+  "name": "local-trip",
+  "private": true,
+  "description": "지방 출장 원스톱 — 홈 화면 웹앱(GitHub Pages) + Apps Script 서버",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "check": "node scripts/check_app.cjs index.html \"${TMPDIR:-/tmp}\"",
+    "shot": "node tests/shot.cjs",
+    "bump": "python3 scripts/bump_version.py ."
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
