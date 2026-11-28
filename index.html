@@ -785,7 +785,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795826356';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795826523';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -897,6 +897,8 @@ const HOME_RT = {
   마곡: { name: '양천향교', st: '양천향교역 9호선', xy: '37.5680808809647,126.841978835328', to: { 서울: 30, 용산: 35, 광명: 60, 수서: 71, 동탄: 75 },
     via: { 서울: { st: '마곡나루', a: [3, '9호선'], b: '공항철도', walk: 5 } } },
 };
+/* 집에서 역까지 걸어서 (서이사님 확인: 집 → 기흥역 10분) */
+const HOME_WALK = { 기흥: 10 };
 const ST_PT = { 동탄: '37.19994276094583,127.0957376046916', 수서: '37.48549612670822,127.10437056849396', 서울: '37.55406888733184,126.97070335253385',
   광명: '37.416196233927124,126.88468123606266', 용산: '37.5300763645794,126.964824061815' };
 const kakaoRoute = (sn, sp, en, ep) => `https://m.map.kakao.com/scheme/route?sn=${encodeURIComponent(sn)}&en=${encodeURIComponent(en)}&sp=${sp}&ep=${ep}&by=PUBLICTRANSIT`;
@@ -923,6 +925,10 @@ function withSug(t, day, items) {
       : [{ s: leave, e: leave + d, from: k2.to, to: o.name, line: '카카오맵 기준 약 ' + d + '분', tags: [tg] }];
     out.splice(out.indexOf(k2) + 1, 0, ...legs.map(l => ({ k: 'move', m: 'sub', sug: true, approx: true, link, ...l, s: hhmm(l.s), e: hhmm(l.e) })));
   }
+  /* 집 → 기흥역 걸어서 10분: 그날 첫 이동이 기흥역에서 타는 지하철이면 10분 앞에 '집에서 출발'을 넣는다 */
+  const w = HOME_WALK[o.name], f = out.find(x => x.k === 'move');
+  if (w && f && (f.m === 'sub' || f.m === 'gtx') && f.from === o.name)
+    out.splice(out.indexOf(f), 0, { k: 'move', m: 'walk', home: true, walk: w, s: hhmm(toMin(f.s) - w), e: f.s, from: '집', to: o.name + '역', line: '걸어서 ' + w + '분', tags: ['집에서 출발'], next: f.to });
   return out;
 }
 /* 추천 구간을 지금 쓰는 제목 모양으로 캘린더에 */
@@ -944,7 +950,7 @@ function gaps(items) {
   const out = [];
   for (let i = 1; i < items.length; i++) {
     const a = items[i - 1], b = items[i], g = toMin(b.s) - toMin(a.e);
-    const transfer = a.k === 'move' && b.k === 'move' && ['sub', 'gtx', 'ktx'].includes(b.m) && !a.endApprox && !a.sug && !b.sug;   // 시각이 정해진 열차로 갈아탈 때만 빠듯함을 따진다
+    const transfer = a.k === 'move' && b.k === 'move' && ['sub', 'gtx', 'ktx'].includes(b.m) && !a.endApprox && !a.sug && !b.sug && !a.home;   // 시각이 정해진 열차로 갈아탈 때만 빠듯함을 따진다
     const lv = !transfer ? 'go' : g < 5 ? 'stop' : g < S.warnMin ? 'warn' : 'go';
     out[i] = { g, transfer, lv, walk: b.walk, before: b };
   }
@@ -1295,6 +1301,7 @@ function legSheet(key) {
         ${next ? `<button type="button" class="ls n" data-leg="${day}|${i + 1}"><small>다음</small><b>${next.s}</b><span>${nm(next)}</span></button>` : '<span class="ls n none"></span>'}</div>${arrow(next, 'r')}</div>`;
   b.innerHTML = `${top}
     ${x.m === 'ktx' ? ticket(x) : ''}
+    ${x.home ? `<div class="lvbox" id="live" data-st="${esc(x.to.replace(/역$/, ''))}" data-to="${esc(x.next || '')}" data-walk="${x.walk}"><div class="lh2"><b>🚶 지금 나가면 탈 수 있는 열차</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div></div>` : ''}
     ${x.m === 'sub' || x.m === 'gtx' ? `<div class="lvbox" id="live" data-st="${esc(x.from)}" data-to="${esc(x.to)}"><div class="lh2"><b>🚇 ${esc(x.from)}역 실시간 도착</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div>
       <a class="lv-link" href="https://search.naver.com/search.naver?query=${encodeURIComponent(x.from + '역 ' + (x.m === 'gtx' ? 'GTX-A' : x.line.replace(/^추천.*/, '')) + ' 실시간 도착')}" target="_blank" rel="noopener">네이버에서 실시간 도착 보기 ›</a></div>` : ''}
     <table class="kv">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
@@ -1316,6 +1323,10 @@ function legSheet(key) {
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4 && k) legSheet(k); }, { passive: true });
 })();
 /* 열차 위치 띠: 내가 타는 역을 오른쪽 끝에 두고, 가는 방향 열차가 몇 정거장 앞에 있는지 점으로 (도착정보의 남은 정거장 수로 그림) */
+/* 열차 이름에 다음 역이 안 들어 있을 때 방향 짐작 (기흥: 구성·수서 쪽 상행, 수원·인천 쪽 하행) */
+const DIR_HINT = { 기흥: [['상행', /신갈|구성|보정|죽전|정자|서현|야탑|모란|복정|수서|선릉|왕십리|청량리|동탄/], ['하행', /상갈|청명|영통|망포|수원|고색|오이도|인천/]] };
+const markToward = (list, st, to) => { if (list.some(a => a.toward)) return list;
+  const d = (DIR_HINT[st] || []).find(([, r]) => r.test(to || ''))?.[0]; return d ? list.map(a => ({ ...a, toward: a.updn === d })) : list; };
 function posStrip(list, st) {
   const tw = list.some(a => a.toward), dir = tw ? null : list[0]?.updn;
   const L = list.filter(a => (tw ? a.toward : a.updn === dir) && a.cd !== 2 && Number.isFinite(a.away) && a.away <= 8);
@@ -1339,8 +1350,11 @@ async function liveStart() {
     if (!document.body.contains(box)) return;
     if (d.nokey) { at.textContent = '인증키를 넣으면 앱 안에서 보여요'; ul.innerHTML = '<p class="sheet-p" style="margin:6px 0 0">지금은 아래 네이버 링크로 확인해 주세요.</p>'; return; }
     at.textContent = d.at ? d.at + ' 기준 · 20초마다' : '';
-    ul.innerHTML = posStrip(d.list || [], box.dataset.st) + (d.list || []).map(a => `<div class="lv ${a.toward ? 'tw' : ''}"><span class="d">${esc(a.line.replace(/\s*-\s*/, ' · '))}${a.exp ? ' <i>급행</i>' : ''}${a.last ? ' <i class="lc">막차</i>' : ''}</span>
-      <b>${esc(a.msg)}</b><small>${a.sec ? Math.ceil(a.sec / 60) + '분 · ' : ''}${esc(a.at)}</small></div>`).join('') || `<p class="sheet-p" style="margin:6px 0 0">${esc(d.note || d.error || '지금 들어오는 열차 정보가 없어요')}</p>`;
+    d.list = markToward(d.list || [], box.dataset.st, box.dataset.to);
+    const wk = +box.dataset.walk || 0, ok = wk ? (d.list || []).find(a => a.toward && a.sec >= wk * 60) : null;
+    ul.innerHTML = (wk ? `<p class="sheet-p" style="margin:6px 0 2px">${ok ? `지금 나가면 <b>${Math.ceil(ok.sec / 60)}분 뒤</b> 열차(지금 ${esc(ok.at || '')})를 탈 수 있어요.` : '걸어서 ' + wk + '분 안에 오는 열차뿐이에요. 다음 열차 정보가 뜨면 알려 드려요.'}</p>` : '')
+      + posStrip(d.list || [], box.dataset.st) + (d.list || []).map(a => `<div class="lv ${a.toward ? 'tw' : ''}"><span class="d">${esc(a.line.replace(/\s*-\s*/, ' · '))}${a.exp ? ' <i>급행</i>' : ''}${a.last ? ' <i class="lc">막차</i>' : ''}</span>
+      <b>${esc(a.msg)}${ok === a ? ' · 탈 수 있음' : ''}</b><small>${a.sec ? Math.ceil(a.sec / 60) + '분 · ' : ''}${esc(a.at)}</small></div>`).join('') || `<p class="sheet-p" style="margin:6px 0 0">${esc(d.note || d.error || '지금 들어오는 열차 정보가 없어요')}</p>`;
   } catch (e) { at.textContent = '받지 못했어요'; }
   if (sheet.isOpen && document.getElementById('live')) liveTm = setTimeout(liveStart, 20000);
 }
