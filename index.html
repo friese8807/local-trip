@@ -247,7 +247,48 @@ button{touch-action:manipulation}
 .ticket .bt div{font-size:11px;opacity:.8}
 .ticket .bt b{display:block;font-size:16px;margin-top:1px}
 
+/* 같은 곳 사람들 */
+.av2{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;white-space:nowrap;word-break:keep-all;line-height:1;letter-spacing:-.04em;font-size:11px;font-weight:800;color:#fff;background:hsl(var(--h) 45% 52%);flex:none;border:2px solid var(--solid)}
+.av2.more{background:var(--chip);color:var(--chip-ink)}
+.mtag{font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 5px;background:var(--chip);color:var(--chip-ink)}.mtag.w{background:var(--p-blue);color:var(--p-blue-ink)}.mtag.s{background:var(--p-violet);color:var(--p-violet-ink)}
+.mg{margin-top:6px}.mg-h,.mg-r{display:grid;grid-template-columns:44% 1fr;align-items:center}
+.mg-h{position:sticky;top:0;background:var(--solid);z-index:1;padding:4px 0;border-bottom:1px solid var(--line)}
+.mg-h{grid-template-columns:44% repeat(var(--n),1fr)}.mg-h span{text-align:center;font-size:12.5px;font-weight:800}.mg-h small{display:block;font-size:10.5px;color:var(--muted);font-weight:600}.mg-h .td{color:var(--accent)}
+.mg-s{font-size:12px;font-weight:800;color:var(--muted);padding:10px 0 2px}
+.mg-r{padding:5px 0;border-top:1px solid var(--line)}.mg-r .who{display:flex;gap:7px;align-items:center;min-width:0}
+.mg-r .who>span{display:flex;flex-direction:column;min-width:0;font-size:13.5px}.mg-r .who small{font-size:11px;color:var(--muted);font-weight:600}.mg-r .who em{font-style:normal;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mg-r .track{display:grid;grid-template-columns:repeat(var(--n),1fr);height:22px;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--n) - 1px),var(--line) calc(100%/var(--n) - 1px) calc(100%/var(--n)))}
+.mg-r .bar{height:16px;align-self:center;border-radius:8px;background:#7fb6e0;margin:0 3px}.mg-r .bar.w{background:#2f7fd0}.mg-r .bar.s{background:#b7a3ec}
+.mgp{border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:8px;background:var(--solid)}.mgp.w{border-color:#2f7fd0;background:color-mix(in srgb,#2f7fd0 6%,var(--solid))}
+.mgp .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.mgp .h b{font-size:14.5px;word-break:keep-all}.mgp .h span{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
+.mgp .ppl{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:8px}.mgp .p{display:flex;gap:7px;align-items:center}.mgp .p>span{display:flex;flex-direction:column;font-size:13.5px;line-height:1.25}.mgp .p small{font-size:11px;color:var(--muted)}
+.mstrip{width:100%;border:1px solid var(--line);background:var(--solid);border-radius:18px;padding:11px 13px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.mstrip .h{display:flex;justify-content:space-between;align-items:baseline}.mstrip .h b{font-size:15px}.mstrip .h span{font-size:12px;color:var(--muted);font-weight:700}
+.mstrip .cols{display:grid;gap:8px;margin-top:8px}.mstrip .c{background:var(--bg);border-radius:12px;padding:7px 6px;text-align:center}.mstrip .c.td{outline:2px solid var(--accent)}
+.mstrip .c small{font-size:11px;color:var(--muted);font-weight:700}.mstrip .stk{display:flex;justify-content:center;margin:5px 0 3px;flex-wrap:wrap}.mstrip .stk .av2{width:28px;height:28px;margin-left:-7px;font-size:10px}.mstrip .stk .av2:first-child{margin-left:0}
+.mstrip .c b{font-size:13px}
 /* 보관함: 다가오는 출장 카드 · 1년 달력(hc2) · 월별 막대 줄(hc3) */
+.upc{background:linear-gradient(150deg,var(--c1),var(--c2))}.upc.up{background:linear-gradient(150deg,color-mix(in srgb,var(--c1) 55%,var(--solid)),color-mix(in srgb,var(--c2) 60%,var(--solid)))}
+.upc.up .d,.upc.up .b{color:#fff}
+.hlg .st{color:var(--muted);font-weight:600;width:100%}.hlg span i{width:9px;height:9px;border-radius:2px}
+.hc3 .bk.up{opacity:1;outline:none}.hc3 .bk.up{color:#123}
+/* 지난 출장 목록 시안 */
+.pa{background:var(--solid);border:1px solid var(--line);border-radius:18px;padding:4px 12px}
+.pa .r{display:grid;grid-template-columns:44px 14px 1fr;gap:8px;align-items:start;width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;padding:10px 0;position:relative;cursor:pointer}
+.pa .r+.r{border-top:1px solid var(--line)}
+.pa .dt{display:flex;flex-direction:column;align-items:flex-end}.pa .dt b{font-size:15px}.pa .dt small{font-size:11px;color:var(--muted)}
+.pa .dot{width:12px;height:12px;border-radius:50%;background:var(--c);margin-top:4px;box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+.pa .bd{display:flex;flex-direction:column;gap:2px;min-width:0}.pa .ct{font-size:11.5px;font-weight:800;color:var(--c)}.pa .bd b{font-size:14.5px;word-break:keep-all}.pa .bd small{font-size:12px;color:var(--muted)}
+.pb{background:var(--solid);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:16px;padding:8px 12px;margin-top:8px}
+.pb .h{display:flex;align-items:baseline;justify-content:space-between;padding:2px 0 6px}.pb .h b{font-size:17px;color:var(--c)}.pb .h span{font-size:12px;color:var(--muted);font-weight:700}
+.pb .r{display:grid;grid-template-columns:78px 1fr auto;gap:8px;width:100%;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;padding:8px 0;font-size:13.5px;cursor:pointer}
+.pb .dt{font-weight:800;color:var(--muted);font-size:12.5px}.pb .ti{font-weight:600;word-break:keep-all}.pb .mt{font-size:12px;color:var(--muted)}
+.pc{background:var(--solid);border:1px solid var(--line);border-radius:18px;padding:4px 12px}
+.pc .mh{display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;color:var(--muted);padding:10px 0 4px}
+.pc .r{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;padding:9px 0;cursor:pointer}
+.pc .cc{color:#fff;font-size:12px;font-weight:800;border-radius:10px;padding:6px 8px;min-width:40px;text-align:center}
+.pc .ti{display:flex;flex-direction:column;min-width:0}.pc .ti b{font-size:14px;word-break:keep-all}.pc .ti small{font-size:12px;color:var(--muted)}.pc .mt{font-size:12px;font-weight:700;color:var(--muted)}
+
 .upc{display:flex;gap:12px;align-items:center;background:linear-gradient(150deg,#3f86c9,#2c5f93);color:#fff;border:0;border-radius:18px;padding:13px 14px;width:100%;text-align:left;font:inherit;cursor:pointer;margin-top:8px}
 .upc .d{font-size:24px;font-weight:800;letter-spacing:-.03em;min-width:62px}.upc .d small{display:block;font-size:11px;font-weight:700;opacity:.85;letter-spacing:0}
 .upc .b{flex:1;min-width:0}.upc .b b{display:block;font-size:16px;word-break:keep-all}.upc .b span{font-size:12.5px;opacity:.9}
@@ -1119,7 +1160,7 @@ function emptyDay(t, day) {
   const pick = d => { const a = withSug(t, d, t.days[d] || []); return a.length ? a : null; };
   const pa = prev && pick(prev), na = next && pick(next);
   const pl = pa && pa[pa.length - 1], nf = na && (na.find(x => x.m === 'ktx') || na[0]);
-  const same = (t.mates?.same || []).filter(m => (m.w || '').startsWith(md(day)) || !(m.w || '').match(/^\d+\/\d+/));
+  const same = (t.mates?.same || []).filter(m => m.from ? m.from <= day && day <= m.to : (m.w || '').startsWith(md(day)));
   const city = t.dest?.city || '현지', place = (t.place || t.dest?.station + '역' || city).replace(/\(.*?\)/g, ' ').trim();
   const food = `https://map.kakao.com/link/search/${encodeURIComponent(place + ' ' + city + ' 맛집')}`;
   const lbl = x => x.k === 'meet' ? esc(x.title) : `${esc(x.line || '')} ${esc(x.from)} → ${esc(x.to)}`;
@@ -1127,7 +1168,7 @@ function emptyDay(t, day) {
   const rows = [
     pl ? row('back', `전날 ${md(prev)} · ${esc(pl.e)} 끝`, lbl(pl), `data-day="${prev}"`) : '',
     nf ? row(nf.m === 'ktx' ? 'ktx' : 'clock', `다음 날 ${md(next)} · ${esc(nf.s)}`, lbl(nf), `data-day="${next}"`) : '',
-    same.length ? row('users', `같은 날 ${esc(city)} 출장 ${same.length}명`, same.map(m => esc(m.n)).join(', '), 'data-open="mates"') : '',
+    same.length ? row('users', `오늘 ${esc(city)}에 함께 ${same.length}명`, same.map(m => esc(m.n)).join(', '), 'data-open="mates"') : '',
     `<a class="ed-row" href="${food}" target="_blank" rel="noopener">${ic('food')}<span><b>${esc(place)} 근처 맛집</b><small>카카오맵에서 보기</small></span><i>›</i></a>`].join('');
   /* 일정 없는 날의 큰 숫자 3칸(전날 마지막·다음 날 기차·회의)은 뺌 — 아래 줄에 같은 내용이 있음 */
   const ad = t.allday?.[day] || [];
@@ -1256,7 +1297,7 @@ function actions(d) {
   /* 일정은 캘린더에서 가져오므로 '캘린더에 등록' 큰 버튼은 뺌 (지하철 추천 줄의 '캘린더에 넣기'만 남김)
      출장신청서 초안도 뺌 (서이사님: 출장 전에 이미 신청서를 내고 내려옴) */
   return `<div class="sec">할 일</div><div class="acts" style="grid-template-columns:1fr">
-    <button class="act2" type="button" data-open="mates">${ic('users')}<span><b>동행자 확인</b><span>같은 날 ${d.mates?.same?.length || 0}명 · 휴가 ${d.mates?.off?.length || 0}명</span></span></button>
+    ${window.__MV === '3' ? matesStrip(d) : `<button class="act2" type="button" data-open="mates">${ic('users')}<span><b>같은 곳 사람들</b><span>${(() => { const L = d.trip?.mates?.same || d.mates?.same || []; return L.length ? `동행 ${L.filter(m => m.with).length}명 · 모두 ${L.length}명` : '찾은 사람 없음'; })()}</span></span></button>`}
   </div>`;
 }
 
@@ -1277,41 +1318,79 @@ function renderPlan(sc) {
   nowTick();
 }
 
+/* ── 같은 곳 사람들 (시안 1 기간 막대표 · 2 목적별 묶음 · 3 출장 화면 날짜별 얼굴): window.__MV ── */
+const av = n => `<span class="av2" style="--h:${[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 360}">${esc(n.slice(-2))}</span>`;
+const srcTag = m => m.with ? '<span class="mtag w">동행</span>' : m.src === '일정' ? '<span class="mtag s">일정</span>' : '<span class="mtag">출장</span>';
+function matesGantt(t, L) {
+  const ds = daysOf(t), col = d => ds.indexOf(d);
+  const head = `<div class="mg-h"><span></span>${ds.map(d => `<span class="${d === (S.data?.today || '') ? 'td' : ''}">${md(d)}<small>${wd(d)}</small></span>`).join('')}</div>`;
+  const rows = A => A.map(m => { const a = Math.max(0, col(m.from < t.from ? t.from : m.from)), z = col(m.to > t.to ? t.to : m.to);
+    return `<div class="mg-r" style="--n:${ds.length}"><span class="who">${av(m.n)}<span><b>${esc(m.n)}</b> <small>${esc(m.rank || '')}</small><em>${esc(m.purpose || m.place || '')}</em></span></span>
+      <span class="track"><i class="bar ${m.with ? 'w' : m.src === '일정' ? 's' : ''}" style="grid-column:${a + 1}/${z + 2}"></i></span></div>`; }).join('');
+  const W = L.filter(m => m.with), O = L.filter(m => !m.with && m.src !== '일정'), E = L.filter(m => m.src === '일정');
+  return `<div class="mg" style="--n:${ds.length}">${head}
+    ${W.length ? `<div class="mg-s">내 출장 동행 ${W.length}명</div>${rows(W)}` : ''}
+    ${O.length ? `<div class="mg-s">같은 지역 다른 출장 ${O.length}명</div>${rows(O)}` : ''}
+    ${E.length ? `<div class="mg-s">회의·종일 일정 참석 ${E.length}명</div>${rows(E)}` : ''}</div>`;
+}
+function matesGroups(t, L) {
+  const g = {}; L.forEach(m => { const k = m.with ? '내 출장 동행' : ((m.purpose || '').replace(/^\[[^\]]+\]\s*/, '') || m.place || '기타'); (g[k] = g[k] || []).push(m); });
+  return Object.entries(g).map(([k, A]) => { const f = A.reduce((x, m) => m.from < x ? m.from : x, A[0].from), z = A.reduce((x, m) => m.to > x ? m.to : x, A[0].to);
+    return `<div class="mgp ${k === '내 출장 동행' ? 'w' : ''}"><div class="h"><b>${esc(k)}</b><span>${A.length}명 · ${md(f)}${z !== f ? '~' + md(z) : ''}</span></div>
+      <div class="ppl">${A.map(m => `<span class="p">${av(m.n)}<span><b>${esc(m.n)}</b><small>${esc(m.rank || (m.src === '일정' ? '참석' : ''))}${m.from !== t.from || m.to !== t.to ? ' · ' + md(m.from) + (m.to !== m.from ? '~' + md(m.to) : '') : ''}</small></span></span>`).join('')}</div></div>`; }).join('');
+}
+function matesStrip(d) {
+  const t = d.trip, L = t?.mates?.same || []; if (!t) return '';
+  const ds = daysOf(t);
+  return `<button type="button" class="mstrip" data-open="mates"><div class="h"><b>${esc(t.dest?.city || '')}에 함께 ${L.length}명</b><span>동행 ${L.filter(m => m.with).length} · 자세히 ›</span></div>
+    <div class="cols" style="grid-template-columns:repeat(${ds.length},1fr)">${ds.map(day => { const A = L.filter(m => m.from <= day && day <= m.to);
+      return `<div class="c ${day === (S.data?.today || '') ? 'td' : ''}"><small>${md(day)} ${wd(day)}</small><div class="stk">${A.slice(0, 5).map(m => av(m.n)).join('')}${A.length > 5 ? `<span class="av2 more">+${A.length - 5}</span>` : ''}</div><b>${A.length}명</b></div>`; }).join('')}</div></button>`;
+}
 /* ── 보관함 탭: 다가오는 출장(위) → 올해 1년 달력 → 월별 막대 줄 → 최근 출장 카드. 지역마다 다른 색 ── */
-const CITY_COLOR = { 부산: '#2f7fd0', 목포: '#23a06a', 광주: '#e07a26', 여수: '#d14d8a', 강릉: '#159e9e', 대전: '#8a5cd6', 포항: '#c49a12', 창원: '#5468dc',
-  울산: '#c2533a', 대구: '#d6455b', 전주: '#6b8e23', 익산: '#6b8e23', 군산: '#6b8e23', 경주: '#9b6b3a', 진주: '#3f7f9f' };
-const cityColor = c => CITY_COLOR[c] || ['#2f7fd0', '#23a06a', '#e07a26', '#8a5cd6', '#d14d8a', '#159e9e'][[...String(c || '')].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 6];
-function upcomingCard(h) { const td = S.data?.today || AppKit.kstDate(), n = Math.round((dObj(h.from) - dObj(td)) / 864e5);
-  return `<button class="upc" type="button" data-trip="${esc(h.id)}" style="background:linear-gradient(150deg,${cityColor(h.city)},color-mix(in srgb,${cityColor(h.city)} 70%,#0b2440))"><div class="d">${n > 0 ? 'D-' + n : '출장 중'}<small>${md(h.from)}${h.to !== h.from ? '~' + md(h.to) : ''}</small></div>
-    <div class="b"><b>${esc(h.city || '')} · ${esc(h.title)}</b><span>${esc(h.place)} · ${esc(h.train)}</span></div><span>›</span></button>`; }
-function tripCardSmall(h) { return `<button class="card tc" type="button" data-trip="${esc(h.id)}">
-      <div class="hd">${h.city ? `<span class="tag" style="background:color-mix(in srgb,${cityColor(h.city)} 16%,var(--solid));color:${cityColor(h.city)}">${esc(h.city)}</span>` : ''}<span class="tag">${md(h.from)}${h.to !== h.from ? ' ~ ' + md(h.to) : ''}</span></div>
-      <div class="ti">${esc(h.title).replace(/(\S)\(/g, '$1​(')}</div>
-      <div class="info"><div>장소<b>${esc(h.place)}</b></div><div>열차<b>${esc(h.train)}</b></div><div>동행<b>${h.mates ? h.mates + '명' : '없음'}</b></div></div></button>`; }
+/* 지역마다 다른 색 계열, 지난·지금·예정은 같은 계열의 농도로 (지난 = 진하게, 지금 = 선명하게, 예정 = 옅게) */
+const CITY_HUE = { 부산: 212, 목포: 150, 광주: 28, 여수: 330, 강릉: 178, 대전: 268, 포항: 45, 창원: 232, 울산: 8, 대구: 350, 세종: 95, 군산: 120, 익산: 120, 전주: 120, 경주: 300, 진주: 195 };
+const cityHue = c => CITY_HUE[c] ?? [212, 150, 28, 268, 330, 178][[...String(c || '')].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 6];
+const tripState = h => { const td = S.data?.today || AppKit.kstDate(); return h.to < td ? 'past' : h.from > td ? 'up' : 'now'; };
+const cityShade = (c, st = 'past') => { const h = cityHue(c); return st === 'past' ? `hsl(${h} 58% 34%)` : st === 'now' ? `hsl(${h} 80% 50%)` : `hsl(${h} 75% 76%)`; };
+const cityColor = c => cityShade(c, 'now');
+function upcomingCard(h) { const td = S.data?.today || AppKit.kstDate(), n = Math.round((dObj(h.from) - dObj(td)) / 864e5), st = tripState(h);
+  const c1 = cityShade(h.city, st === 'up' ? 'now' : 'now'), c2 = cityShade(h.city, 'past');
+  return `<button class="upc ${st}" type="button" data-trip="${esc(h.id)}" style="--c1:${c1};--c2:${c2}"><div class="d">${st === 'now' ? (1 - n) + '일째' : 'D-' + n}<small>${md(h.from)}${h.to !== h.from ? '~' + md(h.to) : ''}</small></div>
+    <div class="b"><b>${esc(h.city || '')} · ${esc(h.title)}</b><span>${esc(h.place)}${h.mates ? ` · 동행 ${h.mates}명` : ''}</span></div><span>›</span></button>`; }
+/* 지난 출장 목록 — 시안 A(타임라인) · B(도시별 묶음) · C(달별 한 줄): window.__DV */
+function pastA(L) { return `<div class="pa">${L.map(h => `<button type="button" class="r" data-trip="${esc(h.id)}" style="--c:${cityShade(h.city)}">
+    <span class="dt"><b>${md(h.from)}</b><small>${h.to !== h.from ? '~' + md(h.to) : '당일'}</small></span><i class="dot"></i>
+    <span class="bd"><span class="ct">${esc(h.city)}</span><b>${esc(h.title)}</b><small>${esc(h.place)} · ${esc(h.train)}${h.mates ? ' · 동행 ' + h.mates + '명' : ''}</small></span></button>`).join('')}</div>`; }
+function pastB(L) { const g = {}; L.forEach(h => (g[h.city || '기타'] = g[h.city || '기타'] || []).push(h));
+  return Object.entries(g).sort((a, b) => b[1].length - a[1].length).map(([c, A]) => `<div class="pb" style="--c:${cityShade(c)};--l:${cityShade(c, 'up')}">
+    <div class="h"><b>${esc(c)}</b><span>${A.length}번 · 마지막 ${md(A[0].from)}</span></div>
+    ${A.map(h => `<button type="button" class="r" data-trip="${esc(h.id)}"><span class="dt">${md(h.from)}${h.to !== h.from ? '~' + md(h.to) : ''}</span><span class="ti">${esc(h.title)}</span><span class="mt">${h.mates ? '👥' + h.mates : ''}</span></button>`).join('')}</div>`).join(''); }
+function pastC(L) { const g = {}; L.forEach(h => (g[h.from.slice(0, 7)] = g[h.from.slice(0, 7)] || []).push(h));
+  return `<div class="pc">${Object.entries(g).map(([ym, A]) => `<div class="mh">${+ym.slice(0, 4)}년 ${+ym.slice(5)}월<span>${A.length}번</span></div>${A.map(h => `<button type="button" class="r" data-trip="${esc(h.id)}">
+    <span class="cc" style="background:${cityShade(h.city)}">${esc(h.city)}</span><span class="ti"><b>${esc(h.title)}</b><small>${md(h.from)}${h.to !== h.from ? '~' + md(h.to) : ''} · ${esc(h.place)}</small></span><span class="mt">${h.mates ? h.mates + '명' : ''}</span></button>`).join('')}`).join('')}</div>`; }
+
 function renderTrips(sc) {
-  const d = V(), td = d.today || AppKit.kstDate(), H = d.history || [];
-  const up = H.filter(h => h.to >= td), past = H.filter(h => h.to < td);
-  const inT = (k, L) => L.find(h => k >= h.from && k <= h.to);
+  const d = V(), td = d.today || AppKit.kstDate(), H = (d.history || []).slice().sort((a, b) => a.from < b.from ? -1 : 1);
+  const now = H.filter(h => tripState(h) === 'now'), up = H.filter(h => tripState(h) === 'up'), past = H.filter(h => tripState(h) === 'past').reverse();
   const mo = ym => { const [y, m] = ym.split('-').map(Number); return { y, m, n: new Date(y, m, 0).getDate(), w0: new Date(y, m - 1, 1).getDay() }; };
   const ds = (y, m, k) => `${y}-${String(m).padStart(2, '0')}-${String(k).padStart(2, '0')}`;
-  const y = +td.slice(0, 4), ys = String(y);
-  const top = up.length ? `<div class="sec">다가오는 출장</div>${up.map(upcomingCard).join('')}` : '';
-  /* 1년 달력: 칸 하나가 하루, 출장 날은 지역 색 (다가오는 출장은 옅게) */
+  const y = +td.slice(0, 4), ys = String(y), inT = k => H.find(h => k >= h.from && k <= h.to);
+  const top = (now.length ? `<div class="sec">지금 출장 중</div>${now.map(upcomingCard).join('')}` : '') + (up.length ? `<div class="sec">다가오는 출장 ${up.length}건</div>${up.map(upcomingCard).join('')}` : '');
+  /* 1년 달력: 칸 하나가 하루. 지역 색 계열 + 지난·지금·예정 농도 */
   const months = Array.from({ length: 12 }, (_, i) => `${ys}-${String(i + 1).padStart(2, '0')}`);
-  const yearGrid = `<div class="hc2">${months.map(ym => { const { m, n, w0 } = mo(ym), c = past.filter(h => h.from.slice(0, 7) === ym).length;
-    return `<button type="button" class="m ${c || up.some(h => h.from.slice(0, 7) === ym) ? '' : 'z'}" data-month="${ym}|${m}월"><h4>${m}월<span>${c ? c + '번' : ''}</span></h4><div class="g">${'<i class="x"></i>'.repeat(w0)}${Array.from({ length: n }, (_, i) => {
-      const k = ds(y, m, i + 1), h = inT(k, past), u = !h && inT(k, up);
-      return `<i class="${k === td ? 'td' : ''}" ${h ? `style="background:${cityColor(h.city)}"` : u ? `style="background:${cityColor(u.city)};opacity:.4"` : ''}></i>`; }).join('')}</div></button>`; }).join('')}</div>`;
-  const cities = [...new Set(H.filter(h => h.from.startsWith(ys)).map(h => h.city).filter(Boolean))];
-  const legend = cities.length ? `<div class="hlg">${cities.map(c => `<span><i style="background:${cityColor(c)}"></i>${esc(c)}</span>`).join('')}</div>` : '';
-  /* 월별 막대 줄: 1~31일 가로 막대 위에 출장 기간 블록 (지역 색) */
+  const yearGrid = `<div class="hc2">${months.map(ym => { const { m, n, w0 } = mo(ym), A = H.filter(h => h.from.slice(0, 7) === ym);
+    return `<button type="button" class="m ${A.length ? '' : 'z'}" data-month="${ym}|${m}월"><h4>${m}월<span>${A.length ? A.length + '번' : ''}</span></h4><div class="g">${'<i class="x"></i>'.repeat(w0)}${Array.from({ length: n }, (_, i) => {
+      const k = ds(y, m, i + 1), h = inT(k); return `<i class="${k === td ? 'td' : ''}" ${h ? `style="background:${cityShade(h.city, tripState(h))}"` : ''}></i>`; }).join('')}</div></button>`; }).join('')}</div>`;
+  const cities = [...new Set(H.filter(h => h.from.startsWith(ys) || h.to >= td).map(h => h.city).filter(Boolean))];
+  const legend = cities.length ? `<div class="hlg">${cities.map(c => `<span><i style="background:${cityShade(c, 'past')}"></i><i style="background:${cityShade(c, 'now')}"></i><i style="background:${cityShade(c, 'up')}"></i>${esc(c)}</span>`).join('')}<span class="st">진하게 지난 · 선명하게 지금 · 옅게 예정</span></div>` : '';
+  /* 월별 막대 줄 */
   const bm = [...new Set(H.map(h => h.from.slice(0, 7)))].sort().reverse();
-  const bars = bm.length ? `<div class="sec">월별 출장</div><div class="hc3"><div class="ax"><span>1일</span><span>10일</span><span>20일</span><span>31일</span></div>${bm.map(ym => { const { y: yy, m, n } = mo(ym);
-    const L = H.filter(h => h.from.slice(0, 7) === ym);
-    return `<div class="r"><b>${yy !== y ? String(yy).slice(2) + '.' : ''}${m}월</b><div class="bar">${L.map(h => { const a = +h.from.slice(8), b = h.to.slice(0, 7) === ym ? +h.to.slice(8) : n;
-      return `<button type="button" class="bk ${h.to >= td ? 'up' : ''}" data-trip="${esc(h.id)}" style="left:${(a - 1) / 31 * 100}%;width:${(b - a + 1) / 31 * 100}%;background:${cityColor(h.city)}">${esc(h.city)}</button>`; }).join('')}</div></div>`; }).join('')}</div>` : '';
-  sc.innerHTML = `${top}<div class="sec">${y}년 지난 출장 · ${past.filter(h => h.from.startsWith(ys)).length}번</div>${yearGrid}${legend}${bars}
-    <div class="sec">지난 출장</div><div class="hlist">${past.slice(0, 8).map(tripCardSmall).join('') || '<div class="ak-empty">아직 지난 출장이 없어요</div>'}</div>`;
+  const bars = bm.length ? `<div class="sec">월별 출장</div><div class="hc3"><div class="ax"><span>1일</span><span>10일</span><span>20일</span><span>31일</span></div>${bm.map(ym => { const { y: yy, m, n } = mo(ym), L = H.filter(h => h.from.slice(0, 7) === ym);
+    return `<div class="r"><b>${yy !== y ? String(yy).slice(2) + '.' : ''}${m}월</b><div class="bar">${L.map(h => { const a = +h.from.slice(8), b = h.to.slice(0, 7) === ym ? +h.to.slice(8) : n, st = tripState(h);
+      return `<button type="button" class="bk ${st}" data-trip="${esc(h.id)}" style="left:${(a - 1) / 31 * 100}%;width:${(b - a + 1) / 31 * 100}%;background:${cityShade(h.city, st)}">${esc(h.city)}</button>`; }).join('')}</div></div>`; }).join('')}</div>` : '';
+  const list = window.__DV === 'B' ? pastB(past) : window.__DV === 'C' ? pastC(past) : pastA(past);
+  sc.innerHTML = `${top}<div class="sec">${y}년 출장 · 지난 ${past.filter(h => h.from.startsWith(ys)).length}번</div>${yearGrid}${legend}${bars}
+    <div class="sec">지난 출장 ${past.length}번</div>${past.length ? list : '<div class="ak-empty">아직 지난 출장이 없어요</div>'}`;
 }
 
 /* ── 설정 탭 ── */
@@ -1442,12 +1521,11 @@ function openSheet(kind) {
         || '<div class="empty-day">이달에는 지방 출장이 없었어요.</div>'}`;
   }
   if (kind === 'mates') {
-    const row = p => `<div class="person"><span class="av">${esc(p.n.slice(-2))}</span><div class="ti">${esc(p.n)} <small>${esc(p.r)} · ${esc(p.w)}</small></div></div>`;
-    b.innerHTML = `<h2 class="sheet-h">동행자 확인</h2><p class="sheet-p">그룹웨어 출장·휴가 신청서를 출장 기간으로 찾아봤어요.</p>
-      <div class="sec">같은 날 ${esc(t.dest?.city || '같은 곳')} 가는 사람</div>${(d.mates?.same || []).map(row).join('') || '<p class="sheet-p">없어요</p>'}
-      <div class="sec">이 기간 휴가자</div>${(d.mates?.off || []).map(row).join('') || '<p class="sheet-p">없어요</p>'}
-      <button class="btn ghost" type="button" data-do="addmate">동행자로 신청서에 넣기</button>`;
+    const L = t.mates?.same || [], city = t.dest?.city || '출장지';
+    b.innerHTML = `<h2 class="sheet-h">${esc(city)}에 함께 있는 사람 ${L.length}명</h2><p class="sheet-p">휴가&출장 신청서(기간·장소)와 출장지 회의·종일 일정의 참석자로 찾았어요.</p>
+      ${window.__MV === '2' ? matesGroups(t, L) : matesGantt(t, L)}`;
   }
+
   if (kind === 'edit') {
     const meets = t ? Object.entries(t.days).flatMap(([dd, it]) => it.filter(x => x.k === 'meet').map(m => ({ ...m, d: dd }))) : [];
     const n = t ? nights(t) : 0;

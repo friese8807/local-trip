@@ -8,7 +8,9 @@
  *   --day    출장 화면에서 고를 날짜 칩
  *   --leg    열 상세 시트 '날짜|순번' (순번은 그날 일정 0부터, 추천 지하철 포함)
  *   --scroll 화면을 이만큼 내려서 찍기
- *   --dv     시안 스위치 window.__DV 값 (/mockup 할 때)
+ *   --dv     시안 스위치 window.__DV 값 (/mockup 할 때), --mv 는 window.__MV
+ *   --sheet  열 시트 (mates·edit 등 openSheet 이름)
+ *   --cals   가짜 캘린더 파일(.cjs, fixtures.cjs 와 같은 모양) — 실제 상황 재현용
  *   --out    사진 폴더 (기본: 운영체제 임시 폴더) — 저장소 안에 찍지 않는다(사진이 커밋에 섞임)
  *
  * 필요: npm i (playwright) · 처음 한 번 npx playwright install chromium */
@@ -18,11 +20,12 @@ const gas = require('./fake-gas.cjs');
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
 const now = arg('now', '2026-12-03T07:40'), day = arg('day'), leg = arg('leg'), tab = arg('tab', 'plan');
-const dv = arg('dv');
+const dv = arg('dv'), mv = arg('mv'), sheet = arg('sheet');
 const out = arg('out', fs.mkdtempSync(path.join(os.tmpdir(), 'local-trip-'))), dark = !!arg('dark', false), scroll = +arg('scroll', 0);
 
 (async () => {
-  const server = gas({ now });
+  const calsFile = arg('cals');   // --cals 파일.cjs : (E) => 캘린더 묶음 (fixtures.cjs 모양) — 특정 상황 재현용
+  const server = gas({ now, ...(calsFile ? { cals: require(path.resolve(calsFile))(gas.event) } : {}) });
   const load = JSON.stringify({ ok: true, data: server.load_() });
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const b = await chromium.launch();
@@ -36,6 +39,7 @@ const out = arg('out', fs.mkdtempSync(path.join(os.tmpdir(), 'local-trip-'))), d
     return r.fulfill({ body: load, contentType: 'application/json' });
   });
   if (dv) await p.addInitScript(v => { window.__DV = v; }, dv);
+  if (mv) await p.addInitScript(v => { window.__MV = v; }, mv);
   await p.addInitScript(n => {
     const T = new Date(n + ':00+09:00').getTime(), D = Date;
     Date = class extends D { constructor(...a) { a.length ? super(...a) : super(T); } static now() { return T; } };
@@ -48,7 +52,8 @@ const out = arg('out', fs.mkdtempSync(path.join(os.tmpdir(), 'local-trip-'))), d
   if (day) { await p.click(`[data-day="${day}"]`); await p.waitForTimeout(400); }
   if (scroll) await p.evaluate(y => { document.getElementById('sc').scrollTop = y; }, scroll);
   if (leg) { await p.evaluate(k => legSheet(k), leg); await p.waitForTimeout(600); }
-  const file = path.join(out, `shot-${now.replace(/[:T]/g, '')}${day ? '-' + day.slice(5) : ''}${leg ? '-leg' : ''}${dark ? '-dark' : ''}${dv ? '-' + dv : ''}${tab !== 'plan' ? '-' + tab : ''}${scroll ? '-s' + scroll : ''}.png`);
+  if (sheet) { await p.evaluate(k => openSheet(k), sheet); await p.waitForTimeout(600); }
+  const file = path.join(out, `shot-${now.replace(/[:T]/g, '')}${day ? '-' + day.slice(5) : ''}${leg ? '-leg' : ''}${dark ? '-dark' : ''}${dv ? '-' + dv : ''}${mv ? '-m' + mv : ''}${sheet ? '-' + sheet : ''}${tab !== 'plan' ? '-' + tab : ''}${scroll ? '-s' + scroll : ''}.png`);
   await p.screenshot({ path: file });
   console.log(file);
   await b.close();
