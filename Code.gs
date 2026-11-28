@@ -769,7 +769,8 @@ function arrival_(station, toward) {
     return { line: String(a.trainLineNm || ''), updn: String(a.updnLine || ''), msg: String(a.arvlMsg2 || ''), at: String(a.arvlMsg3 || ''),
       sec: +a.barvlDt || 0, last: a.lstcarAt === '1', exp: /급행/.test(a.btrainSttus || ''), toward: toward && String(a.trainLineNm || '').indexOf(toward.replace(/역$/, '')) >= 0,
       // 열차 위치: ordkey 3~5번째 글자 = 이 역까지 남은 정거장 수, arvlCd = 0 진입·1 도착·2 출발·3 전역출발·4 전역진입·5 전역도착·99 운행 중
-      away: parseInt(String(a.ordkey || '').substr(2, 3), 10), cd: +a.arvlCd, no: String(a.btrainNo || '') };
+      away: parseInt(String(a.ordkey || '').substr(2, 3), 10), cd: +a.arvlCd, no: String(a.btrainNo || ''),
+      sid: String(a.subwayId || '') };   // 노선 번호(1009 9호선·1065 공항철도·1075 수인분당·1077 신분당·1032 GTX-A) — 환승역에서 내 노선만 고르려고
   });
   // 열차 이름(○○방면)에 가는 쪽 역이 없으면 역별 방향 짐작 (앱 index.html 의 DIR_HINT 와 같게)
   if (toward && !list.some(function (a) { return a.toward; })) {
@@ -777,7 +778,7 @@ function arrival_(station, toward) {
     if (hint) list.forEach(function (a) { a.toward = a.updn === hint[0]; });
   }
   list.sort(function (a, b) { return (b.toward - a.toward) || (a.sec - b.sec); });
-  return { list: list.slice(0, 8), at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), note: msg && !list.length ? msg : '' };
+  return { list: list.slice(0, 12), at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), note: msg && !list.length ? msg : '' };
 }
 
 /* FAST_DATA 시작 — scripts/build_fast.py 가 만든다. 손으로 고치지 않기.

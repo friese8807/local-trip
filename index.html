@@ -335,8 +335,8 @@ button{touch-action:manipulation}
 .lv{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:7px 0;border-top:1px solid var(--line);align-items:center}
 .lv:first-child{border-top:0}.lv .d{font-size:12.5px;color:var(--muted);grid-column:1/3}.lv b{font-size:15px}.lv small{font-size:12px;color:var(--muted);text-align:right}
 .tn svg{width:32px;height:17px;display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}.tn.r svg{transform:scaleX(-1)}.tn.op{opacity:.38}
-.tn em{font-style:normal;font-size:10.5px;font-weight:800;color:var(--ink);line-height:1;margin-bottom:1px}
-.rmap .rw{position:relative;padding-top:34px}.rmap .rw .tn{writing-mode:horizontal-tb;margin:0;letter-spacing:0;position:absolute;top:-33px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;color:var(--lc);z-index:2}
+.tn em{white-space:nowrap;font-style:normal;font-size:10.5px;font-weight:800;color:var(--ink);line-height:1;margin-bottom:1px}
+.rmap .rw{position:relative;padding-top:34px}.rmap .rw.up2{padding-top:62px}.rmap .rw .tn.up{top:-61px}.rmap .rw .tn{writing-mode:horizontal-tb;margin:0;letter-spacing:0;position:absolute;top:-33px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;color:var(--lc);z-index:2}
 .pstrip{margin:8px 0 4px}.pstrip .pl{position:relative;height:34px}.pstrip .pl::before{content:'';position:absolute;left:4%;right:0;top:20px;height:3px;border-radius:2px;background:var(--line)}
 .pstrip .pt{position:absolute;top:17px;width:2px;height:9px;margin-left:-1px;background:var(--muted);opacity:.45}
 .pstrip .me{position:absolute;top:13px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--soft)}
@@ -834,7 +834,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795852483';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795853084';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -884,16 +884,16 @@ const LINE_COLOR = [[/수인|분당/, '#F5A200'], [/신분당/, '#D4003B'], [/�
 const lineColor = x => x && (x.m === 'sub' || x.m === 'gtx') ? (LINE_COLOR.find(([r]) => r.test(x.line || ''))?.[1] || (x.m === 'gtx' ? '#9A6292' : '')) : '';
 /* 노선도: 노선별 역 순서 (자주 타는 노선 + 부산 1~4호선). 이름은 '역' 뗀 모양(stNm_ 과 같게) */
 const LINE_ST = [
-  ['수인분당선', /수인|분당/, '청량리 왕십리 서울숲 압구정로데오 강남구청 선정릉 선릉 한티 도곡 구룡 개포동 대모산입구 수서 복정 가천대 태평 모란 야탑 이매 서현 수내 정자 미금 오리 죽전 보정 구성 신갈 기흥 상갈 청명 영통 망포 매탄권선 수원시청 매교 수원 고색 오목천 어천 야목 사리 한대앞 중앙 고잔 초지 안산 신길온천 정왕 오이도 달월 월곶 소래포구 인천논현 호구포 남동인더스파크 원인재 연수 송도 인하대 숭의 신포 인천'],
-  ['신분당선', /신분당/, '신사 논현 신논현 강남 양재 양재시민의숲 청계산입구 판교 정자 미금 동천 수지구청 성복 상현 광교중앙 광교'],
-  ['GTX-A', /GTX/i, '운정중앙 킨텍스 대곡 연신내 서울 수서 성남 구성 동탄'],
-  ['9호선', /9호선/, '개화 김포공항 공항시장 신방화 마곡나루 양천향교 가양 증미 등촌 염창 신목동 선유도 당산 국회의사당 여의도 샛강 노량진 노들 흑석 동작 구반포 신반포 고속터미널 사평 신논현 언주 선정릉 삼성중앙 봉은사 종합운동장 삼전 석촌고분 석촌 송파나루 한성백제 올림픽공원 둔촌오륜 중앙보훈병원'],
-  ['공항철도', /공항/, '서울 공덕 홍대입구 디지털미디어시티 마곡나루 김포공항 계양 검암 청라국제도시 영종 운서 공항화물청사 인천공항1터미널 인천공항2터미널'],
-  ['부산 1호선', /부산\s*1|1호선/, '다대포해수욕장 다대포항 낫개 신장림 장림 동매 신평 하단 당리 사하 괴정 대티 서대신 동대신 토성 자갈치 남포 중앙 부산 초량 부산진 좌천 범일 범내골 서면 부전 양정 시청 연산 교대 동래 명륜 온천장 부산대 장전 구서 두실 남산 범어사 노포'],
-  ['부산 2호선', /부산\s*2|2호선/, '장산 중동 해운대 동백 벡스코 센텀시티 민락 수영 광안 금련산 남천 경성대·부경대 대연 못골 지게골 문현 국제금융센터·부산은행 전포 서면 부암 가야 동의대 개금 냉정 주례 감전 사상 덕포 모덕 모라 구남 구명 덕천 수정 화명 율리 동원 금곡 호포 증산 부산대양산캠퍼스 남양산 양산'],
-  ['부산 3호선', /부산\s*3|3호선/, '수영 망미 배산 물만골 연산 거제 종합운동장 사직 미남 만덕 남산정 숙등 덕천 구포 강서구청 체육공원 대저'],
-  ['부산 4호선', /부산\s*4|4호선/, '미남 동래 수안 낙민 충렬사 명장 서동 금사 반여농산물시장 석대 영산대 윗반송 고촌 안평'],
-].map(([n, r, l]) => ({ n, r, st: l.split(' ') }));
+  ['수인분당선', '1075', /수인|분당/, '청량리 왕십리 서울숲 압구정로데오 강남구청 선정릉 선릉 한티 도곡 구룡 개포동 대모산입구 수서 복정 가천대 태평 모란 야탑 이매 서현 수내 정자 미금 오리 죽전 보정 구성 신갈 기흥 상갈 청명 영통 망포 매탄권선 수원시청 매교 수원 고색 오목천 어천 야목 사리 한대앞 중앙 고잔 초지 안산 신길온천 정왕 오이도 달월 월곶 소래포구 인천논현 호구포 남동인더스파크 원인재 연수 송도 인하대 숭의 신포 인천'],
+  ['신분당선', '1077', /신분당/, '신사 논현 신논현 강남 양재 양재시민의숲 청계산입구 판교 정자 미금 동천 수지구청 성복 상현 광교중앙 광교'],
+  ['GTX-A', '1032', /GTX/i, '운정중앙 킨텍스 대곡 연신내 서울 수서 성남 구성 동탄'],
+  ['9호선', '1009', /9호선/, '개화 김포공항 공항시장 신방화 마곡나루 양천향교 가양 증미 등촌 염창 신목동 선유도 당산 국회의사당 여의도 샛강 노량진 노들 흑석 동작 구반포 신반포 고속터미널 사평 신논현 언주 선정릉 삼성중앙 봉은사 종합운동장 삼전 석촌고분 석촌 송파나루 한성백제 올림픽공원 둔촌오륜 중앙보훈병원'],
+  ['공항철도', '1065', /공항/, '서울 공덕 홍대입구 디지털미디어시티 마곡나루 김포공항 계양 검암 청라국제도시 영종 운서 공항화물청사 인천공항1터미널 인천공항2터미널'],
+  ['부산 1호선', '', /부산\s*1|1호선/, '다대포해수욕장 다대포항 낫개 신장림 장림 동매 신평 하단 당리 사하 괴정 대티 서대신 동대신 토성 자갈치 남포 중앙 부산 초량 부산진 좌천 범일 범내골 서면 부전 양정 시청 연산 교대 동래 명륜 온천장 부산대 장전 구서 두실 남산 범어사 노포'],
+  ['부산 2호선', '', /부산\s*2|2호선/, '장산 중동 해운대 동백 벡스코 센텀시티 민락 수영 광안 금련산 남천 경성대·부경대 대연 못골 지게골 문현 국제금융센터·부산은행 전포 서면 부암 가야 동의대 개금 냉정 주례 감전 사상 덕포 모덕 모라 구남 구명 덕천 수정 화명 율리 동원 금곡 호포 증산 부산대양산캠퍼스 남양산 양산'],
+  ['부산 3호선', '', /부산\s*3|3호선/, '수영 망미 배산 물만골 연산 거제 종합운동장 사직 미남 만덕 남산정 숙등 덕천 구포 강서구청 체육공원 대저'],
+  ['부산 4호선', '', /부산\s*4|4호선/, '미남 동래 수안 낙민 충렬사 명장 서동 금사 반여농산물시장 석대 영산대 윗반송 고촌 안평'],
+].map(([n, sid, r, l]) => ({ n, sid, r, st: l.split(' ') }));
 /* 이 구간이 지나는 노선·역: 노선 이름이 맞는 것 먼저, 없으면 두 역이 다 있는 노선 */
 function lineRoute(x) {
   const nm = s => String(s || '').replace(/역$/, '').replace(/\(.*\)$/, '').trim(), a = nm(x.from), b = nm(x.to);
@@ -909,7 +909,7 @@ function routeMap(x) {
   /* 노선 전체를 가로로 밀어 보고 내 구간만 진하게. 가는 쪽이 오른쪽이 되게(타는 역 왼쪽). 내 구간 밖 긴 역 이름은 4자 + … (세로 글자라 칸 높이가 가장 긴 이름에 맞춰짐) */
   const rev = R.j < R.i, st = rev ? [...R.L.st].reverse() : R.L.st, m = st.length - 1;
   const i = rev ? m - R.i : R.i, j = rev ? m - R.j : R.j;
-  return `<div class="lvbox rmap" style="--lc:${c}">${head}<div class="rw" data-noswipe>${st.map((s, k) => `<div class="${k < i || k > j ? 'dim' : ''}${k === i ? ' a' : ''}${k === j ? ' b' : ''}${k > i && k <= j ? ' in' : ''}" data-s="${esc(s)}"><i></i><span>${esc(k >= i && k <= j || s.length <= 5 ? s : s.slice(0, 4) + '…')}</span></div>`).join('')}</div></div>`;
+  return `<div class="lvbox rmap" style="--lc:${c}">${head}<div class="rw" data-noswipe>${st.map((s, k) => `<div class="${k < i || k > j ? 'dim' : ''}${k === i ? ' a' : ''}${k === j ? ' b' : ''}${k > i && k <= j ? ' in' : ''}" data-s="${esc(s)}"><i></i><span>${esc(k === i || k === j || s.length <= 5 ? s : s.slice(0, 4) + '…')}</span></div>`).join('')}</div></div>`;
 }
 const ic = (k, cls = '') => `<svg class="ak-ic ${cls}" viewBox="0 0 24 24">${P[k] || P.walk}</svg>`;
 
@@ -1495,23 +1495,27 @@ function trainsAround(list, st, line, to) {
   const L = LINE_ST.find(L => line && L.r.test(line) && L.st.includes(b)) || LINE_ST.find(L => L.st.includes(b) && (!to || L.st.includes(nm(to)))) || LINE_ST.find(L => L.st.includes(b));
   if (!L) return null;
   const bi = L.st.indexOf(b), ti = L.st.indexOf(nm(to)), rev = ti >= 0 && ti < bi;   // 가는 쪽이 오른쪽
-  const T = list.map(a => { const ai = L.st.indexOf(nm(a.at)); if (ai < 0 || a.cd === 2 && ai === bi) return null;
+  const T = list.filter(a => !L.sid || !a.sid || a.sid === L.sid).map(a => { const ai = L.st.indexOf(nm(a.at)); if (ai < 0 || a.cd === 2 && ai === bi) return null;
       let off = (rev ? bi - ai : ai - bi);   // 음수: 왼쪽(내가 가는 쪽에서 오는 열차가 아니라 뒤쪽에서 오는 열차)
       if (a.cd === 2 || a.cd === 3) off -= Math.sign(off) * .5;   // 그 역을 떠났으면 반 칸 기준역 쪽으로
       return { a, off }; }).filter(Boolean);
   const ends = rev ? [L.st[L.st.length - 1], L.st[0]] : [L.st[0], L.st[L.st.length - 1]];
   return { L, bi, rev, T, ends, at: k => L.st[rev ? bi - k : bi + k] };
 }
-const mins = a => a.sec ? Math.max(1, Math.round(a.sec / 60)) + '분' : (a.msg || '').replace(/\[|\]/g, '').slice(0, 6);
+const mins = a => a.sec ? Math.max(1, Math.round(a.sec / 60)) + '분' : ({ 0: '진입', 1: '도착', 2: '출발', 3: '곧', 4: '곧', 5: '곧' })[a.cd] || (Number.isFinite(a.away) && a.away > 0 ? a.away + '역 전' : '');   // 열차 위 짧은 글(긴 안내문은 겹침)
 /* 노선도 띠 위에 지금 오는 열차를 올림(기준역 쪽을 향함). 내가 탈 쪽(왼쪽에서 오는) 열차는 진하게, 반대편은 옅게 */
 function liveOnRoute(list, st, line, to) {
   const rw = document.querySelector('.rmap .rw'); if (!rw) return;
   const R = trainsAround(list, st, line, to); if (!R) return;
   rw.querySelectorAll('.tn').forEach(e => e.remove());
   const cells = [...rw.children], bix = cells.findIndex(d => d.dataset.s === R.L.st[R.bi]); if (bix < 0) return;
-  R.T.forEach(o => { const ix = bix + Math.trunc(o.off), cell = cells[ix]; if (!cell) return;
-    const e = document.createElement('span'); e.className = `tn ${o.off > 0 ? 'r op' : ''}`; e.innerHTML = `<em>${mins(o.a)}</em>${TRAIN_SVG}`;
-    e.style.left = (50 + (o.off % 1 ? Math.sign(o.off) * 50 : 0)) + '%'; cell.appendChild(e); });
+  /* 기준역에 막 들어온 열차(off 0)는 가는 방향을 모르니 도착정보의 toward 로 진하기 결정. 1.3칸 안에 겹치면 한 층 위로 */
+  const anyTw = R.T.some(o => o.a.toward), low = []; let up = false;
+  [...R.T].sort((p, q) => Math.abs(p.off) - Math.abs(q.off)).forEach(o => { const ix = bix + Math.trunc(o.off), cell = cells[ix]; if (!cell) return;
+    const faint = o.off > 0 || o.off === 0 && anyTw && !o.a.toward, lift = low.some(u => Math.abs(u - o.off) < 1.3);
+    const e = document.createElement('span'); e.className = `tn${o.off > 0 ? ' r' : ''}${faint ? ' op' : ''}${lift ? ' up' : ''}`; e.innerHTML = `<em>${mins(o.a)}</em>${TRAIN_SVG}`;
+    e.style.left = (50 + (o.off % 1 ? Math.sign(o.off) * 50 : 0)) + '%'; cell.appendChild(e); if (lift) up = true; else low.push(o.off); });
+  rw.classList.toggle('up2', up);
 }
 /* 실시간 도착: 상세 시트가 열려 있는 동안 20초마다. 서버에 인증키가 없거나 예시 모드면 안내만 */
 let liveTm = 0;
@@ -1525,7 +1529,8 @@ async function liveStart() {
     if (!document.body.contains(box)) return;
     if (d.nokey) { at.textContent = '인증키를 넣으면 앱 안에서 보여요'; ul.innerHTML = '<p class="sheet-p" style="margin:6px 0 0">지금은 아래 네이버 링크로 확인해 주세요.</p>'; return; }
     at.textContent = d.at ? d.at + ' 기준 · 20초마다' : '';
-    d.list = markToward(d.list || [], box.dataset.st, box.dataset.to);
+    const myL = box.dataset.line && LINE_ST.find(L => L.r.test(box.dataset.line));   // 환승역(마곡나루 등)에서는 내 노선 열차만
+    d.list = markToward((d.list || []).filter(a => !myL?.sid || !a.sid || a.sid === myL.sid), box.dataset.st, box.dataset.to);
     const wk = +box.dataset.walk || 0, ok = wk ? (d.list || []).find(a => a.toward && a.sec >= wk * 60) : null;
     ul.innerHTML = (wk ? `<p class="sheet-p" style="margin:6px 0 2px">${ok ? `지금 나가면 <b>${Math.ceil(ok.sec / 60)}분 뒤</b> 열차(지금 ${esc(ok.at || '')})를 탈 수 있어요.` : '걸어서 ' + wk + '분 안에 오는 열차뿐이에요. 다음 열차 정보가 뜨면 알려 드려요.'}</p>` : '')
       + (document.querySelector('.rmap .rw') ? '' : posStrip(d.list || [], box.dataset.st)) + (d.list || []).map(a => `<div class="lv ${a.toward ? 'tw' : ''}"><span class="d">${esc(a.line.replace(/\s*-\s*/, ' · '))}${a.exp ? ' <i>급행</i>' : ''}${a.last ? ' <i class="lc">막차</i>' : ''}</span>
