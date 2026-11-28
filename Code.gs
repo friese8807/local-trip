@@ -233,15 +233,19 @@ var t2_ = function (t) { var m = String(t || '').match(/(\d{1,2}):(\d{2})/); ret
 
 /** 설명의 자세한 줄 → 구간들 (없으면 []) */
 function subDetail_(desc) {
-  var out = [], walk = 0;
+  var out = [], alts = [];
   String(desc || '').split('\n').forEach(function (ln) {
-    var w = ln.match(/환승\s*도보\s*(\d+)\s*분/); if (w && out.length) { out[out.length - 1].walkAfter = +w[1]; return; }
+    // '※ 대안: GTX 구성 08:00 → 동탄 08:07' · '참고 …' 는 탈 구간이 아님 → 같은 구간에 '대안 08:00' 꼬리표만
+    if (/^\s*(※|\*|참고|대안)/.test(ln)) { var a = ln.match(/(\S+?)\s+(\d{1,2}:\d{2})\s*→\s*(\S+?)\s+(\d{1,2}:\d{2})/); if (a) alts.push({ from: stNm_(a[1]), to: stNm_(a[3]), s: t2_(a[2]) }); return; }
+    // '환승 도보 5분' 은 바로 앞 갈아타기(마지막 구간을 타기 전) 걷는 시간
+    var w = ln.match(/환승\s*도보\s*(\d+)\s*분/); if (w) { if (out.length >= 2) out[out.length - 1].walk = +w[1]; else if (out.length) out[0].walkAfter = +w[1]; return; }
     var m = ln.match(/^[-·\s]*([^\s→-][^→]*?)\s+(\S+?)\s+(\d{1,2}:\d{2})\s*(경|쯤)?\s*→\s*(\S+?)\s+(\d{1,2}:\d{2})\s*(경|쯤)?\s*(?:\(([^)]*)\))?\s*$/);
     if (!m || /^\d{1,2}:\d{2}/.test(m[1]) || /KTX|SRT|ITX|무궁화|새마을/.test(m[1])) return;
     var info = String(m[8] || ''), term = (info.match(/([^\s,·]+?)(?:·[^\s,]+)?행/) || [])[1] || '', tag = (info.match(/빠른(환승|하차)\s*[\d\s,-]+\d/) || [])[0] || '';
     out.push({ line: m[1].trim(), from: stNm_(m[2]), s: t2_(m[3]), to: stNm_(m[5]), e: t2_(m[6]), approx: !!(m[4] || m[7]), term: stNm_(term), tag: tag.trim() });
   });
-  out.forEach(function (x, i) { if (i && out[i - 1].walkAfter) x.walk = out[i - 1].walkAfter; delete x.walkAfter; });
+  out.forEach(function (x, i) { if (i && out[i - 1].walkAfter && !x.walk) x.walk = out[i - 1].walkAfter; delete x.walkAfter; });
+  alts.forEach(function (a) { var l = out.filter(function (x) { return x.from === a.from && x.to === a.to; })[0]; if (l && a.s && a.s !== l.s) (l.alts = l.alts || []).push(a.s); });
   return out;
 }
 /** 제목 → 역 목록 [{st, t, approx, tag}] */
@@ -267,7 +271,7 @@ function parseSubway_(x, fill) {
       var g = segs.filter(function (z) { return z.st === d.from; })[0];   // 제목에만 칸을 적은 경우
       var tag = d.tag || (g && g.tag ? (i === 0 ? '빠른환승 ' : '빠른하차 ') + g.tag : '');
       out.push({ k: 'move', m: /GTX/i.test(d.line) ? 'gtx' : 'sub', s: d.s, e: d.e, from: d.from, to: d.to, line: d.line, term: d.term,
-        approx: d.approx, walk: d.walk, tags: tag ? [tag] : [] });
+        approx: d.approx, walk: d.walk, tags: (tag ? [tag] : []).concat((d.alts || []).map(function (t) { return '대안 ' + t; })) });
     });
   } else {
     for (var i = 0; i + 1 < segs.length; i++) {
@@ -313,7 +317,7 @@ function learnFast_(ev) {
         if (l.line && l.line !== '지하철') o.line = l.line;
         if (l.term) o.term = l.term;
         if (l.s && l.e && !l.endApprox && toMin_(l.e) > toMin_(l.s)) o.min = toMin_(l.e) - toMin_(l.s);
-        var p = legs[i - 1]; if (l.walk) o.walk = l.walk; else if (p && p.e && l.s && !p.endApprox && toMin_(l.s) >= toMin_(p.e)) o.walk = toMin_(l.s) - toMin_(p.e);
+        if (l.walk) o.walk = l.walk;   // 걷는 시간은 '환승 도보 N분' 처럼 적어 둔 것만 (일정 사이 빈 시간에는 기다림이 섞임)
       });
       // 설명의 짧은 줄 "양천향교(6-2) → 마곡나루" 도 칸 정보
       String(x.desc || '').split('\n').forEach(function (ln) {
@@ -342,11 +346,11 @@ function fastFill_(legs) {
     if (l.endApprox && o.min && l.s) { var e = addm_(l.s, o.min); var n = legs[i + 1]; if (!n || !n.s || toMin_(e) <= toMin_(n.s)) { l.e = e; l.endApprox = false; l.estEnd = true; } }
     if (!l.e) { l.e = l.s; l.endApprox = true; }
     if (!l.walk && i && o.walk) l.walk = o.walk;
-    if (!(l.tags || []).length) {
+    if (!(l.tags || []).some(function (t) { return /^빠른/.test(t); })) {
       var t = o.tag || '';
       var n2 = legs[i + 1];
       if (!t && n2 && n2.from === l.to) { var f = fastOf_(l.from, l.to, n2.to, l.term); if (f) t = '빠른환승 ' + f; }
-      if (t) { l.tags = [t]; l.fastAuto = o.tag ? 'mine' : 'data'; }
+      if (t) { l.tags = [t].concat(l.tags || []); l.fastAuto = o.tag ? 'mine' : 'data'; }
     }
   });
   return legs;
@@ -445,6 +449,15 @@ function cityHit_(tr, s) {
 }
 function shortPlace_(p) { return String(p || '').split(/,|\s{2,}/)[0].replace(/\s*\d+층.*$/, '').trim(); }
 
+/** 참석자 줄 → 사람 이름들 (프리랜서(문설주, 송인원)·인턴(강우석) 의 괄호 안 이름, '이현걸 부장' 의 직급 뗌) */
+function names_(att) { var out = [];
+  (att || []).forEach(function (a) { var t = String(a).replace(/(프리랜서|프리렌서|인턴|외부|컨소시엄|담당자|협력사|외)\s*/g, ' ');
+    (t.match(/[가-힣]{2,4}[A-Z]?/g) || []).forEach(function (n) { if (!/^(이사|부장|차장|과장|대리|주임|사원|책임|선임|팀장|본부장|연구원|담당|참석|일동|수석부장|전무이사)$/.test(n)) out.push(n.replace(/(수석부장|전무이사|이사|부장|차장|과장|대리|주임|사원|팀장)$/, '')); }); });
+  return out.filter(function (n) { return n.length >= 2; }); }
+/** 출장지에서 열린 팀 일정인가: 제목·장소·설명의 '장소 :' 줄에 출장지 이름이나 그 도시 기관이 있음 */
+function atDest_(tr, x) { var t = x.title + ' ' + x.loc + ' ' + ((String(x.desc || '').match(/장소\s*[:：]\s*([^\n]+)/) || [])[1] || '');
+  var c = cityOf_(t); return cityHit_(tr, t) || !!(c && c[0] === tr.dest.city); }
+
 /** 종일 일정(여러 날 포함): 시간 일정과 같은 기준(내 캘린더 / 참석자에 내 이름 / 출장지 이름)으로 출장 날짜마다 tr.allday[날짜] 에 */
 function allDay_(x, tr, own, attend, me) {
   var mine = own.indexOf(x.cal) >= 0, invited = attend.indexOf(x.cal) >= 0 && (x.desc + ' ' + x.title).indexOf(me) >= 0;
@@ -464,6 +477,11 @@ function fillTrip_(tr, ev, trainCal) {
   var same = {};
   tr.allday = {};
   ev.forEach(function (x) {
+    if (x.cal !== absCal && x.cal !== trainCal && atDest_(tr, x)) {
+      var last = x.allDay ? addDays_(ymd_(x.end), -1) : x.date; if (last < x.date) last = x.date;
+      if (!(last < tr.from || x.date > tr.to)) (tr.teamAt = tr.teamAt || []).push({ att: attendees_(x), from: x.date < tr.from ? tr.from : x.date, to: last > tr.to ? tr.to : last,
+        place: shortPlace_(x.loc) || ((String(x.desc || '').match(/장소\s*[:：]\s*([^\n]+)/) || [])[1] || tr.dest.city).trim(), title: x.title.replace(/^\[[^\]]+\]\s*/, '') });
+    }
     if (x.allDay && x.cal !== absCal && x.cal !== trainCal) { allDay_(x, tr, own, attend, me); return; }
     // 휴가&출장: 하루짜리 일정에 사람마다 (MM/DD~MM/DD) 기간이 적혀 있어 출장 전 2주 일정까지 보고 기간으로 판단
     if (x.cal === absCal) { if (x.date >= addDays_(tr.from, -14) && x.date <= tr.to) absPeople_(x, tr, me, same); return; }
@@ -497,10 +515,10 @@ function fillTrip_(tr, ev, trainCal) {
     if (o) { if (o.src === '일정') { if (d < o.from) o.from = d; if (d > o.to) o.to = d; } return; }
     same[n] = { n: n, team: '', rank: '', r: '', place: place, from: d, to: d, purpose: title, with: false, src: '일정', w: mdw_(d) + ' ' + place };
   };
-  var names_ = function (att) { var out = [];
-    (att || []).forEach(function (a) { var t = String(a).replace(/(프리랜서|프리렌서|인턴|외부|컨소시엄|담당자|협력사|외)\s*/g, ' ');
-      (t.match(/[가-힣]{2,4}[A-Z]?/g) || []).forEach(function (n) { if (!/^(이사|부장|차장|과장|대리|주임|사원|책임|선임|팀장|본부장|연구원|담당|참석|일동)$/.test(n)) out.push(n.replace(/(이사|부장|차장|과장|대리|주임|사원|팀장)$/, '')); }); });
-    return out; };
+
+  // 내 일정이 아니어도, 장소가 출장지(부산 기관 등)인 팀 일정의 '인원·참석자·출장자' 도 같은 곳 사람
+  (tr.teamAt || []).forEach(function (o) { names_(o.att).forEach(function (n) { for (var d = o.from; d <= o.to; d = addDays_(d, 1)) seenAt(n, d, o.place, o.title); }); });
+  delete tr.teamAt;
   Object.keys(tr.days).forEach(function (d) {
     tr.days[d].forEach(function (x) { if (x.k === 'meet') names_(x.att).forEach(function (n) { seenAt(n, d, x.place, x.title.replace(/^\[[^\]]+\]\s*/, '')); }); });
     (tr.allday[d] || []).forEach(function (x) { names_(x.att).forEach(function (n) { seenAt(n, d, x.place || tr.dest.city, x.title.replace(/^\[[^\]]+\]\s*/, '')); }); });
@@ -544,7 +562,7 @@ function absPeople_(x, tr, me, same) {
 function attendees_(x) {
   var out = [], seen = {};
   var add = function (n) { n = String(n || '').trim(); var k = n.replace(/\s+/g, ''); if (n && !seen[k]) { seen[k] = 1; out.push(n); } };
-  var m = String(x.desc || '').match(/참석(?:인원|자)\s*[:：]\s*([^\n]+)/);
+  var m = String(x.desc || '').match(/(?:참석(?:인원|자)|출장자|인원)\s*[:：]\s*([^\n]+)/);
   // 괄호 안 쉼표는 나누지 않음: '프리랜서(문설주, 송인원)' 는 한 칸
   if (m) { var cur = '', dep = 0; (m[1] + ',').split('').forEach(function (ch) {
     if (ch === '(' || ch === '（') dep++; if ((ch === ')' || ch === '）') && dep) dep--;
