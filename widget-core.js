@@ -1,13 +1,16 @@
 // LOCALTRIP_WIDGET — 지방 출장 위젯 본체 (Scriptable 앱용)
 // 로더가 실행될 때마다 이 파일을 새로 받아 씁니다. 여기만 고쳐서 올리면 모든 폰의 위젯이 바뀝니다.
-// 모양: 3안 '지금 할 일' — 맨 위에 곧 탈 지하철(실시간 위치 띠)·기차·타는 중인 기차·다음 회의를 크게,
+// 모양: 3안 '지금 할 일' + 앱 출장 카드(2안)의 흰 카드·파란 큰 숫자·물결 배경 — 맨 위에 곧 탈 지하철(실시간 위치 띠)·기차·타는 중인 기차·다음 회의를 크게,
 //        그 아래 다음 기차표, 큰 위젯은 오늘 일정. 오늘 할 일이 없으면 다음 기차표(예전 A안).
 // 크기: 작은·중간·큰 위젯, 잠금 화면(사각형·한 줄·원)
 
 const APP_URL = "https://friese8807.github.io/local-trip/";
 
-// 기차표 파란색은 밝은·어두운 화면 모두 같은 색 (앱의 기차표와 같게)
-const C = { ink: Color.white(), sub: new Color("#ffffff", 0.78), pill: new Color("#ffffff", 0.2), warn: new Color("#ffd27a") };
+// 앱의 출장 카드(2안 + 물결)와 같은 모양: 흰 카드, 큰 숫자는 파랑, 아래 바다 물결 (어두운 화면이면 남색 카드)
+const DARK = (() => { try { return Device.isUsingDarkAppearance(); } catch (e) { return false; } })();
+const C = DARK
+  ? { ink: Color.white(), sub: new Color("#aab4c3"), pill: new Color("#2a3a52"), pillInk: new Color("#cfe3f7"), warn: new Color("#ffd27a"), big: new Color("#8cc4f5"), band: new Color("#ffffff", 0.08), track: new Color("#ffffff", 0.25), bg: "#18212f", wave: ["#2f6fa8", "#1f5a92"] }
+  : { ink: new Color("#16202c"), sub: new Color("#6b7684"), pill: new Color("#e7f0fa"), pillInk: new Color("#1f4f80"), warn: new Color("#ffe1a3"), big: new Color("#1f6fb2"), band: new Color("#eef5fc"), track: new Color("#d3dce6"), bg: "#ffffff", wave: ["#9fd0f2", "#5aa9e0"] };
 const pad = n => String(n).padStart(2, "0");
 const FONT = { r: "systemFont", m: "mediumSystemFont", s: "semiboldSystemFont", b: "boldSystemFont", rb: "boldRoundedSystemFont" };
 function txt(st, s, size, color, w, scale) {
@@ -19,7 +22,7 @@ function hstack(p) { const s = p.addStack(); s.layoutHorizontally(); s.centerAli
 function vstack(p) { const s = p.addStack(); s.layoutVertically(); return s; }
 function pill(p, s, warn) {
   const b = p.addStack(); b.backgroundColor = warn ? C.warn : C.pill; b.cornerRadius = 9; b.setPadding(2, 7, 2, 7);
-  txt(b, s, 11, warn ? new Color("#4a3200") : C.ink, "s", 0.7); return b;
+  txt(b, s, 11, warn ? new Color("#4a3200") : C.pillInk, "s", 0.7); return b;
 }
 const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const dur = n => n >= 60 ? `${Math.floor(n / 60)}시간${n % 60 ? " " + (n % 60) + "분" : ""}` : `${n}분`;
@@ -46,17 +49,30 @@ async function getData(o) {
   return d;
 }
 
-function bg(w) {
-  const g = new LinearGradient(); g.colors = [new Color("#3f86c9"), new Color("#2c5f93")]; g.locations = [0, 1];
-  g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); w.backgroundGradient = g;
+/* 배경: 카드 색 + 아래 물결 두 겹 (앱 출장 카드의 물결과 같은 곡선) */
+const SIZE = { small: [158, 158], medium: [338, 158], large: [338, 354] };
+function bg(w, fam) {
+  const [W, H] = SIZE[fam] || SIZE.medium, dc = new DrawContext(); dc.size = new Size(W, H); dc.opaque = true; dc.respectScreenScale = true;
+  dc.setFillColor(new Color(C.bg)); dc.fillRect(new Rect(0, 0, W, H));
+  [[H - 30, C.wave[0], 0.55], [H - 22, C.wave[1], 0.45]].forEach(([y, col, a]) => {
+    const p = new Path(), q = W / 8; p.move(new Point(0, y));
+    // Scriptable: addQuadCurve(끝점, 조절점)
+    for (let i = 0; i < 4; i++) p.addQuadCurve(new Point(q * (2 * i + 2), y), new Point(q * (2 * i + 1), y + (i % 2 ? 6 : -6)));
+    p.addLine(new Point(W, H)); p.addLine(new Point(0, H)); p.closeSubpath();
+    dc.addPath(p); dc.setFillColor(new Color(col, a)); dc.fillPath();
+  });
+  w.backgroundImage = dc.getImage();
 }
 const nextLine = d => { const a = (d.after || [])[0]; return a ? `다음: ${a.d !== (d.train || {}).d ? md(a.d) + " " : ""}${a.s} ${a.k === "meet" ? "회의" : a.t}` : ""; };
-const YEL = new Color("#ffd27a");
+const YEL = C.big;   // 큰 숫자 색 (예전 이름 그대로)
 // 지하철 노선 공식 색 (앱 LINE_COLOR 와 같게, 자주 타는 것만)
 const LC = [[/수인|분당/, "#F5A200"], [/GTX/i, "#9A6292"], [/공항/, "#0090D2"], [/9호선/, "#BDB092"], [/신분당/, "#D4003B"], [/1호선/, "#0052A4"], [/2호선/, "#00A84D"], [/3호선/, "#EF7C1C"], [/4호선/, "#00A5DE"]];
 const lineCol = l => new Color((LC.find(([r]) => r.test(l || "")) || [0, "#F5A200"])[1]);
-const DOT = { ktx: new Color("#9cc8f0"), meet: new Color("#c7b3ff"), sub: new Color("#F5A200"), gtx: new Color("#c58bbd"), walk: C.sub };
+const DOT = { ktx: new Color("#4f93c9"), meet: new Color("#a58ae6"), sub: new Color("#F5A200"), gtx: new Color("#9A6292"), walk: C.sub };
 const left = n => n >= 60 ? dur(n) : `${Math.max(0, n)}분`;
+/* 출발까지 D-n / 출장 n일째 (앱 출장 카드와 같게) */
+function dday(d) { const t = d.trip; if (!t) return null; const n = Math.round((new Date(t.from) - new Date(d.today)) / 864e5);
+  return n > 0 ? { big: "D-" + n, txt: "출발까지" } : d.today <= t.to ? { big: (1 - n) + "일째", txt: "출장 중" } : null; }
 
 /* 3안: 맨 위 '지금 할 일'(곧 탈 지하철·기차, 타고 있는 기차, 다음 회의)을 크게 → 그 아래 기차표 → (큰 위젯) 오늘 일정 */
 function hero(f, d) {
@@ -73,7 +89,7 @@ function hero(f, d) {
 /* 실시간 위치 띠: 오른쪽 끝이 내가 타는 역, 왼쪽으로 n정거장 전. 다가오는 열차는 노선 색 점 + 🚇 + 남은 분 */
 function strip(p, f, width) {
   const L = f.live, max = Math.max(4, Math.ceil(Math.max(...L.map(a => a.away)))) + 1, col = lineCol(f.line);
-  const cw = Math.floor(width / (max + 1)), track = new Color("#ffffff", 0.35), none = new Color("#000000", 0);
+  const cw = Math.floor(width / (max + 1)), track = C.track, none = new Color("#000000", 0);
   const row = hstack(p); row.topAlignContent();
   for (let k = max; k >= 0; k--) {
     const c = vstack(row); c.size = new Size(cw, 0); c.centerAlignContent();
@@ -89,16 +105,16 @@ function strip(p, f, width) {
 }
 /* 기차표 띠 (A안 모양을 한 줄로) */
 function ticket(w, k, label) {
-  const t = vstack(w); t.backgroundColor = new Color("#ffffff", 0.16); t.cornerRadius = 12; t.setPadding(6, 10, 6, 10);
+  const t = vstack(w); t.backgroundColor = C.band; t.cornerRadius = 12; t.setPadding(6, 10, 6, 10);
   const t1 = hstack(t); txt(t1, label, 11, C.sub, "s"); t1.addSpacer(6);
-  txt(t1, [k.line, k.car ? `${k.car}호차 ${k.seat}${plug(k)}` : "", k.dir ? (k.dir === "역방향" ? "⇠ " : "⇢ ") + k.dir : ""].filter(String).join(" · "), 11, k.dir === "역방향" ? C.warn : C.ink, "s", 0.5);
+  txt(t1, [k.line, k.car ? `${k.car}호차 ${k.seat}${plug(k)}` : "", k.dir ? (k.dir === "역방향" ? "⇠ " : "⇢ ") + k.dir : ""].filter(String).join(" · "), 11, k.dir === "역방향" ? new Color("#b26b00") : C.ink, "s", 0.5);
   const t2 = hstack(t); txt(t2, k.s, 22, C.ink, "rb", 0.6); t2.addSpacer(6); txt(t2, k.from, 13, C.ink, "b"); t2.addSpacer();
   txt(t2, `── ${dur(toMin(k.e) - toMin(k.s))} ─→`, 11, C.sub); t2.addSpacer(); txt(t2, k.to, 13, C.ink, "b"); t2.addSpacer(6); txt(t2, k.e, 22, C.ink, "rb", 0.6);
 }
 function listRow(p, x) {
   const r = hstack(p); r.setPadding(3, 0, 3, 0);
-  const dt = r.addStack(); dt.size = new Size(8, 8); dt.cornerRadius = 4; dt.backgroundColor = x.done ? new Color("#ffffff", 0.3) : DOT[x.k] || C.sub; r.addSpacer(7);
-  const c = x.done ? new Color("#ffffff", 0.5) : C.ink;
+  const dt = r.addStack(); dt.size = new Size(8, 8); dt.cornerRadius = 4; dt.backgroundColor = x.done ? C.track : DOT[x.k] || C.sub; r.addSpacer(7);
+  const c = x.done ? C.sub : C.ink;
   txt(r, x.s, 13, c, "b"); r.addSpacer(8); txt(r, x.t, 13, c, "m"); r.addSpacer(6); r.addSpacer(); txt(r, x.sub || "", 11, x.done ? c : C.sub, "r", 0.7);
 }
 
@@ -115,7 +131,7 @@ function small(w, d) {
 }
 function smallTrain(w, d) {
   const k = d.train;
-  const h = hstack(w); txt(h, "🚄 " + k.line, 11, C.sub, "s"); h.addSpacer(4); txt(h, md(k.d), 11, C.sub, "s");
+  const h = hstack(w); const dd = dday(d); txt(h, dd ? `${dd.txt} ${dd.big}` : "🚄 " + k.line, 11, dd ? C.big : C.sub, "b"); h.addSpacer(4); txt(h, md(k.d), 11, C.sub, "s");
   w.addSpacer(6); txt(w, k.s, 32, C.ink, "rb", 0.5); txt(w, `${k.from} → ${k.to}`, 13, C.ink, "b");
   w.addSpacer();
   const p = hstack(w); if (k.car) { pill(p, `${k.car}호차 ${k.seat}${plug(k)}`); p.addSpacer(4); } if (k.dir) pill(p, (k.dir === "역방향" ? "⇠ " : "⇢ ") + k.dir, k.dir === "역방향");
@@ -125,7 +141,8 @@ function medium(w, d, big) {
   if (!f) {
     const h = hstack(w); txt(h, `지방 출장 · ${d.trip ? d.trip.city : ""}${k ? " · " + k.dl : ""}`, 11, C.sub, "s"); h.addSpacer(); txt(h, d.when + " 갱신", 10, C.sub);
     if (!k) return noTrain(w, d, false);
-    w.addSpacer(8); ticket(w, k, k.d === d.today ? "🚄 다음 기차" : `🚄 ${k.dl} 기차`);
+    const dd = dday(d); if (dd) { w.addSpacer(2); const r = hstack(w); txt(r, dd.big, 30, C.big, "rb", 0.6); r.addSpacer(8); const v = vstack(r); txt(v, dd.txt, 11, C.sub, "s"); txt(v, `${d.trip.city} ${d.trip.fromL} ~ ${d.trip.toL}`, 13, C.ink, "b", 0.6); }
+    w.addSpacer(6); ticket(w, k, k.d === d.today ? "🚄 다음 기차" : `🚄 ${k.dl} 기차`);
   } else {
     const h = hero(f, d);
     const hd = hstack(w); txt(hd, h.head, 11, C.sub, "s"); hd.addSpacer(); txt(hd, d.when + " 갱신", 10, C.sub);
@@ -151,6 +168,7 @@ function medium(w, d, big) {
 function noTrain(w, d, sm) {
   const t = d.trip; w.addSpacer(6);
   if (!t) { txt(w, "다가오는 출장 없음", sm ? 15 : 18, C.ink, "b"); txt(w, "캘린더에 기차표를 넣으면 보여요", 11, C.sub); w.addSpacer(); return; }
+  const dd = dday(d); if (dd) txt(w, `${dd.txt} ${dd.big}`, 12, C.big, "b");
   txt(w, `${t.city} 출장`, sm ? 22 : 26, C.ink, "rb", 0.6);
   txt(w, `${t.fromL} ~ ${t.toL}`, 12, C.sub, "s");
   w.addSpacer();
@@ -177,7 +195,7 @@ module.exports = async function (opts) {
   const fam = config.widgetFamily || String(args.widgetParameter || opts.preview || "medium");
   const w = new ListWidget();
   w.url = APP_URL + "?via=widget";
-  if (!fam.startsWith("accessory")) { bg(w); w.setPadding(13, 14, 12, 14); }
+  if (!fam.startsWith("accessory")) { bg(w, fam); w.setPadding(13, 14, 12, 14); }
   const d = await getData(opts);
   if (!d) {
     txt(w, "지방 출장", 13, C.ink, "b"); txt(w, opts.srv ? "불러오지 못했어요" : "앱 설정에서 코드를 다시 복사해 주세요", 11, C.sub);

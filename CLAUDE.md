@@ -27,7 +27,7 @@
 | `Code.gs` | 서버: 캘린더 읽기·출장 찾기·위젯 자료·캘린더 쓰기·기차 알림(푸시)·지하철 실시간 도착 |
 | `sw.js` | 오프라인 캐시 + 푸시 받기. `CACHE` 이름은 `npm run bump` 가 바꿈 |
 | `version.txt` | 배포 번호. 앱이 주기적으로 읽어 바뀌면 새로 열림 |
-| `widget-core.js` | 아이폰 위젯 본체(Scriptable, **3안 '지금 할 일'**: 맨 위 곧 탈 지하철(실시간 위치 띠)·기차·타는 중·다음 회의를 크게 → 기차표 띠 → 큰 위젯은 오늘 일정). 로더가 매번 이 파일을 받아 씀 → 여기만 고치면 모든 폰 위젯이 바뀜 |
+| `widget-core.js` | 아이폰 위젯 본체(Scriptable, **3안 '지금 할 일'** + 앱 출장 카드 모양: 흰 카드(어두운 화면은 남색)·파란 큰 숫자·`DrawContext` 로 그린 물결 배경. 맨 위 곧 탈 지하철(실시간 위치 띠)·기차·타는 중·다음 회의를 크게 → 기차표 띠 → 큰 위젯은 오늘 일정, 출장 전이면 D-n). 로더가 매번 이 파일을 받아 씀 → 여기만 고치면 모든 폰 위젯이 바뀜 |
 | `widget-loader.txt` | 위젯 로더. 앱 설정의 '코드 복사'가 `__SRV__`·`__TOK__` 를 채워 복사함. **저장소에는 값 넣지 않음** |
 | `manifest.webmanifest`, `icon*` | 홈 화면 앱 설정·아이콘 |
 | `server-ids.env` | Apps Script 스크립트 ID·배포 ID (배포 워크플로가 씀) |
@@ -43,6 +43,7 @@ npm test                                   # 서버·위젯 테스트 (playwrigh
 npm run check                              # 예시 모드(#demo)로 탭마다 밝은·어두운 화면 점검
 npm run shot -- --now 2026-12-03T07:40 --day 2026-12-03            # 그 시각의 출장 화면 사진
 npm run shot -- --now 2026-11-28T10:20 --leg "2026-11-27|1"         # 상세 시트 사진
+npm run shot -- --now 2026-12-01T09:00 --tab trips --dv A          # 보관함 · 시안 스위치(window.__DV) 켜고 찍기 (한국 시간대로 찍음)
 npm run bump                               # index.html BUILD · sw.js CACHE · version.txt 함께 올림
 ```
 
@@ -80,6 +81,7 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 2. **돌아오는 표가 없어도** 휴가&출장 캘린더의 내 줄 `… 서의성 : 해양수산부(별관)(11/27~11/29)_목적` 기간과
    업무할일의 종일 일정 `[출장] 부산` 으로 기간을 늘린다. 기차가 아예 없으면 기관 이름(`ORG_CITY`)으로 도시를 정해 출장을 만든다.
 3. 출장 날 일정: 기차·지하철(업무할일) + 회의(`OWN_CALS` 전부, `ATTEND_CALS` 는 내 이름 있을 때, 그 밖은 출장지 이름 있을 때) + 같은 날 출장자·휴가자.
+   **종일 일정**(여러 날 포함)도 같은 기준으로 `trip.allday[날짜]` 에 (`allDay_`). 참석자 줄은 괄호 안 쉼표로 나누지 않음.
 4. 출발지 `origin`: 첫날 첫 지하철의 출발역 → 없으면 첫 기차 역(동탄·수서·평택지제·수원이면 '기흥', 아니면 '마곡'). 앱 설정에서 직접 고르면 그게 먼저.
 5. 회의 참석자 `att`: 설명의 `참석인원 : …` 줄 + 캘린더 초대 손님.
 
@@ -109,14 +111,14 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 |---|---|
 | 공통 | `AppKit`(viewport·탭·시트·토스트·저장·폴링), `LS = AppKit.store('local-trip')`, `SRV()`·`TOK()` |
 | 자료 | `refresh()`(서버 `load`), `V()`(지금 보는 출장: 고른 것 → 다음 출장), `header()` |
-| 출장 탭 | `renderPlan` → `miniCal`(그 달 출장 모두·좌우 밀기·오늘 버튼) · `tripCard2` · `viewB`(큰 숫자 3칸 → `ticket` → `dayBar` → 가는 길/현지/오는 길 묶음) · `emptyDay`(일정 없는 날도 같은 틀) |
+| 출장 탭 | `renderPlan` → `miniCal`(그 달 출장 모두·좌우 밀기·오늘 버튼) · `tripCard2`(2안+물결: `dday` 출발까지 D-n/출장 n일째 크게, 도시·기간·기관 목록, 아래 바다 물결) · `viewB`(큰 숫자 3칸 → `ticket` → `dayBar` → 가는 길/현지/오는 길 묶음) · `emptyDay`(일정 없는 날: 큰 숫자 3칸 없음, 막대·체류 카드) · `allDayB`(그날 종일 일정 묶음) |
 | 날짜 | `curDay`(고른 날 → 출장 중이면 오늘 → 첫날/마지막 날), `daysOf`, `md`, `dur`, `toMin` |
 | 추천 동선 | `withSug`(기차만 있으면 집→역 지하철 추천, `HOME_RT`·`HOME_WALK`, 마곡은 양천향교→마곡나루→서울역), `gaps`·`warnsOf`(빠듯한 환승) |
 | 기차표 | `ticket`, `miniMap`(실제 비율 한반도 + `ST_XY` 역 좌표), `seatDir`(산천은 늘 순방향), `plugOf`(콘센트 자리) |
-| 시간 막대 | `dayBar`(넓은 칸에만 기호 🚄💼🚇), `nowTick`(오늘이면 지금 시각 빨간 선, 30초마다) |
+| 시간 막대 | `dayBar(items, day, 종일)`(넓은 칸에만 기호 🚄💼🚇, 종일 일정이 있으면 막대 전체를 보라 빗금), `nowTick`(오늘이면 지금 시각 빨간 선, 30초마다) |
 | 상세 시트 | `legSheet`(앞·지금·다음 3칸 띠 B안, 좌우 밀기, 높이 고정 `.legfix`), `liveStart`·`posStrip`(실시간 도착·열차 위치 띠) |
-| 다른 시트 | `openSheet(kind)`: `form`(출장신청서 초안 — 회사 '출장(파견) 신청서' 칸과 같게), `mates`, `edit`, `month:YYYY-MM` |
-| 보관함·설정 | `renderTrips`(월별 막대 → 달 상세), `renderSet`(서버 연결·출발지·알림·기차 알림·홈 화면 위젯 안내 '코드 복사') |
+| 다른 시트 | `openSheet(kind)`: `mates`, `edit`, `month:YYYY-MM` (출장신청서 초안은 뺌 — 출장 전에 이미 신청서를 냄) |
+| 보관함·설정 | `renderTrips`(다가오는 출장 카드 → 올해 1년 달력 `hc2` → 월별 막대 줄 `hc3` → 지난 출장 카드, 지역 색 `CITY_COLOR`·`cityColor`), `renderSet`(서버 연결·출발지·알림·기차 알림·홈 화면 위젯 안내 '코드 복사') |
 | 푸시 | `Push`, `pushCall` (수급 레이더에서 가져온 모듈) |
 | 색 | `LINE_COLOR`·`lineColor`(지하철 노선 공식 색 — 아이콘·막대) |
 

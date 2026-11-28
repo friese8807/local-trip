@@ -18,7 +18,7 @@ const gas = require('./fake-gas.cjs');
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
 const now = arg('now', '2026-12-03T07:40'), day = arg('day'), leg = arg('leg'), tab = arg('tab', 'plan');
-const dv = arg('dv'), tc = arg('tc'), hv = arg('hv');
+const dv = arg('dv');
 const out = arg('out', fs.mkdtempSync(path.join(os.tmpdir(), 'local-trip-'))), dark = !!arg('dark', false), scroll = +arg('scroll', 0);
 
 (async () => {
@@ -36,8 +36,6 @@ const out = arg('out', fs.mkdtempSync(path.join(os.tmpdir(), 'local-trip-'))), d
     return r.fulfill({ body: load, contentType: 'application/json' });
   });
   if (dv) await p.addInitScript(v => { window.__DV = v; }, dv);
-  if (tc) await p.addInitScript(v => { window.__TC = v; }, tc);
-  if (hv) await p.addInitScript(v => { window.__HV = v; }, hv);
   await p.addInitScript(n => {
     const T = new Date(n + ':00+09:00').getTime(), D = Date;
     Date = class extends D { constructor(...a) { a.length ? super(...a) : super(T); } static now() { return T; } };
@@ -50,7 +48,7 @@ const out = arg('out', fs.mkdtempSync(path.join(os.tmpdir(), 'local-trip-'))), d
   if (day) { await p.click(`[data-day="${day}"]`); await p.waitForTimeout(400); }
   if (scroll) await p.evaluate(y => { document.getElementById('sc').scrollTop = y; }, scroll);
   if (leg) { await p.evaluate(k => legSheet(k), leg); await p.waitForTimeout(600); }
-  const file = path.join(out, `shot-${now.replace(/[:T]/g, '')}${day ? '-' + day.slice(5) : ''}${leg ? '-leg' : ''}${dark ? '-dark' : ''}${dv ? '-' + dv : ''}${tc ? '-tc' + tc : ''}${hv ? '-hv' + hv : ''}${tab !== 'plan' ? '-' + tab : ''}${scroll ? '-s' + scroll : ''}.png`);
+  const file = path.join(out, `shot-${now.replace(/[:T]/g, '')}${day ? '-' + day.slice(5) : ''}${leg ? '-leg' : ''}${dark ? '-dark' : ''}${dv ? '-' + dv : ''}${tab !== 'plan' ? '-' + tab : ''}${scroll ? '-s' + scroll : ''}.png`);
   await p.screenshot({ path: file });
   console.log(file);
   await b.close();
