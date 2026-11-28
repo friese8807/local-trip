@@ -64,32 +64,43 @@ function dday(d) { const t = d.trip; if (!t) return null; const n = Math.round((
 
 /* 3안: 맨 위 '지금 할 일'(곧 탈 지하철·기차, 타고 있는 기차, 다음 회의)을 크게 → 그 아래 기차표 → (큰 위젯) 오늘 일정 */
 function hero(f, d) {
-  const live = (f.live || [])[0];
+  const live = (f.live || []).find(a => a.mine);   // 내가 탈 쪽에서 오는 가장 가까운 열차
   if (f.k === "sub" || f.k === "move") return {
     head: `지금 · ${f.s} ${f.st || f.from}역에서 ${f.line}${f.tag ? ` (빠른환승 ${f.tag})` : ""}`, sm: `🚇 ${f.st || f.from}역 ${f.s}`,
-    big: live ? `${Math.ceil(live.sec / 60)}분 뒤` : `${left(f.min)} 뒤`, cap: live ? `${f.to} 방면 열차가 와요` : `${f.s} ${f.st || f.from}역 출발`,
-    foot: live ? `지금 ${live.at}` : f.nokey ? "실시간은 인증키를 넣으면 보여요" : `${f.to}까지`, strip: f.live && f.live.length ? f : null };
+    big: live ? live.lbl : `${left(f.min)} 뒤`, cap: live ? `${f.to} 방면 열차가 와요` : `${f.s} ${f.st || f.from}역 출발`,
+    foot: live ? `지금 ${live.at}` : f.nokey ? "실시간은 인증키를 넣으면 보여요" : `${f.to}까지`, strip: f.rt && f.live && f.live.length ? f : null };
   if (f.k === "ktx") return { head: `지금 · ${f.s} ${f.from}역에서 ${f.line}`, sm: `🚄 ${f.from}역 ${f.s}`,
     big: `${left(f.min)} 뒤`, cap: `${f.from} ${f.s} → ${f.to} ${f.e}`, foot: [f.car ? `${f.car}호차 ${f.seat}${plug(f)}` : f.line, f.dir ? (f.dir === "역방향" ? "⇠ " : "⇢ ") + f.dir : ""].filter(String).join(" · ") };
   if (f.k === "ride") return { head: `지금 · ${f.line} 타는 중`, sm: `🚄 ${f.to} ${f.e}`, big: left(f.min), cap: `${f.to} ${f.e} 도착까지`, foot: `${f.from} → ${f.to}` };
   return { head: `지금 · 다음 회의 ${f.s}`, sm: `💼 ${f.s}`, big: `${left(f.min)} 뒤`, cap: f.title, foot: f.place };
 }
-/* 실시간 위치 띠: 오른쪽 끝이 내가 타는 역, 왼쪽으로 n정거장 전. 다가오는 열차는 노선 색 점 + 🚇 + 남은 분 */
+/* 실시간 노선 띠 (앱 노선도와 같은 규칙): 가운데가 내가 타는 역, 양쪽 3역. 열차 모양은 가운데 역을 향하고,
+   내가 탈 쪽(왼쪽에서 오는) 열차는 진하게·반대편은 옅게, 위 글은 서울시 안내문을 줄인 것('3전역'·'4분'·'도착'), 급행은 빨간 '급' */
+function trainImg(col, faceRight, alpha) {
+  const c = new DrawContext(); c.size = new Size(27, 14); c.opaque = false; c.respectScreenScale = true;
+  const X = x => faceRight ? x : 27 - x, poly = pts => { const p = new Path(); p.move(new Point(X(pts[0][0]), pts[0][1])); pts.slice(1).forEach(([x, y]) => p.addLine(new Point(X(x), y))); p.closeSubpath(); return p; };
+  c.setFillColor(new Color(col, alpha)); c.addPath(poly([[2, 2], [17, 2], [22, 4], [25, 9], [25, 12], [2, 12]])); c.fillPath();
+  c.setFillColor(new Color("#ffffff", alpha)); [[4, 4], [9, 4], [14, 4]].forEach(([x, y]) => { c.addPath(poly([[x, y], [x + 3.5, y], [x + 3.5, y + 3], [x, y + 3]])); c.fillPath(); });
+  return c.getImage();
+}
 function strip(p, f, width) {
-  const L = f.live, max = Math.max(4, Math.ceil(Math.max(...L.map(a => a.away)))) + 1, col = lineCol(f.line);
-  const cw = Math.floor(width / (max + 1)), track = C.track, none = new Color("#000000", 0);
+  const W = (f.rt.length - 1) / 2, cw = Math.floor(width / f.rt.length), hex = (LC.find(([r]) => r.test(f.line || "")) || [0, "#F5A200"])[1], col = new Color(hex), track = C.track, none = new Color("#000000", 0);
+  const cellOf = x => Math.sign(x) * Math.ceil(Math.abs(x));   // 두 역 사이(전역 출발)면 떠난 역 칸에
   const row = hstack(p); row.topAlignContent();
-  for (let k = max; k >= 0; k--) {
+  f.rt.forEach((name, i) => {
+    const k = i - W, t = f.live.find(a => cellOf(a.x) === k);
     const c = vstack(row); c.size = new Size(cw, 0); c.centerAlignContent();
-    const t = L.find(a => Math.round(a.away) === k);
-    const top = hstack(c); top.size = new Size(cw, 15); top.addSpacer(); txt(top, t ? "🚇" : " ", 11, C.ink); top.addSpacer();
+    const top = hstack(c); top.size = new Size(cw, 12); top.addSpacer(); txt(top, t ? t.lbl : " ", 8.5, t && t.mine ? C.ink : C.sub, t && t.mine ? "b" : "r", 0.5); top.addSpacer();
+    const tr = hstack(c); tr.size = new Size(cw, 14); tr.addSpacer();
+    if (t) { const im = tr.addImage(trainImg(hex, k < 0 || (k === 0 && t.mine), t.mine ? 1 : 0.4)); im.imageSize = new Size(22, 12);
+      if (t.exp) { const e = tr.addStack(); e.backgroundColor = new Color("#E5342A"); e.cornerRadius = 4; e.setPadding(0, 2, 0, 2); txt(e, "급", 7.5, Color.white(), "b"); } }
+    tr.addSpacer();
     const mid = hstack(c); mid.size = new Size(cw, 8);
-    const l1 = mid.addStack(); l1.size = new Size((cw - 8) / 2, 2); l1.backgroundColor = k === max ? none : track;
-    const dot = mid.addStack(); dot.size = new Size(8, 8); dot.cornerRadius = 4; dot.backgroundColor = k === 0 ? C.ink : t ? col : track;
-    const l2 = mid.addStack(); l2.size = new Size((cw - 8) / 2, 2); l2.backgroundColor = k === 0 ? none : track;
-    const bot = hstack(c); bot.size = new Size(cw, 13); bot.addSpacer();
-    txt(bot, k === 0 ? f.st : t ? `${Math.ceil(t.sec / 60)}분` : k === max ? `${k}전` : " ", 9.5, k === 0 || t ? C.ink : C.sub, k === 0 || t ? "b" : "r", 0.5); bot.addSpacer();
-  }
+    const l1 = mid.addStack(); l1.size = new Size((cw - 8) / 2, 2); l1.backgroundColor = i === 0 ? none : track;
+    const dot = mid.addStack(); dot.size = new Size(8, 8); dot.cornerRadius = 4; dot.backgroundColor = k === 0 ? col : track;
+    const l2 = mid.addStack(); l2.size = new Size((cw - 8) / 2, 2); l2.backgroundColor = i === f.rt.length - 1 ? none : track;
+    const bot = hstack(c); bot.size = new Size(cw, 12); bot.addSpacer(); txt(bot, name || " ", k === 0 ? 9.5 : 8.5, k === 0 ? C.ink : C.sub, k === 0 ? "b" : "r", 0.5); bot.addSpacer();
+  });
 }
 /* 기차표 띠 (A안 모양을 한 줄로) */
 function ticket(w, k, label) {

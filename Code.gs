@@ -162,6 +162,34 @@ function widget_() {
 function dirOf_(x) { var tg = (x.tags || []).join(' '); return /역방향/.test(tg) ? '역방향' : (/순방향/.test(tg) || /산천/.test(x.line)) ? '순방향' : ''; }
 function toMin_(t) { var p = String(t).split(':'); return +p[0] * 60 + +p[1]; }
 /** 위젯 맨 위 '지금 할 일': 타고 있는 기차 → 1시간 안에 탈 지하철(실시간 위치) → 다음 기차 → 다음 회의 */
+/* 노선별 역 순서 (앱 index.html 의 LINE_ST 와 같게, 실시간 자료가 있는 수도권 노선만) — 위젯의 노선 띠용 */
+var LINE_ST_ = [
+  { n: '수인분당선', sid: '1075', r: /수인|분당/, st: '청량리 왕십리 서울숲 압구정로데오 강남구청 선정릉 선릉 한티 도곡 구룡 개포동 대모산입구 수서 복정 가천대 태평 모란 야탑 이매 서현 수내 정자 미금 오리 죽전 보정 구성 신갈 기흥 상갈 청명 영통 망포 매탄권선 수원시청 매교 수원 고색 오목천 어천 야목 사리 한대앞 중앙 고잔 초지 안산 신길온천 정왕 오이도 달월 월곶 소래포구 인천논현 호구포 남동인더스파크 원인재 연수 송도 인하대 숭의 신포 인천'.split(' ') },
+  { n: '신분당선', sid: '1077', r: /신분당/, st: '신사 논현 신논현 강남 양재 양재시민의숲 청계산입구 판교 정자 미금 동천 수지구청 성복 상현 광교중앙 광교'.split(' ') },
+  { n: 'GTX-A', sid: '1032', r: /GTX/i, st: '운정중앙 킨텍스 대곡 연신내 서울 수서 성남 구성 동탄'.split(' ') },
+  { n: '9호선', sid: '1009', r: /9호선/, st: '개화 김포공항 공항시장 신방화 마곡나루 양천향교 가양 증미 등촌 염창 신목동 선유도 당산 국회의사당 여의도 샛강 노량진 노들 흑석 동작 구반포 신반포 고속터미널 사평 신논현 언주 선정릉 삼성중앙 봉은사 종합운동장 삼전 석촌고분 석촌 송파나루 한성백제 올림픽공원 둔촌오륜 중앙보훈병원'.split(' ') },
+  { n: '공항철도', sid: '1065', r: /공항/, st: '서울 공덕 홍대입구 디지털미디어시티 마곡나루 김포공항 계양 검암 청라국제도시 영종 운서 공항화물청사 인천공항1터미널 인천공항2터미널'.split(' ') }
+];
+/* 열차 위 짧은 글: 서울시 안내문(arvlMsg2) 그대로 줄이기만 (앱 mins 와 같게) — '3전역'·'4분'·'도착'·'전역 출발' */
+function trainLbl_(m) {
+  return String(m || '').replace(/\s*\(.*?\)\s*/g, '').replace(/[\[\]]/g, '').replace(/번째\s*/, '').replace(/(\d+)분(\s*\d+초)?\s*후/, '$1분')
+    .replace(/(\d+)초\s*후/, '곧').replace(/^(?!전역).*\s(도착|출발|진입)$/, '$1').trim();
+}
+/* 기준역 양쪽 W역 띠와 그 위 열차 (앱 trainsAround 와 같은 규칙): 가는 쪽이 오른쪽, x<0 = 내가 탈 쪽에서 오는 열차. 띠 밖 열차는 끝에 붙임 */
+function liveAround_(list, st, line, to, W) {
+  var nm = function (s) { return String(s || '').replace(/역$/, '').replace(/\(.*\)$/, '').trim(); }, b = nm(st);
+  var L = LINE_ST_.filter(function (L) { return line && L.r.test(line) && L.st.indexOf(b) >= 0; })[0] || LINE_ST_.filter(function (L) { return L.st.indexOf(b) >= 0; })[0];
+  if (!L) return null;
+  var bi = L.st.indexOf(b), ti = L.st.indexOf(nm(to)), rev = ti >= 0 && ti < bi;
+  var mine = list.filter(function (a) { return !a.sid || a.sid === L.sid; }), anyTw = mine.some(function (a) { return a.toward; });
+  var tr = mine.map(function (a) {
+    var ai = L.st.indexOf(nm(a.at)); if (ai < 0 || (a.cd === 2 && ai === bi)) return null;
+    var off = rev ? bi - ai : ai - bi; if (a.cd === 2 || a.cd === 3) off -= (off > 0 ? 1 : off < 0 ? -1 : 0) * 0.5;
+    return { x: Math.max(-W, Math.min(W, off)), lbl: trainLbl_(a.msg), exp: !!a.exp, mine: off < 0 || (off === 0 && (a.toward || !anyTw)), at: a.at };
+  }).filter(Boolean).sort(function (p, q) { return Math.abs(p.x) - Math.abs(q.x); });
+  var sts = []; for (var k = -W; k <= W; k++) sts.push(L.st[rev ? bi - k : bi + k] || '');
+  return { st: sts, tr: tr };
+}
 function focus_(day, hm, at) {
   var ride = day.filter(function (x) { return x.m === 'ktx' && x.s <= hm && hm < x.e; })[0];
   if (ride) return { k: 'ride', s: ride.s, e: ride.e, from: ride.from, to: ride.to, line: ride.line, min: toMin_(ride.e) - at };
@@ -172,8 +200,8 @@ function focus_(day, hm, at) {
     var f = { k: 'sub', s: nx.s, st: nx.from, to: nx.to, line: nx.line, tag: (nx.tags || []).join(' ').replace(/빠른(환승|하차)\s*/, ''), min: min };
     var a = arrival_(nx.from, nx.to);
     if (a && a.list) {
-      f.live = a.list.filter(function (x) { return x.toward && x.cd !== 2 && isFinite(x.away) && x.away <= 8; }).slice(0, 3)
-        .map(function (x) { return { away: Math.max(0, x.away - (x.cd === 3 || x.cd === 0 ? 0.5 : 0)), sec: x.sec, at: x.at, exp: x.exp }; });
+      var R = liveAround_(a.list, nx.from, nx.line, nx.to, 3);
+      if (R && R.tr.length) { f.rt = R.st; f.live = R.tr; }
       f.liveAt = a.at ? a.at.slice(0, 5) : '';
     } else if (a && a.nokey) f.nokey = true;
     return f;

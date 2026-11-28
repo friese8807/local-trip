@@ -8,7 +8,7 @@ const CORE = fs.readFileSync(path.join(__dirname, '..', 'widget-core.js'), 'utf8
 async function draw(family, data) {
   data = JSON.parse(JSON.stringify(data));
   const out = [];
-  class St { constructor(n) { this.n = n; } addText(s) { out.push(String(s)); return { rightAlignText() {} }; } addStack() { return new St(this.n + 1); }
+  class St { constructor(n) { this.n = n; } addText(s) { out.push(String(s)); return { rightAlignText() {} }; } addStack() { return new St(this.n + 1); } addImage() { return {}; }
     addSpacer() {} layoutHorizontally() {} layoutVertically() {} centerAlignContent() {} topAlignContent() {} setPadding() {} }
   class ListWidget extends St { constructor() { super(0); } async presentMedium() {} async presentSmall() {} async presentLarge() {} }
   const sb = {
@@ -27,19 +27,23 @@ async function draw(family, data) {
   return out.join(' | ');
 }
 
-const ARR = { 기흥: [{ trainLineNm: '왕십리행 - 신갈방면', updnLine: '상행', arvlMsg3: '청명', barvlDt: '240', ordkey: '01002왕십리0', arvlCd: '3' },
-  { trainLineNm: '인천행 - 상갈방면', updnLine: '하행', arvlMsg3: '신갈', barvlDt: '120', ordkey: '01001인천0', arvlCd: '3' }] };
+const ARR = { 기흥: [{ trainLineNm: '왕십리행 - 신갈방면', updnLine: '상행', arvlMsg2: '[2]번째 전역 (청명)', arvlMsg3: '청명', subwayId: '1075', barvlDt: '240', ordkey: '01002왕십리0', arvlCd: '3' },
+  { trainLineNm: '인천행 - 상갈방면', updnLine: '하행', arvlMsg2: '전역 출발', arvlMsg3: '신갈', subwayId: '1075', btrainSttus: '급행', barvlDt: '120', ordkey: '01001인천0', arvlCd: '3' }] };
 
 test('중간 위젯: 기차 타기 전엔 출발까지 남은 시간·구간·좌석·콘센트·방향', async () => {
   const s = await draw('medium', gas({ now: '2026-12-03T07:55' }).widget_());
   for (const w of ['27분 뒤', '08:22', '동탄', '10:52', '부산', 'KTX-산천 313', '3호차 3C 🔌', '순방향']) assert.ok(s.includes(w), `${w} 없음: ${s}`);
 });
 
-test('지하철 타기 전: 가는 방향 열차만 실시간 위치 띠에 (반대 방향 신갈 열차는 빼고)', async () => {
+test('지하철 타기 전: 기흥 양쪽 3역 노선 띠에 양방향 열차 (탈 쪽 청명 열차가 먼저, 반대편 신갈 열차는 옅게), 글은 서울시 안내문 줄인 것', async () => {
   const d = gas({ now: '2026-12-03T07:20', arrivals: ARR }).widget_();
-  assert.equal(d.focus.k, 'sub'); assert.equal(d.focus.live.length, 1); assert.equal(d.focus.live[0].at, '청명');
+  assert.equal(d.focus.k, 'sub'); assert.equal(d.focus.live.length, 2);
+  const m = d.focus.live.find(a => a.mine), o = d.focus.live.find(a => !a.mine);
+  assert.equal(m.at, '청명'); assert.equal(m.lbl, '2전역'); assert.equal(m.x, -1.5);   // 가는 쪽(구성)이 오른쪽 → 청명 쪽은 왼쪽, 전역 출발이라 반 칸 앞
+  assert.equal(o.at, '신갈'); assert.equal(o.lbl, '전역 출발'); assert.equal(o.x, 0.5); assert.equal(o.exp, true);
+  assert.deepEqual(d.focus.rt, ['영통', '청명', '상갈', '기흥', '신갈', '구성', '보정']);
   const s = await draw('medium', d);
-  for (const w of ['4분 뒤', '구성 방면 열차가 와요', '빠른환승 2-1', '🚇', '기흥', '08:22']) assert.ok(s.includes(w), `${w} 없음: ${s}`);
+  for (const w of ['2전역', '구성 방면 열차가 와요', '빠른환승 2-1', '전역 출발', '급', '기흥', '08:22']) assert.ok(s.includes(w), `${w} 없음: ${s}`);
   const l = await draw('large', d);
   for (const w of ['오늘 일정', '13:00', '감리 최종보고 회의']) assert.ok(l.includes(w), `${w} 없음: ${l}`);
   assert.match(await draw('small', d), /지금 청명/);
