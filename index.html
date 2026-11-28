@@ -785,7 +785,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795826523';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795826553';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -897,8 +897,8 @@ const HOME_RT = {
   마곡: { name: '양천향교', st: '양천향교역 9호선', xy: '37.5680808809647,126.841978835328', to: { 서울: 30, 용산: 35, 광명: 60, 수서: 71, 동탄: 75 },
     via: { 서울: { st: '마곡나루', a: [3, '9호선'], b: '공항철도', walk: 5 } } },
 };
-/* 집에서 역까지 걸어서 (서이사님 확인: 집 → 기흥역 10분) */
-const HOME_WALK = { 기흥: 10 };
+/* 집에서 역까지 걸어서 (서이사님 확인: 집 → 기흥역 10분, 마곡 숙소 → 양천향교역 10분) */
+const HOME_WALK = { 기흥: 10, 양천향교: 10 };
 const ST_PT = { 동탄: '37.19994276094583,127.0957376046916', 수서: '37.48549612670822,127.10437056849396', 서울: '37.55406888733184,126.97070335253385',
   광명: '37.416196233927124,126.88468123606266', 용산: '37.5300763645794,126.964824061815' };
 const kakaoRoute = (sn, sp, en, ep) => `https://m.map.kakao.com/scheme/route?sn=${encodeURIComponent(sn)}&en=${encodeURIComponent(en)}&sp=${sp}&ep=${ep}&by=PUBLICTRANSIT`;
