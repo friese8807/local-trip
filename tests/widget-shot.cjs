@@ -1,5 +1,5 @@
 /* 아이폰 위젯 사진 — widget-core.js 를 가짜 Scriptable(HTML 로 그리는 흉내)로 크롬에서 그려 찍는다. 시안·확인용.
- *   node tests/widget-shot.cjs --now 2026-12-03T07:20 [--fam medium|large|small] [--dark] [--live] [--cals 파일.cjs] [--out 폴더]
+ *   node tests/widget-shot.cjs --now 2026-12-03T07:20 [--fam medium|large|small] [--dark] [--dv A] [--live] [--cals 파일.cjs] [--out 폴더]
  *   --live : 기흥역 실시간 열차 예시(양방향·급행)를 넣음
  * 실제 아이폰과 글자 폭·줄임이 조금 다를 수 있다(SF 글꼴 대신 비슷한 글꼴). 최종 모양은 아이폰 Scriptable 미리보기로 본다. */
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -22,8 +22,9 @@ const LIVE = { 기흥: [
   await p.setContent(`<!doctype html><meta charset="utf-8"><style>
     body{margin:0;padding:20px;background:${dark ? '#000' : '#e9ecf1'};font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans CJK KR","Noto Sans KR",sans-serif}
     #w{display:inline-block;overflow:hidden;border-radius:22px;box-shadow:0 2px 10px rgba(0,0,0,.15)} .st{display:flex;min-width:0;min-height:0;box-sizing:border-box;flex:0 0 auto}
-    .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;line-height:1.2}</style><div id="w"></div>`);
+    .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%;flex:0 1 auto;line-height:1.2}</style><div id="w"></div>`);
   await p.evaluate(async ({ core, data, fam, dark, dv, SIZE }) => {
+    window.__DV = dv;   // 시안 스위치 (widget-core 에서 typeof __DV 로 읽음)
 
     const css = c => c ? c.css : 'transparent';
     function Color(hex, a = 1) { const h = hex.replace('#', ''); const n = parseInt(h.slice(0, 6), 16); this.css = `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
