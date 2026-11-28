@@ -162,18 +162,40 @@ function miniRow(p, x, now, w, fs = 13) {
   const dt = r.addStack(); dt.size = new Size(7, 7); dt.cornerRadius = 3.5; dt.backgroundColor = x.done ? C.track : new Color(DOTH[x.k] || "#8a94a3"); r.addSpacer(5);
   txt(r, x.s, fs, now ? C.big : c, "b", 0.8); r.addSpacer(5); txt(r, x.t, fs, now ? C.big : c, now ? "b" : "m", 0.6); r.addSpacer();
 }
-function mediumToday(w, d) {
+function mediumToday(w, d, big) {
   const f = d.focus, L = d.list, at = d.at, cur = L.findIndex(x => !x.done), h = f ? hero(f, d) : null, CW = MED_W, rest = L.slice(Math.max(0, cur));
   const hd = hstack(w); txt(hd, h ? h.head : `오늘 일정 · ${d.trip.city} 출장`, 12, C.sub, "s", 0.7); hd.addSpacer(); txt(hd, d.when, 11, C.sub);
   const heroCol = (p, wd) => { const a = vstack(p); if (wd) a.size = new Size(wd, 0); txt(a, h ? h.big : "일정 끝", 30, YEL, "rb", 0.5); txt(a, h ? h.cap : "", 14, C.ink, "b", 0.6); if (h && !h.strip && h.foot) txt(a, h.foot, 13, C.sub, "s", 0.6); return a; };
   /* A안: 왼쪽 지금 할 일(큰 글씨), 오른쪽 남은 일정(지하철 타기 전이면 실시간 노선 띠), 아래 하루 24시간 막대 */
   w.addSpacer(4); const r = hstack(w); r.topAlignContent(); const LW = Math.round(CW * 0.52), RW = CW - LW - 8;   // 왼쪽 큰 글씨 52%, 오른쪽 일정·실시간 띠
   heroCol(r, LW); r.addSpacer(8);
-  if (h && h.strip) { const s = vstack(r); strip(s, f, RW); } else { const b = vstack(r); rest.slice(0, 4).forEach((x, j) => miniRow(b, x, j === 0, RW, 12.5)); }
-  w.addSpacer(); timeBar(w, L, at, CW);
+  if (h && h.strip) { const s = vstack(r); strip(s, f, RW); }
+  else if (!big) { const b = vstack(r); rest.slice(0, 4).forEach((x, j) => miniRow(b, x, j === 0, RW, 12.5)); }
+  else if (d.train && !(f && (f.k === "ktx" || f.k === "ride"))) {   // 큰 위젯 오른쪽: 다음 기차 (아래 목록과 겹치지 않게)
+    const k = d.train, b = vstack(r); b.size = new Size(RW, 0); b.backgroundColor = C.band; b.cornerRadius = 12; b.setPadding(7, 10, 7, 10);
+    txt(b, `🚄 ${k.d === d.today ? "다음 기차" : k.dl + " 기차"}`, 11, C.sub, "s"); txt(b, `${k.s} ${k.from} → ${k.to}`, 14, C.ink, "b", 0.6);
+    txt(b, [k.car ? `${k.car}호차 ${k.seat}${plug(k)}` : k.line, k.dir ? (k.dir === "역방향" ? "⇠ " : "⇢ ") + k.dir : ""].filter(String).join(" · "), 12, C.sub, "s", 0.6); }
+  else if ((d.after || []).length) {   // 기차가 지금 할 일이면 오른쪽은 그다음 일정
+    const b = vstack(r); b.size = new Size(RW, 0); txt(b, "그다음", 11, C.sub, "s"); b.addSpacer(2);
+    d.after.slice(0, 3).forEach(x => miniRow(b, { s: (x.d !== d.today ? md(x.d) + " " : "") + x.s, t: x.t, k: x.k }, false, RW, 12)); }
+  if (!big) { w.addSpacer(); timeBar(w, L, at, CW); return; }
+  /* 큰 위젯: 같은 위쪽 + 24시간 막대 + 오늘 일정 전부(지난 건 흐리게, 지금 할 일은 파랑) */
+  w.addSpacer(10); timeBar(w, L, at, CW); w.addSpacer(8);
+  txt(w, `오늘 일정 ${L.length}개`, 12, C.sub, "s"); w.addSpacer(3);
+  const i0 = Math.max(0, Math.min(cur, L.length - 7)); L.slice(i0, i0 + 7).forEach((x, j) => bigRow(w, x, i0 + j === cur, CW));
+  const more = (d.after || []).filter(x => x.d !== d.today).slice(0, Math.max(0, 6 - L.length));   // 오늘 일정이 적으면 그다음 날 일정까지
+  if (more.length) { w.addSpacer(8); txt(w, "그다음 일정", 12, C.sub, "s"); w.addSpacer(3); more.forEach(x => bigRow(w, { s: md(x.d) + " " + x.s, t: x.t, k: x.k, sub: "" }, false, CW)); }
+  else if (L.length <= 3 && d.trip) { w.addSpacer(10); const t = d.trip, b = vstack(w); b.size = new Size(CW, 0); b.backgroundColor = C.band; b.cornerRadius = 12; b.setPadding(8, 12, 8, 12);   // 일정이 적은 날: 출장 요약
+    txt(b, `${t.city} 출장`, 15, C.ink, "b"); txt(b, `${t.fromL} ~ ${t.toL}${d.today === t.to ? " · 오늘 돌아가는 날" : ""}`, 12.5, C.sub, "s"); }
+  w.addSpacer();
+}
+function bigRow(p, x, now, wd) {
+  const r = hstack(p); r.size = new Size(wd, 22); const c = x.done ? C.sub : now ? C.big : C.ink;
+  const dt = r.addStack(); dt.size = new Size(8, 8); dt.cornerRadius = 4; dt.backgroundColor = x.done ? C.track : new Color(DOTH[x.k] || "#8a94a3"); r.addSpacer(7);
+  txt(r, x.s, 14, c, "b"); r.addSpacer(8); txt(r, x.t, 14, c, now ? "b" : "m", 0.6); r.addSpacer(6); r.addSpacer(); txt(r, x.sub || "", 12, x.done ? c : C.sub, "r", 0.6);
 }
 function medium(w, d, big) {
-  if (!big && (d.list || []).some(x => !x.done)) return mediumToday(w, d);   // 오늘 남은 일정이 있으면 A안, 하루가 끝나면 다음 기차표
+  if ((d.list || []).some(x => !x.done)) return mediumToday(w, d, big);   // 오늘 남은 일정이 있으면 A안, 하루가 끝나면 다음 기차표
   const f = d.focus, k = d.train;
   if (!f) {
     const h = hstack(w); txt(h, `지방 출장 · ${d.trip ? d.trip.city : ""}${k ? " · " + k.dl : ""}`, 11, C.sub, "s"); h.addSpacer(); txt(h, d.when + " 갱신", 10, C.sub);
