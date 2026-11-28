@@ -779,7 +779,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795809468';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795825805';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1519,6 +1519,8 @@ document.addEventListener('change', e => {
 let WG_LOADER = ''; fetch('widget-loader.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { if (t.includes('LOCALTRIP') || t.includes('__SRV__')) WG_LOADER = t; }).catch(() => {});
 Push.check().then(() => { if (tabs.current === 'set') tabs.redraw(); });
 AppKit.poll(refresh, 120000, () => sheet.isOpen);
+/* 상세 시트가 열려 있는 동안은 새로고침을 건너뛰므로, 시트를 닫으면 바로 한 번 새로 받는다 (캘린더에 방금 넣은 일정이 늦게 보이지 않게) */
+new MutationObserver(() => { if (!sheet.isOpen) refresh(); }).observe(document.getElementById('sheet'), { attributes: true, attributeFilter: ['class'] });
 
 if (S.data) { header(); AppKit.bootDone(); }
 refresh().finally(AppKit.bootDone);
