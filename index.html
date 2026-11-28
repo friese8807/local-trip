@@ -836,7 +836,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795856012';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795885228';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1461,7 +1461,6 @@ function legSheet(key) {
       <a class="btn" href="${x.link}" target="_blank" rel="noopener">${ic('sub')}카카오맵에서 실제 열차 시각 보기</a>
       <button class="btn ghost" type="button" data-do="sugcal" data-sday="${day}" data-i="${i}">${ic('cal')}이 추천대로 캘린더에 넣기</button>` : ''}
     <a class="btn ${x.sug ? 'ghost' : ''}" href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener">${ic(meet ? 'meet' : 'walk')}${meet ? '카카오맵에서 장소 보기' : '카카오맵에서 ' + esc(x.m === 'ktx' ? x.to + '역' : x.to) + ' 보기'}</a>
-    ${x.m === 'ktx' ? '<a class="btn ghost" href="https://www.letskorail.com/" target="_blank" rel="noopener">코레일 예매 확인</a>' : ''}
 `;
   b.dataset.legPrev = prev ? `${day}|${i - 1}` : ''; b.dataset.legNext = next ? `${day}|${i + 1}` : '';
   document.getElementById('sheet').classList.add('legfix');   // 앞뒤로 넘겨도 시트 높이 그대로
@@ -1469,8 +1468,9 @@ function legSheet(key) {
   const rw = b.querySelector('.rmap .rw'), ra = rw && rw.querySelector('.a'); if (ra) rw.scrollLeft = Math.max(0, ra.offsetLeft - rw.clientWidth / 3);
   liveStart();
 }
+/* 상세 시트 어디서나 좌우로 밀면 앞뒤 일정 (노선도처럼 옆으로 미는 칸 [data-noswipe] 만 빼고) */
 (() => { let x0 = null, y0 = 0;
-  document.addEventListener('touchstart', e => { const b = e.target.closest('#sheetBody'); x0 = b && b.dataset.legPrev != null && !e.target.closest('.kv,.lvbox') ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchstart', e => { const b = e.target.closest('#sheetBody'); x0 = b && b.dataset.legPrev != null && !e.target.closest('[data-noswipe]') ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
     const b = document.getElementById('sheetBody'), k = dx < 0 ? b.dataset.legNext : b.dataset.legPrev;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4 && k) legSheet(k); }, { passive: true });
@@ -1546,6 +1546,7 @@ async function liveStart() {
 }
 function openSheet(kind) {
   document.getElementById('sheet').classList.remove('legfix');
+  { const sb = document.getElementById('sheetBody'); delete sb.dataset.legPrev; delete sb.dataset.legNext; }   // 다른 시트에서는 좌우 밀기 끔
   const d = V(), t = d.trip, b = document.getElementById('sheetBody');
   if (kind === 'cal') {
     const nNew = (d.cal || []).filter(c => !c.has).length;
