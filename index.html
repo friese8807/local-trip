@@ -835,7 +835,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795853376';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795853506';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1451,7 +1451,7 @@ function legSheet(key) {
   b.innerHTML = `${top}
     ${x.m === 'ktx' ? ticket(x) : ''}
     ${x.home ? `<div class="lvbox" id="live" data-st="${esc(x.to.replace(/역$/, ''))}" data-to="${esc(x.next || '')}" data-walk="${x.walk}"><div class="lh2"><b>🚶 지금 나가면 탈 수 있는 열차</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div></div>` : ''}
-    ${x.m === 'sub' || x.m === 'gtx' ? `<div class="lvbox" id="live" data-st="${esc(x.from)}" data-to="${esc(x.to)}" data-line="${esc(x.line || '')}" data-spm="${(R => R && R.path.length > 1 ? ((toMin(x.e) - toMin(x.s)) / (R.path.length - 1)).toFixed(1) : 2)(lineRoute(x))}"><div class="lh2"><b>🚇 ${esc(x.from)}역 실시간 도착</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div>
+    ${x.m === 'sub' || x.m === 'gtx' ? `<div class="lvbox" id="live" data-st="${esc(x.from)}" data-to="${esc(x.to)}" data-line="${esc(x.line || '')}"><div class="lh2"><b>🚇 ${esc(x.from)}역 실시간 도착</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div>
       <a class="lv-link" href="https://search.naver.com/search.naver?query=${encodeURIComponent(x.from + '역 ' + (x.m === 'gtx' ? 'GTX-A' : x.line.replace(/^추천.*/, '')) + ' 실시간 도착')}" target="_blank" rel="noopener">네이버에서 실시간 도착 보기 ›</a></div>` : ''}
     ${x.m === 'sub' || x.m === 'gtx' ? routeMap(x) : ''}
     <table class="kv">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
@@ -1503,12 +1503,10 @@ function trainsAround(list, st, line, to) {
   const ends = rev ? [L.st[L.st.length - 1], L.st[0]] : [L.st[0], L.st[L.st.length - 1]];
   return { L, bi, rev, T, ends, at: k => L.st[rev ? bi - k : bi + k] };
 }
-/* 열차 위 글은 모두 '분'으로: 서버가 남은 초(barvlDt)를 주면 그대로, 안 주면(공항철도·수인분당 등 0) 남은 정거장 × 역 사이 분(이 구간 걸리는 시간 ÷ 역 수)으로 어림 */
-const mins = (a, spm = 2) => { if (a.cd === 1 && !(a.away > 0)) return '도착';
-  const m = a.sec ? a.sec / 60 : Number.isFinite(a.away) ? Math.max(0, a.away - (a.cd === 2 || a.cd === 3 ? .5 : 0)) * spm : NaN;
-  return !Number.isFinite(m) ? '' : m < 1 ? '곧' : Math.round(m) + '분'; };
+/* 열차 위 글은 서울시 안내문(arvlMsg2) 그대로, 괄호 속 역 이름과 [ ] 만 뗌: '4분 후'·'3번째 전역'·'전역 출발'·'기흥 도착' (어림값 쓰지 않음 — 서이사님) */
+const mins = a => String(a.msg || '').replace(/\s*\(.*?\)\s*/g, '').replace(/[\[\]]/g, '').trim();
 /* 노선도 띠 위에 지금 오는 열차를 올림(기준역 쪽을 향함). 내가 탈 쪽(왼쪽에서 오는) 열차는 진하게, 반대편은 옅게 */
-function liveOnRoute(list, st, line, to, spm) {
+function liveOnRoute(list, st, line, to) {
   const rw = document.querySelector('.rmap .rw'); if (!rw) return;
   const R = trainsAround(list, st, line, to); if (!R) return;
   rw.querySelectorAll('.tn').forEach(e => e.remove());
@@ -1516,8 +1514,8 @@ function liveOnRoute(list, st, line, to, spm) {
   /* 기준역에 막 들어온 열차(off 0)는 가는 방향을 모르니 도착정보의 toward 로 진하기 결정. 1.3칸 안에 겹치면 한 층 위로 */
   const anyTw = R.T.some(o => o.a.toward), low = []; let up = false;
   [...R.T].sort((p, q) => Math.abs(p.off) - Math.abs(q.off)).forEach(o => { const ix = bix + Math.trunc(o.off), cell = cells[ix]; if (!cell) return;
-    const faint = o.off > 0 || o.off === 0 && anyTw && !o.a.toward, lift = low.some(u => Math.abs(u - o.off) < 1.3);
-    const e = document.createElement('span'); e.className = `tn${o.off > 0 ? ' r' : ''}${faint ? ' op' : ''}${lift ? ' up' : ''}`; e.innerHTML = `<em>${mins(o.a, spm)}</em>${o.a.exp ? '<b class="xb">급</b>' : ''}${TRAIN_SVG}`;   // 급행은 빨간 '급' 딱지
+    const faint = o.off > 0 || o.off === 0 && anyTw && !o.a.toward, lift = low.some(u => Math.abs(u - o.off) < 2.5);   // 안내문이 길어 2.5칸 안이면 위로
+    const e = document.createElement('span'); e.className = `tn${o.off > 0 ? ' r' : ''}${faint ? ' op' : ''}${lift ? ' up' : ''}`; e.innerHTML = `<em>${esc(mins(o.a))}</em>${o.a.exp ? '<b class="xb">급</b>' : ''}${TRAIN_SVG}`;   // 급행은 빨간 '급' 딱지
     e.style.left = (50 + (o.off % 1 ? Math.sign(o.off) * 50 : 0)) + '%'; cell.appendChild(e); if (lift) up = true; else low.push(o.off); });
   rw.classList.toggle('up2', up);
 }
@@ -1538,8 +1536,8 @@ async function liveStart() {
     const wk = +box.dataset.walk || 0, ok = wk ? (d.list || []).find(a => a.toward && a.sec >= wk * 60) : null;
     ul.innerHTML = (wk ? `<p class="sheet-p" style="margin:6px 0 2px">${ok ? `지금 나가면 <b>${Math.ceil(ok.sec / 60)}분 뒤</b> 열차(지금 ${esc(ok.at || '')})를 탈 수 있어요.` : '걸어서 ' + wk + '분 안에 오는 열차뿐이에요. 다음 열차 정보가 뜨면 알려 드려요.'}</p>` : '')
       + (document.querySelector('.rmap .rw') ? '' : posStrip(d.list || [], box.dataset.st)) + (d.list || []).map(a => `<div class="lv ${a.toward ? 'tw' : ''}"><span class="d">${esc(a.line.replace(/\s*-\s*/, ' · '))}${a.exp ? ' <i>급행</i>' : ''}${a.last ? ' <i class="lc">막차</i>' : ''}</span>
-      <b>${esc(a.msg)}${ok === a ? ' · 탈 수 있음' : ''}</b><small>${(m => m ? m + ' · ' : '')(mins(a, +box.dataset.spm || 2))}${esc(a.at)}</small></div>`).join('') || `<p class="sheet-p" style="margin:6px 0 0">${esc(d.note || d.error || '지금 들어오는 열차 정보가 없어요')}</p>`;
-    liveOnRoute(d.list || [], box.dataset.st, box.dataset.line, box.dataset.to, +box.dataset.spm || 2);
+      <b>${esc(a.msg)}${ok === a ? ' · 탈 수 있음' : ''}</b><small>${a.sec ? Math.ceil(a.sec / 60) + '분 · ' : ''}${esc(a.at)}</small></div>`).join('') || `<p class="sheet-p" style="margin:6px 0 0">${esc(d.note || d.error || '지금 들어오는 열차 정보가 없어요')}</p>`;
+    liveOnRoute(d.list || [], box.dataset.st, box.dataset.line, box.dataset.to);
   } catch (e) { at.textContent = '받지 못했어요'; }
   if (sheet.isOpen && document.getElementById('live')) liveTm = setTimeout(liveStart, 20000);
 }
