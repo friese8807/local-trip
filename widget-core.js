@@ -52,7 +52,11 @@ async function getData(o) {
 /* 배경: 카드 색만 (물결은 뺌 — 앱 출장 카드와 같게) */
 function bg(w, fam) { w.backgroundColor = new Color(C.bg); }
 const nextLine = d => { const a = (d.after || [])[0]; return a ? `다음: ${a.d !== (d.train || {}).d ? md(a.d) + " " : ""}${a.s} ${a.k === "meet" ? "회의" : a.t}` : ""; };
-const YEL = C.big;   // 큰 숫자 색 (예전 이름 그대로)
+const YEL = C.big;
+/* 중간 위젯 안쪽 폭(pt): 아이폰 화면 폭마다 위젯 폭이 달라서(338~364) 고정 폭을 넘기면 내용이 왼쪽 끝에 붙어 버림 → 화면 폭으로 계산, 좌우 여백 14씩 */
+const MED_W = (() => { let sw = 393; try { sw = Device.screenSize().width; } catch (e) {}
+  const t = [[440, 364], [430, 364], [428, 364], [414, 360], [402, 345], [393, 338], [390, 338], [375, 329], [360, 322]].find(([k]) => sw >= k);
+  return (t ? t[1] : Math.round(sw * 0.86)) - 28 - 2; })();   // 큰 숫자 색 (예전 이름 그대로)
 // 지하철 노선 공식 색 (앱 LINE_COLOR 와 같게, 자주 타는 것만)
 const LC = [[/수인|분당/, "#F5A200"], [/GTX/i, "#9A6292"], [/공항/, "#0090D2"], [/9호선/, "#BDB092"], [/신분당/, "#D4003B"], [/1호선/, "#0052A4"], [/2호선/, "#00A84D"], [/3호선/, "#EF7C1C"], [/4호선/, "#00A5DE"]];
 const lineCol = l => new Color((LC.find(([r]) => r.test(l || "")) || [0, "#F5A200"])[1]);
@@ -159,12 +163,13 @@ function miniRow(p, x, now, w, fs = 13) {
   txt(r, x.s, fs, now ? C.big : c, "b", 0.8); r.addSpacer(5); txt(r, x.t, fs, now ? C.big : c, now ? "b" : "m", 0.6); r.addSpacer();
 }
 function mediumToday(w, d) {
-  const f = d.focus, L = d.list, at = d.at, cur = L.findIndex(x => !x.done), h = f ? hero(f, d) : null, CW = 336, rest = L.slice(Math.max(0, cur));
+  const f = d.focus, L = d.list, at = d.at, cur = L.findIndex(x => !x.done), h = f ? hero(f, d) : null, CW = MED_W, rest = L.slice(Math.max(0, cur));
   const hd = hstack(w); txt(hd, h ? h.head : `오늘 일정 · ${d.trip.city} 출장`, 12, C.sub, "s", 0.7); hd.addSpacer(); txt(hd, d.when, 11, C.sub);
   const heroCol = (p, wd) => { const a = vstack(p); if (wd) a.size = new Size(wd, 0); txt(a, h ? h.big : "일정 끝", 30, YEL, "rb", 0.5); txt(a, h ? h.cap : "", 14, C.ink, "b", 0.6); if (h && !h.strip && h.foot) txt(a, h.foot, 13, C.sub, "s", 0.6); return a; };
   /* A안: 왼쪽 지금 할 일(큰 글씨), 오른쪽 남은 일정(지하철 타기 전이면 실시간 노선 띠), 아래 하루 24시간 막대 */
-  w.addSpacer(4); const r = hstack(w); r.topAlignContent(); heroCol(r, h && h.strip ? 0 : 176); r.addSpacer(8);
-  if (h && h.strip) { const s = vstack(r); strip(s, f, 190); } else { const b = vstack(r); rest.slice(0, 4).forEach((x, j) => miniRow(b, x, j === 0, 152, 12.5)); }
+  w.addSpacer(4); const r = hstack(w); r.topAlignContent(); const LW = Math.round(CW * 0.52), RW = CW - LW - 8;   // 왼쪽 큰 글씨 52%, 오른쪽 일정·실시간 띠
+  heroCol(r, LW); r.addSpacer(8);
+  if (h && h.strip) { const s = vstack(r); strip(s, f, RW); } else { const b = vstack(r); rest.slice(0, 4).forEach((x, j) => miniRow(b, x, j === 0, RW, 12.5)); }
   w.addSpacer(); timeBar(w, L, at, CW);
 }
 function medium(w, d, big) {
@@ -181,7 +186,7 @@ function medium(w, d, big) {
     w.addSpacer(3);
     const r = hstack(w);
     const a = vstack(r); txt(a, h.big, 32, YEL, "rb", 0.5); txt(a, h.cap, 12, C.ink, "b", 0.6); if (!h.strip && h.foot) txt(a, h.foot, 11, C.sub, "s", 0.6);
-    if (h.strip) { r.addSpacer(10); const s = vstack(r); strip(s, f, 196); } else r.addSpacer();
+    if (h.strip) { r.addSpacer(10); const s = vstack(r); strip(s, f, Math.min(196, MED_W - 140)); } else r.addSpacer();
     w.addSpacer(8);
     const same = k && (f.k === "ktx" || f.k === "ride") && f.s === k.s && k.d === d.today;
     if (k && !same) ticket(w, k, k.d === d.today ? "🚄 다음 기차" : `🚄 ${k.dl} 기차`);

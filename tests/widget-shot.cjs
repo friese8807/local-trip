@@ -1,12 +1,14 @@
 /* 아이폰 위젯 사진 — widget-core.js 를 가짜 Scriptable(HTML 로 그리는 흉내)로 크롬에서 그려 찍는다. 시안·확인용.
- *   node tests/widget-shot.cjs --now 2026-12-03T07:20 [--fam medium|large|small] [--dark] [--dv A] [--live] [--cals 파일.cjs] [--out 폴더]
+ *   node tests/widget-shot.cjs --now 2026-12-03T07:20 [--fam medium|large|small] [--dark] [--dv A] [--live] [--phone 393] [--cals 파일.cjs] [--out 폴더]
  *   --live : 기흥역 실시간 열차 예시(양방향·급행)를 넣음
  * 실제 아이폰과 글자 폭·줄임이 조금 다를 수 있다(SF 글꼴 대신 비슷한 글꼴). 최종 모양은 아이폰 Scriptable 미리보기로 본다. */
 const fs = require('fs'), path = require('path'), os = require('os');
 const { chromium } = require('playwright');
 const gas = require('./fake-gas.cjs');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
-const SIZE = { small: [170, 170], medium: [364, 170], large: [364, 382] };   // iPhone 15 Pro Max 크기(pt)
+const PHONE = +arg('phone', 393);   // 화면 폭(pt): 393 = 아이폰 15·16 (서이사님 폰), 430 = Pro Max
+const MW = ([[430, 364], [414, 360], [402, 345], [393, 338], [375, 329]].find(([k]) => PHONE >= k) || [0, 322])[1], MH = PHONE >= 428 ? 170 : 158;
+const SIZE = { small: [MH, MH], medium: [MW, MH], large: [MW, Math.round(MH * 2.25)] };
 
 const LIVE = { 기흥: [
   { trainLineNm: '왕십리행 - 신갈방면', updnLine: '상행', arvlMsg2: '[2]번째 전역 (청명)', arvlMsg3: '청명', subwayId: '1075', barvlDt: '0', ordkey: '01002왕십리0', arvlCd: '99' },
@@ -23,7 +25,7 @@ const LIVE = { 기흥: [
     body{margin:0;padding:20px;background:${dark ? '#000' : '#e9ecf1'};font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans CJK KR","Noto Sans KR",sans-serif}
     #w{display:inline-block;overflow:hidden;border-radius:22px;box-shadow:0 2px 10px rgba(0,0,0,.15)} .st{display:flex;min-width:0;min-height:0;box-sizing:border-box;flex:0 0 auto}
     .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%;flex:0 1 auto;line-height:1.2}</style><div id="w"></div>`);
-  await p.evaluate(async ({ core, data, fam, dark, dv, SIZE }) => {
+  await p.evaluate(async ({ core, data, fam, dark, dv, SIZE, PHONE }) => {
     window.__DV = dv;   // 시안 스위치 (widget-core 에서 typeof __DV 로 읽음)
 
     const css = c => c ? c.css : 'transparent';
@@ -61,7 +63,7 @@ const LIVE = { 기흥: [
     class ListWidget extends St { constructor() { super(true); const [w, h] = SIZE[fam] || SIZE.medium; Object.assign(this.el.style, { width: w + 'px', height: h + 'px', justifyContent: 'center', alignItems: 'stretch', overflow: 'hidden' });
         document.getElementById('w').appendChild(this.el); } async presentMedium() {} async presentSmall() {} async presentLarge() {} }
     const env = { ListWidget, Color, Font: FONT, Size, Point, Rect, Path, DrawContext, LinearGradient: function () {},
-      Device: { isUsingDarkAppearance: () => dark }, Request: function () { this.loadJSON = async () => ({ ok: true, data }); },
+      Device: { isUsingDarkAppearance: () => dark, screenSize: () => ({ width: PHONE, height: 852 }) }, Request: function () { this.loadJSON = async () => ({ ok: true, data }); },
       FileManager: { local: () => ({ cacheDirectory: () => '/tmp', joinPath: (a, b) => a + '/' + b, writeString() {}, fileExists: () => false }) },
       config: { widgetFamily: fam }, args: {}, Script: { setWidget() {}, complete() {} } };
     const mod = { exports: null };
@@ -70,7 +72,7 @@ const LIVE = { 기흥: [
     // minimumScaleFactor 흉내: 넘치면 글자를 줄임
     document.querySelectorAll('.tx').forEach(t => { const fs0 = +t.dataset.fs, mn = +(t.dataset.min || 1); let s = fs0;
       while (t.scrollWidth > t.clientWidth + .5 && s > fs0 * mn) { s -= .5; t.style.fontSize = s + 'px'; } });
-  }, { core, data, fam, dark, dv, SIZE });
+  }, { core, data, fam, dark, dv, SIZE, PHONE });
   const f = path.join(out, `widget-${fam}-${now.replace(/[-:]/g, '').replace('T', '-')}${dv ? '-' + dv : ''}${dark ? '-dark' : ''}.png`);
   fs.mkdirSync(out, { recursive: true });
   await (await p.$('#w')).screenshot({ path: f, omitBackground: false });
