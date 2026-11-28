@@ -508,7 +508,9 @@ function arrival_(station, toward) {
   var msg = (j.errorMessage && j.errorMessage.code !== 'INFO-000') ? j.errorMessage.message : (j.code && j.code !== 'INFO-000' ? j.message : '');
   var list = (j.realtimeArrivalList || []).map(function (a) {
     return { line: String(a.trainLineNm || ''), updn: String(a.updnLine || ''), msg: String(a.arvlMsg2 || ''), at: String(a.arvlMsg3 || ''),
-      sec: +a.barvlDt || 0, last: a.lstcarAt === '1', exp: /급행/.test(a.btrainSttus || ''), toward: toward && String(a.trainLineNm || '').indexOf(toward.replace(/역$/, '')) >= 0 };
+      sec: +a.barvlDt || 0, last: a.lstcarAt === '1', exp: /급행/.test(a.btrainSttus || ''), toward: toward && String(a.trainLineNm || '').indexOf(toward.replace(/역$/, '')) >= 0,
+      // 열차 위치: ordkey 3~5번째 글자 = 이 역까지 남은 정거장 수, arvlCd = 0 진입·1 도착·2 출발·3 전역출발·4 전역진입·5 전역도착·99 운행 중
+      away: parseInt(String(a.ordkey || '').substr(2, 3), 10), cd: +a.arvlCd, no: String(a.btrainNo || '') };
   });
   list.sort(function (a, b) { return (b.toward - a.toward) || (a.sec - b.sec); });
   return { list: list.slice(0, 8), at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), note: msg && !list.length ? msg : '' };

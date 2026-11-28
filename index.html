@@ -280,6 +280,12 @@ button.leg.flash{animation:flash 1.4s ease-out}
 .lvbox .lh2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.lvbox .lh2 b{font-size:14px}.lvbox .lh2 span{font-size:11.5px;color:var(--muted)}
 .lv{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:7px 0;border-top:1px solid var(--line);align-items:center}
 .lv:first-child{border-top:0}.lv .d{font-size:12.5px;color:var(--muted);grid-column:1/3}.lv b{font-size:15px}.lv small{font-size:12px;color:var(--muted);text-align:right}
+.pstrip{margin:8px 0 4px}.pstrip .pl{position:relative;height:34px}.pstrip .pl::before{content:'';position:absolute;left:4%;right:0;top:20px;height:3px;border-radius:2px;background:var(--line)}
+.pstrip .pt{position:absolute;top:17px;width:2px;height:9px;margin-left:-1px;background:var(--muted);opacity:.45}
+.pstrip .me{position:absolute;top:13px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+.pstrip .pd{position:absolute;top:15px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#2f7de1;border:2px solid #fff;transition:left .6s}.pstrip .pd.ex{background:#d9534f}
+.pstrip .pd em{position:absolute;bottom:13px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10.5px;white-space:nowrap;color:var(--muted)}
+.pstrip .pax{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding-left:4%}
 .lv.tw b{color:var(--accent)}.lv i{font-style:normal;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:var(--p-warn);color:var(--p-warn-ink)}.lv i.lc{background:var(--p-stop);color:var(--p-stop-ink)}
 .lv-link{display:block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--accent);text-decoration:none}
 /* 점심 맛집 안내 */
@@ -779,7 +785,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795825805';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795826356';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1309,6 +1315,18 @@ function legSheet(key) {
     const b = document.getElementById('sheetBody'), k = dx < 0 ? b.dataset.legNext : b.dataset.legPrev;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4 && k) legSheet(k); }, { passive: true });
 })();
+/* 열차 위치 띠: 내가 타는 역을 오른쪽 끝에 두고, 가는 방향 열차가 몇 정거장 앞에 있는지 점으로 (도착정보의 남은 정거장 수로 그림) */
+function posStrip(list, st) {
+  const tw = list.some(a => a.toward), dir = tw ? null : list[0]?.updn;
+  const L = list.filter(a => (tw ? a.toward : a.updn === dir) && a.cd !== 2 && Number.isFinite(a.away) && a.away <= 8);
+  if (!L.length) return '';
+  const pos = a => Math.max(0, a.away - (a.cd === 3 || a.cd === 0 ? .5 : 0));   // 앞 역을 떠났거나 진입 중이면 반 칸 앞으로
+  const max = Math.max(4, Math.ceil(Math.max(...L.map(pos))) + 1), x = p => (96 - p / max * 90).toFixed(1);
+  const ticks = Array.from({ length: max + 1 }, (_, k) => `<i class="pt" style="left:${x(k)}%"></i>`).join('');
+  const dots = L.map(a => `<span class="pd ${a.exp ? 'ex' : ''}" style="left:${x(pos(a))}%"><em>${esc(a.at || '')}</em></span>`).join('');
+  return `<div class="pstrip" aria-label="${esc(st)}역으로 오는 열차 위치"><div class="pl">${ticks}${dots}<b class="me" style="left:${x(0)}%"></b></div>
+    <div class="pax"><span>${max}정거장 전</span><span>${esc(st)}</span></div></div>`;
+}
 /* 실시간 도착: 상세 시트가 열려 있는 동안 20초마다. 서버에 인증키가 없거나 예시 모드면 안내만 */
 let liveTm = 0;
 async function liveStart() {
@@ -1321,7 +1339,7 @@ async function liveStart() {
     if (!document.body.contains(box)) return;
     if (d.nokey) { at.textContent = '인증키를 넣으면 앱 안에서 보여요'; ul.innerHTML = '<p class="sheet-p" style="margin:6px 0 0">지금은 아래 네이버 링크로 확인해 주세요.</p>'; return; }
     at.textContent = d.at ? d.at + ' 기준 · 20초마다' : '';
-    ul.innerHTML = (d.list || []).map(a => `<div class="lv ${a.toward ? 'tw' : ''}"><span class="d">${esc(a.line.replace(/\s*-\s*/, ' · '))}${a.exp ? ' <i>급행</i>' : ''}${a.last ? ' <i class="lc">막차</i>' : ''}</span>
+    ul.innerHTML = posStrip(d.list || [], box.dataset.st) + (d.list || []).map(a => `<div class="lv ${a.toward ? 'tw' : ''}"><span class="d">${esc(a.line.replace(/\s*-\s*/, ' · '))}${a.exp ? ' <i>급행</i>' : ''}${a.last ? ' <i class="lc">막차</i>' : ''}</span>
       <b>${esc(a.msg)}</b><small>${a.sec ? Math.ceil(a.sec / 60) + '분 · ' : ''}${esc(a.at)}</small></div>`).join('') || `<p class="sheet-p" style="margin:6px 0 0">${esc(d.note || d.error || '지금 들어오는 열차 정보가 없어요')}</p>`;
   } catch (e) { at.textContent = '받지 못했어요'; }
   if (sheet.isOpen && document.getElementById('live')) liveTm = setTimeout(liveStart, 20000);
