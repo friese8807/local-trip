@@ -490,6 +490,11 @@ a.btn{text-decoration:none}
 .dayline .seg{display:flex;align-items:center;justify-content:center;overflow:hidden}
 .dayline .seg span{font-style:normal;font-size:10.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;text-shadow:0 1px 1px rgba(0,0,0,.25);pointer-events:none}
 .ak-sheet.legfix{height:80%}.ak-sheet.legfix .body{flex:1}
+.card.wg summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;margin:-2px 0}.card.wg summary::-webkit-details-marker{display:none}
+.wg-ic{width:38px;height:38px;border-radius:12px;background:var(--chip);display:grid;place-items:center;font-size:19px;flex:none}
+.wg-sum{flex:1;min-width:0;display:flex;flex-direction:column}.wg-sum b{font-size:16px}.wg-sum small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wg-cv{font-style:normal;font-size:20px;color:var(--muted);transition:transform .2s}.card.wg[open] .wg-cv{transform:rotate(90deg)}.card.wg[open] summary{margin-bottom:10px}
+@media (prefers-reduced-motion:reduce){.wg-cv{transition:none}}
 .wg-steps{margin:8px 0 0;padding-left:20px;font-size:13.5px;line-height:1.6}.wg-steps li{margin:4px 0}.wg-steps a{color:var(--accent);font-weight:700;text-decoration:none}
 .wg-note{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
 .ticket .bt b .plug{font-style:normal;font-size:13px;margin-left:4px;vertical-align:1px}
@@ -820,7 +825,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795845304';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795845841';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1374,7 +1379,9 @@ function renderSet(sc) {
     <div class="card"><h2>기차 알림</h2><p>캘린더 기차표 기준으로 <b>출발 5분 전</b>과 <b>도착 5분 전</b>에 이 휴대폰으로 알려 줘요.</p>
       <p style="margin-top:6px;font-size:12.5px">지금: ${esc(!SRV() ? '서버를 먼저 연결해 주세요' : Push.note(Push.state))}</p>
       ${SRV() && (Push.state === 'on' || Push.state === 'off') ? `<button class="btn ${Push.state === 'on' ? 'ghost' : ''}" type="button" id="pushBtn">${Push.state === 'on' ? '알림 끄기' : '이 휴대폰으로 받기'}</button>` : ''}</div>
-    <div class="card wg"><h2>홈 화면 위젯</h2><p>다음 기차 시각·구간·호차·좌석을 홈 화면과 잠금 화면에서 바로 봐요. 15~30분마다 저절로 새로 고쳐지고, 누르면 이 앱이 열려요.</p>
+    <!-- 홈 화면 위젯 안내: 평소엔 한 줄 요약, 누르면 4단계가 펼쳐짐 (서이사님: 다 펼쳐 두면 지저분) -->
+    <details class="card wg"><summary><span class="wg-ic">📲</span><span class="wg-sum"><b>홈 화면 위젯</b><small>홈·잠금 화면에 지금 할 일 · 설치 4단계</small></span><i class="wg-cv">›</i></summary>
+      <p>15~30분마다 저절로 새로 고쳐지고, 누르면 이 앱이 열려요.</p>
       <ol class="wg-steps">
         <li><b>Scriptable</b> 앱을 받아요 (무료). <a href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">앱스토어 열기 ›</a></li>
         <li>아래 <b>코드 복사</b>를 눌러요. 이 서버 주소와 연결 암호가 이미 들어 있어요.</li>
@@ -1382,7 +1389,7 @@ function renderSet(sc) {
         <li>홈 화면 빈 곳을 길게 누르고 <b>편집 → 위젯 추가 → Scriptable</b>에서 크기를 고른 뒤, 위젯을 길게 눌러 <b>위젯 편집 → Script: 지방 출장</b>.</li>
       </ol>
       <p class="wg-note">잠금 화면: 잠금 화면을 길게 누르고 <b>사용자화 → 위젯</b>에서 Scriptable을 추가해요. 위젯 모양을 고치면 다음 새로고침 때 저절로 바뀌어요.</p>
-      ${SRV() ? '<button class="btn" type="button" data-do="wgcopy">코드 복사</button>' : '<p class="wg-note">서버를 먼저 연결해 주세요.</p>'}</div>
+      ${SRV() ? '<button class="btn" type="button" data-do="wgcopy">코드 복사</button>' : '<p class="wg-note">서버를 먼저 연결해 주세요.</p>'}</details>
     <p class="diag">${AppKit.env(BUILD)}</p>`;
 }
 
