@@ -5,7 +5,7 @@
  *   s.load_()  s.widget_()  s.parseTrain_({...})  s.handle_({ action: 'load', token: 'tok' })
  *
  * 흉내 내는 것: CalendarApp(tests/fixtures.cjs 일정) · Utilities.formatDate(한국 시각) · 스크립트 속성 · 캐시(항상 비어 있음)
- * 흉내 안 내는 것: UrlFetchApp(푸시·실시간 도착은 실제 서버에서만), 트리거 */
+ * 흉내 안 내는 것: 푸시, 트리거. 실시간 도착은 gas({ arrivals: { 기흥: [서울 API 의 realtimeArrivalList 줄…] } }) 로 넣은 것만 */
 const fs = require('fs'), path = require('path');
 const CODE = fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8');
 
@@ -22,7 +22,7 @@ function event(title, d, s, e, o = {}) {
   };
 }
 
-module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {} } = {}) {
+module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {}, arrivals } = {}) {
   const NOW = new Date(now + ':00+09:00').getTime();
   const data = cals || require('./fixtures.cjs')(event);
   const created = [];
@@ -38,9 +38,11 @@ module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {} } = {
       base64EncodeWebSafe: s => Buffer.from(s).toString('base64url'),
     },
     CalendarApp: { getAllCalendars: () => Object.keys(data).map(calObj), getCalendarsByName: n => [calObj(n)] },
-    PropertiesService: { getScriptProperties: () => { const P = { APP_TOKEN: 'tok', ...props }; return { getProperty: k => P[k] ?? null, setProperty: (k, v) => { P[k] = v; }, getKeys: () => Object.keys(P), deleteProperty: k => delete P[k] }; } },
+    PropertiesService: { getScriptProperties: () => { const P = { APP_TOKEN: 'tok', ...(arrivals ? { SEOUL_SUBWAY_KEY: 'test' } : {}), ...props }; return { getProperty: k => P[k] ?? null, setProperty: (k, v) => { P[k] = v; }, getKeys: () => Object.keys(P), deleteProperty: k => delete P[k] }; } },
     CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
     Logger: { log: () => {} },
+    UrlFetchApp: { fetch: url => { const st = decodeURIComponent(url.split('/').pop()); const j = { errorMessage: { code: 'INFO-000' }, realtimeArrivalList: (arrivals || {})[st] || [] };
+      return { getContentText: () => JSON.stringify(j), getResponseCode: () => 200 }; } },
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }) },
     ContentService: {}, HtmlService: {},
   };
@@ -48,7 +50,7 @@ module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {} } = {
   const RD = Date;
   const FakeDate = class extends RD { constructor(...a) { a.length ? super(...a) : super(NOW); } static now() { return NOW; } };
   const names = Object.keys(sandbox);
-  const fns = new Function(...names, 'Date', CODE + '\nreturn { load_, widget_, handle_, parseTrain_, parseSubway_, findTrips_, periods_, attendees_ };');
+  const fns = new Function(...names, 'Date', CODE + '\nreturn { load_, widget_, focus_, handle_, parseTrain_, parseSubway_, findTrips_, periods_, attendees_ };');
   const api = fns(...names.map(k => sandbox[k]), FakeDate);
   api.created = created; api.event = event;
   return api;

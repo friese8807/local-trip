@@ -124,11 +124,13 @@ function load_() {
   return { today: today, trip: next, trips: trips.slice(-40), history: history, monthly: months, at: new Date().toISOString() };
 }
 
-/** 아이폰 위젯(Scriptable)용 짧은 자료: 다음 기차 한 장 + 그다음 일정 몇 개. 5분 동안은 캐시 */
+/** 아이폰 위젯(Scriptable)용 짧은 자료 (3안 '지금 할 일'). 1분 동안은 캐시
+ *  focus: 지금 할 일 하나 — 곧 탈 지하철(실시간 위치 live) · 곧 탈 기차 · 타고 있는 기차 · 다음 회의
+ *  train: 다음 기차 한 장, list: 오늘 일정, after: 기차 다음 일정 (예전 위젯용) */
 function widget_() {
-  var now = new Date(), c = CacheService.getScriptCache(), k = 'wg:' + Utilities.formatDate(now, TZ, 'yyyyMMddHH') + Math.floor(now.getMinutes() / 5);
+  var now = new Date(), c = CacheService.getScriptCache(), k = 'wg2:' + Utilities.formatDate(now, TZ, 'yyyyMMddHHmm');
   var hit = c.get(k); if (hit) return JSON.parse(hit);
-  var today = ymd_(now), hm = hm_(now), out = { at: hm, today: today, day: mdw_(today) };
+  var today = ymd_(now), hm = hm_(now), at = toMin_(hm), out = { at: hm, today: today, day: mdw_(today) };
   var trips = findTrips_(events_(addDays_(today, -10), addDays_(today, 70)), today);
   var t = trips.filter(function (x) { return x.to >= today; })[0];
   if (t) {
@@ -139,14 +141,44 @@ function widget_() {
     var tr = up.filter(function (o) { return o.x.m === 'ktx'; })[0];
     var lab = function (o) { var x = o.x; return { d: o.d, dl: mdw_(o.d), s: x.s, e: x.e, k: x.k === 'meet' ? 'meet' : x.m, t: x.k === 'meet' ? x.title.replace(/^\[[^\]]+\]\s*/, '') : x.from + ' → ' + x.to }; };
     if (tr) {
-      var x = tr.x, tg = (x.tags || []).join(' ');
-      out.train = { d: tr.d, dl: mdw_(tr.d), line: x.line, s: x.s, e: x.e, from: x.from, to: x.to, car: x.car || '', seat: x.seat || '',
-        dir: /역방향/.test(tg) ? '역방향' : (/순방향/.test(tg) || /산천/.test(x.line)) ? '순방향' : '' };
+      var x = tr.x;
+      out.train = { d: tr.d, dl: mdw_(tr.d), line: x.line, s: x.s, e: x.e, from: x.from, to: x.to, car: x.car || '', seat: x.seat || '', dir: dirOf_(x) };
       out.after = up.filter(function (o) { return o.d > tr.d || (o.d === tr.d && o.x.s > tr.x.s); }).slice(0, 4).map(lab);
     } else out.after = up.slice(0, 4).map(lab);
+    var day = (t.days[today] || []).filter(function (x) { return x.k === 'move' || x.k === 'meet'; });
+    out.list = day.map(function (x) {
+      var mv = x.k === 'move', tg = (x.tags || []).join(' ').replace(/빠른(환승|하차)\s*/, '');
+      return { s: x.s, e: x.e, k: mv ? x.m : 'meet', done: x.e < hm,
+        t: mv ? (x.m === 'ktx' ? x.line + ' ' : '') + x.from + ' → ' + x.to : x.title.replace(/^\[[^\]]+\]\s*/, ''),
+        sub: mv ? (x.m === 'ktx' ? (x.car ? x.car + '호차 ' + x.seat : '') : String(x.line || '').replace(/선$/, '') + (tg ? ' · ' + tg : '')) : (x.place || '') };
+    });
+    out.focus = focus_(day, hm, at);
   }
-  c.put(k, JSON.stringify(out), 300);
+  c.put(k, JSON.stringify(out), 60);
   return out;
+}
+function dirOf_(x) { var tg = (x.tags || []).join(' '); return /역방향/.test(tg) ? '역방향' : (/순방향/.test(tg) || /산천/.test(x.line)) ? '순방향' : ''; }
+function toMin_(t) { var p = String(t).split(':'); return +p[0] * 60 + +p[1]; }
+/** 위젯 맨 위 '지금 할 일': 타고 있는 기차 → 1시간 안에 탈 지하철(실시간 위치) → 다음 기차 → 다음 회의 */
+function focus_(day, hm, at) {
+  var ride = day.filter(function (x) { return x.m === 'ktx' && x.s <= hm && hm < x.e; })[0];
+  if (ride) return { k: 'ride', s: ride.s, e: ride.e, from: ride.from, to: ride.to, line: ride.line, min: toMin_(ride.e) - at };
+  var nx = day.filter(function (x) { return x.s >= hm; })[0];
+  if (!nx) return null;
+  var min = toMin_(nx.s) - at;
+  if (nx.k === 'move' && (nx.m === 'sub' || nx.m === 'gtx') && min <= 60) {
+    var f = { k: 'sub', s: nx.s, st: nx.from, to: nx.to, line: nx.line, tag: (nx.tags || []).join(' ').replace(/빠른(환승|하차)\s*/, ''), min: min };
+    var a = arrival_(nx.from, nx.to);
+    if (a && a.list) {
+      f.live = a.list.filter(function (x) { return x.toward && x.cd !== 2 && isFinite(x.away) && x.away <= 8; }).slice(0, 3)
+        .map(function (x) { return { away: Math.max(0, x.away - (x.cd === 3 || x.cd === 0 ? 0.5 : 0)), sec: x.sec, at: x.at, exp: x.exp }; });
+      f.liveAt = a.at ? a.at.slice(0, 5) : '';
+    } else if (a && a.nokey) f.nokey = true;
+    return f;
+  }
+  if (nx.k === 'move' && nx.m === 'ktx') return { k: 'ktx', s: nx.s, e: nx.e, from: nx.from, to: nx.to, line: nx.line, car: nx.car || '', seat: nx.seat || '', dir: dirOf_(nx), min: min };
+  if (nx.k === 'meet') return { k: 'meet', s: nx.s, title: nx.title.replace(/^\[[^\]]+\]\s*/, ''), place: nx.place || '', min: min };
+  return { k: 'move', s: nx.s, from: nx.from, to: nx.to, line: nx.line, min: min };
 }
 
 /** 캘린더 전부에서 한 번에 받아 날짜별로 둔다 (캘린더를 날마다 다시 부르지 않게) */
@@ -494,6 +526,7 @@ function jwt_(v, aud) {
 /* ───────── 지하철 실시간 도착 (서울 열린데이터광장 '실시간 지하철 도착정보') ─────────
  * 스크립트 속성 SEOUL_SUBWAY_KEY 에 인증키(data.seoul.go.kr → 실시간 지하철 인증키, 무료)를 넣으면 동작한다.
  * station: 역 이름('기흥역'·'구성' 모두 됨), toward: 가는 쪽 다음 역(이 이름이 '○○방면'에 들어간 열차를 앞에) */
+var DIR_HINT_ = { 기흥: [['상행', /신갈|구성|보정|죽전|정자|서현|야탑|모란|복정|수서|선릉|왕십리|청량리|동탄/], ['하행', /상갈|청명|영통|망포|수원|고색|오이도|인천/]] };
 function arrival_(station, toward) {
   var key = PropertiesService.getScriptProperties().getProperty('SEOUL_SUBWAY_KEY');
   if (!key) return { nokey: true };
@@ -512,6 +545,11 @@ function arrival_(station, toward) {
       // 열차 위치: ordkey 3~5번째 글자 = 이 역까지 남은 정거장 수, arvlCd = 0 진입·1 도착·2 출발·3 전역출발·4 전역진입·5 전역도착·99 운행 중
       away: parseInt(String(a.ordkey || '').substr(2, 3), 10), cd: +a.arvlCd, no: String(a.btrainNo || '') };
   });
+  // 열차 이름(○○방면)에 가는 쪽 역이 없으면 역별 방향 짐작 (앱 index.html 의 DIR_HINT 와 같게)
+  if (toward && !list.some(function (a) { return a.toward; })) {
+    var hint = (DIR_HINT_[st] || []).filter(function (h) { return h[1].test(toward); })[0];
+    if (hint) list.forEach(function (a) { a.toward = a.updn === hint[0]; });
+  }
   list.sort(function (a, b) { return (b.toward - a.toward) || (a.sec - b.sec); });
   return { list: list.slice(0, 8), at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), note: msg && !list.length ? msg : '' };
 }

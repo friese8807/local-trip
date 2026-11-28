@@ -1,6 +1,7 @@
 // LOCALTRIP_WIDGET — 지방 출장 위젯 본체 (Scriptable 앱용)
 // 로더가 실행될 때마다 이 파일을 새로 받아 씁니다. 여기만 고쳐서 올리면 모든 폰의 위젯이 바뀝니다.
-// 모양: A안 '기차표' — 다음 기차 시각·구간·호차·좌석·방향. 기차가 없으면 출장 요약과 다음 일정.
+// 모양: 3안 '지금 할 일' — 맨 위에 곧 탈 지하철(실시간 위치 띠)·기차·타는 중인 기차·다음 회의를 크게,
+//        그 아래 다음 기차표, 큰 위젯은 오늘 일정. 오늘 할 일이 없으면 다음 기차표(예전 A안).
 // 크기: 작은·중간·큰 위젯, 잠금 화면(사각형·한 줄·원)
 
 const APP_URL = "https://friese8807.github.io/local-trip/";
@@ -50,37 +51,100 @@ function bg(w) {
   g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); w.backgroundGradient = g;
 }
 const nextLine = d => { const a = (d.after || [])[0]; return a ? `다음: ${a.d !== (d.train || {}).d ? md(a.d) + " " : ""}${a.s} ${a.k === "meet" ? "회의" : a.t}` : ""; };
+const YEL = new Color("#ffd27a");
+// 지하철 노선 공식 색 (앱 LINE_COLOR 와 같게, 자주 타는 것만)
+const LC = [[/수인|분당/, "#F5A200"], [/GTX/i, "#9A6292"], [/공항/, "#0090D2"], [/9호선/, "#BDB092"], [/신분당/, "#D4003B"], [/1호선/, "#0052A4"], [/2호선/, "#00A84D"], [/3호선/, "#EF7C1C"], [/4호선/, "#00A5DE"]];
+const lineCol = l => new Color((LC.find(([r]) => r.test(l || "")) || [0, "#F5A200"])[1]);
+const DOT = { ktx: new Color("#9cc8f0"), meet: new Color("#c7b3ff"), sub: new Color("#F5A200"), gtx: new Color("#c58bbd"), walk: C.sub };
+const left = n => n >= 60 ? dur(n) : `${Math.max(0, n)}분`;
+
+/* 3안: 맨 위 '지금 할 일'(곧 탈 지하철·기차, 타고 있는 기차, 다음 회의)을 크게 → 그 아래 기차표 → (큰 위젯) 오늘 일정 */
+function hero(f, d) {
+  const live = (f.live || [])[0];
+  if (f.k === "sub" || f.k === "move") return {
+    head: `지금 · ${f.s} ${f.st || f.from}역에서 ${f.line}${f.tag ? ` (빠른환승 ${f.tag})` : ""}`, sm: `🚇 ${f.st || f.from}역 ${f.s}`,
+    big: live ? `${Math.ceil(live.sec / 60)}분 뒤` : `${left(f.min)} 뒤`, cap: live ? `${f.to} 방면 열차가 와요` : `${f.s} ${f.st || f.from}역 출발`,
+    foot: live ? `지금 ${live.at}` : f.nokey ? "실시간은 인증키를 넣으면 보여요" : `${f.to}까지`, strip: f.live && f.live.length ? f : null };
+  if (f.k === "ktx") return { head: `지금 · ${f.s} ${f.from}역에서 ${f.line}`, sm: `🚄 ${f.from}역 ${f.s}`,
+    big: `${left(f.min)} 뒤`, cap: `${f.from} ${f.s} → ${f.to} ${f.e}`, foot: [f.car ? `${f.car}호차 ${f.seat}${plug(f)}` : f.line, f.dir ? (f.dir === "역방향" ? "⇠ " : "⇢ ") + f.dir : ""].filter(String).join(" · ") };
+  if (f.k === "ride") return { head: `지금 · ${f.line} 타는 중`, sm: `🚄 ${f.to} ${f.e}`, big: left(f.min), cap: `${f.to} ${f.e} 도착까지`, foot: `${f.from} → ${f.to}` };
+  return { head: `지금 · 다음 회의 ${f.s}`, sm: `💼 ${f.s}`, big: `${left(f.min)} 뒤`, cap: f.title, foot: f.place };
+}
+/* 실시간 위치 띠: 오른쪽 끝이 내가 타는 역, 왼쪽으로 n정거장 전. 다가오는 열차는 노선 색 점 + 🚇 + 남은 분 */
+function strip(p, f, width) {
+  const L = f.live, max = Math.max(4, Math.ceil(Math.max(...L.map(a => a.away)))) + 1, col = lineCol(f.line);
+  const cw = Math.floor(width / (max + 1)), track = new Color("#ffffff", 0.35), none = new Color("#000000", 0);
+  const row = hstack(p); row.topAlignContent();
+  for (let k = max; k >= 0; k--) {
+    const c = vstack(row); c.size = new Size(cw, 0); c.centerAlignContent();
+    const t = L.find(a => Math.round(a.away) === k);
+    const top = hstack(c); top.size = new Size(cw, 15); top.addSpacer(); txt(top, t ? "🚇" : " ", 11, C.ink); top.addSpacer();
+    const mid = hstack(c); mid.size = new Size(cw, 8);
+    const l1 = mid.addStack(); l1.size = new Size((cw - 8) / 2, 2); l1.backgroundColor = k === max ? none : track;
+    const dot = mid.addStack(); dot.size = new Size(8, 8); dot.cornerRadius = 4; dot.backgroundColor = k === 0 ? C.ink : t ? col : track;
+    const l2 = mid.addStack(); l2.size = new Size((cw - 8) / 2, 2); l2.backgroundColor = k === 0 ? none : track;
+    const bot = hstack(c); bot.size = new Size(cw, 13); bot.addSpacer();
+    txt(bot, k === 0 ? f.st : t ? `${Math.ceil(t.sec / 60)}분` : k === max ? `${k}전` : " ", 9.5, k === 0 || t ? C.ink : C.sub, k === 0 || t ? "b" : "r", 0.5); bot.addSpacer();
+  }
+}
+/* 기차표 띠 (A안 모양을 한 줄로) */
+function ticket(w, k, label) {
+  const t = vstack(w); t.backgroundColor = new Color("#ffffff", 0.16); t.cornerRadius = 12; t.setPadding(6, 10, 6, 10);
+  const t1 = hstack(t); txt(t1, label, 11, C.sub, "s"); t1.addSpacer(6);
+  txt(t1, [k.line, k.car ? `${k.car}호차 ${k.seat}${plug(k)}` : "", k.dir ? (k.dir === "역방향" ? "⇠ " : "⇢ ") + k.dir : ""].filter(String).join(" · "), 11, k.dir === "역방향" ? C.warn : C.ink, "s", 0.5);
+  const t2 = hstack(t); txt(t2, k.s, 22, C.ink, "rb", 0.6); t2.addSpacer(6); txt(t2, k.from, 13, C.ink, "b"); t2.addSpacer();
+  txt(t2, `── ${dur(toMin(k.e) - toMin(k.s))} ─→`, 11, C.sub); t2.addSpacer(); txt(t2, k.to, 13, C.ink, "b"); t2.addSpacer(6); txt(t2, k.e, 22, C.ink, "rb", 0.6);
+}
+function listRow(p, x) {
+  const r = hstack(p); r.setPadding(3, 0, 3, 0);
+  const dt = r.addStack(); dt.size = new Size(8, 8); dt.cornerRadius = 4; dt.backgroundColor = x.done ? new Color("#ffffff", 0.3) : DOT[x.k] || C.sub; r.addSpacer(7);
+  const c = x.done ? new Color("#ffffff", 0.5) : C.ink;
+  txt(r, x.s, 13, c, "b"); r.addSpacer(8); txt(r, x.t, 13, c, "m"); r.addSpacer(6); r.addSpacer(); txt(r, x.sub || "", 11, x.done ? c : C.sub, "r", 0.7);
+}
 
 function small(w, d) {
+  const f = d.focus, k = d.train;
+  if (!f) return k ? smallTrain(w, d) : noTrain(w, d, true);
+  const h = hero(f, d);
+  const top = hstack(w); txt(top, h.sm, 11, C.sub, "s"); top.addSpacer(4); txt(top, d.at, 10, C.sub);
+  w.addSpacer(4);
+  txt(w, h.big, 30, YEL, "rb", 0.5); txt(w, h.cap, 12, C.ink, "b", 0.7);
+  w.addSpacer();
+  if (h.foot) txt(w, h.foot, 12, C.ink, "s", 0.7);
+  if (k && f.k !== "ktx" && f.k !== "ride") txt(w, `🚄 ${k.d !== d.today ? md(k.d) + " " : ""}${k.s} ${k.from}${k.car ? " " + k.car + "-" + k.seat : ""}`, 11, C.sub, "s", 0.7);
+}
+function smallTrain(w, d) {
   const k = d.train;
-  if (!k) return noTrain(w, d, true);
   const h = hstack(w); txt(h, "🚄 " + k.line, 11, C.sub, "s"); h.addSpacer(4); txt(h, md(k.d), 11, C.sub, "s");
-  w.addSpacer(6);
-  txt(w, k.s, 32, C.ink, "rb", 0.5);
-  txt(w, `${k.from} → ${k.to}`, 13, C.ink, "b");
+  w.addSpacer(6); txt(w, k.s, 32, C.ink, "rb", 0.5); txt(w, `${k.from} → ${k.to}`, 13, C.ink, "b");
   w.addSpacer();
   const p = hstack(w); if (k.car) { pill(p, `${k.car}호차 ${k.seat}${plug(k)}`); p.addSpacer(4); } if (k.dir) pill(p, (k.dir === "역방향" ? "⇠ " : "⇢ ") + k.dir, k.dir === "역방향");
 }
 function medium(w, d, big) {
-  const k = d.train, t = d.trip;
-  const h = hstack(w); txt(h, `지방 출장 · ${t ? t.city : ""}${k ? " · " + k.dl : ""}`, 11, C.sub, "s"); h.addSpacer(); txt(h, d.when + " 갱신", 10, C.sub);
-  if (!k) return noTrain(w, d, false);
-  w.addSpacer(6);
-  const r = hstack(w);
-  const a = vstack(r); txt(a, k.s, 32, C.ink, "rb", 0.5); txt(a, k.from, 13, C.ink, "b");
-  r.addSpacer();
-  const m = vstack(r); m.centerAlignContent(); txt(m, dur(toMin(k.e) - toMin(k.s)), 11, C.sub, "m"); txt(m, "────→", 11, C.sub);
-  r.addSpacer();
-  const b = vstack(r); txt(b, k.e, 32, C.ink, "rb", 0.5); const bt = txt(b, k.to, 13, C.ink, "b"); bt.rightAlignText();
-  w.addSpacer(8);
-  const p = hstack(w); pill(p, k.line); p.addSpacer(4);
-  if (k.car) { pill(p, `${k.car}호차 ${k.seat}${plug(k)}`); p.addSpacer(4); }
-  if (k.dir) { pill(p, (k.dir === "역방향" ? "⇠ " : "⇢ ") + k.dir, k.dir === "역방향"); p.addSpacer(4); }
-  if (!big && nextLine(d)) pill(p, nextLine(d));
-  if (big) {
-    w.addSpacer(12);
-    txt(w, "그다음 일정", 11, C.sub, "s"); w.addSpacer(4);
-    (d.after || []).slice(0, 4).forEach(x => { const l = hstack(w); txt(l, (x.d !== k.d ? md(x.d) + " " : "") + x.s, 13, C.ink, "b"); l.addSpacer(8); txt(l, (x.k === "meet" ? "💼 " : x.k === "ktx" ? "🚄 " : "🚇 ") + x.t, 13, C.ink, "m"); l.addSpacer(); w.addSpacer(3); });
+  const f = d.focus, k = d.train;
+  if (!f) {
+    const h = hstack(w); txt(h, `지방 출장 · ${d.trip ? d.trip.city : ""}${k ? " · " + k.dl : ""}`, 11, C.sub, "s"); h.addSpacer(); txt(h, d.when + " 갱신", 10, C.sub);
+    if (!k) return noTrain(w, d, false);
+    w.addSpacer(8); ticket(w, k, k.d === d.today ? "🚄 다음 기차" : `🚄 ${k.dl} 기차`);
+  } else {
+    const h = hero(f, d);
+    const hd = hstack(w); txt(hd, h.head, 11, C.sub, "s"); hd.addSpacer(); txt(hd, d.when + " 갱신", 10, C.sub);
+    w.addSpacer(3);
+    const r = hstack(w);
+    const a = vstack(r); txt(a, h.big, 32, YEL, "rb", 0.5); txt(a, h.cap, 12, C.ink, "b", 0.6); if (!h.strip && h.foot) txt(a, h.foot, 11, C.sub, "s", 0.6);
+    if (h.strip) { r.addSpacer(10); const s = vstack(r); strip(s, f, 196); } else r.addSpacer();
+    w.addSpacer(8);
+    const same = k && (f.k === "ktx" || f.k === "ride") && f.s === k.s && k.d === d.today;
+    if (k && !same) ticket(w, k, k.d === d.today ? "🚄 다음 기차" : `🚄 ${k.dl} 기차`);
+    else if (nextLine(d)) { const p = hstack(w); pill(p, nextLine(d)); }
+  }
+  if (big && (d.list || []).length) {
+    w.addSpacer(8); txt(w, "오늘 일정", 11, C.sub, "s"); w.addSpacer(2);
+    const L = d.list, i0 = Math.max(0, Math.min(L.findIndex(x => !x.done), L.length - 6));
+    L.slice(i0 < 0 ? 0 : i0, (i0 < 0 ? 0 : i0) + 6).forEach(x => listRow(w, x));
+  } else if (big) {
+    w.addSpacer(10); txt(w, "그다음 일정", 11, C.sub, "s"); w.addSpacer(4);
+    (d.after || []).slice(0, 4).forEach(x => { const l = hstack(w); txt(l, (x.d !== (k || {}).d ? md(x.d) + " " : "") + x.s, 13, C.ink, "b"); l.addSpacer(8); txt(l, (x.k === "meet" ? "💼 " : x.k === "ktx" ? "🚄 " : "🚇 ") + x.t, 13, C.ink, "m"); l.addSpacer(); w.addSpacer(3); });
   }
   w.addSpacer();
 }
@@ -93,7 +157,13 @@ function noTrain(w, d, sm) {
   const a = (d.after || [])[0]; if (a) txt(w, `다음 ${a.d !== d.today ? md(a.d) + " " : ""}${a.s} ${a.t}`, 12, C.ink, "s");
 }
 function accessory(w, d, fam) {
-  const k = d.train;
+  const k = d.train, f = d.focus;
+  if (f) {
+    const h = hero(f, d);
+    if (fam === "accessoryInline") { txt(w, `${h.sm} · ${h.big}`, 12, Color.white(), "s"); return; }
+    if (fam === "accessoryCircular") { const s = vstack(w); s.centerAlignContent(); txt(s, h.sm.slice(0, 2), 11, Color.white()); txt(s, h.big.replace(" 뒤", ""), 13, Color.white(), "b", 0.5); return; }
+    txt(w, h.sm, 12, Color.white(), "s"); txt(w, h.big, 18, Color.white(), "rb", 0.5); txt(w, h.cap, 10, Color.white(), "r", 0.6); return;
+  }
   if (fam === "accessoryInline") { txt(w, k ? `🚄 ${k.s} ${k.from}→${k.to} ${k.car ? k.car + "호차 " + k.seat : ""}` : (d.trip ? `${d.trip.city} 출장 ${md(d.trip.from)}~` : "출장 없음"), 12, Color.white(), "s"); return; }
   if (fam === "accessoryCircular") { const s = vstack(w); s.centerAlignContent(); txt(s, "🚄", 11, Color.white()); txt(s, k ? k.s : "–", 13, Color.white(), "b", 0.5); return; }
   if (!k) { txt(w, d.trip ? `${d.trip.city} 출장` : "출장 없음", 13, Color.white(), "b"); if (d.trip) txt(w, `${md(d.trip.from)} ~ ${md(d.trip.to)}`, 12, Color.white()); return; }
@@ -115,9 +185,10 @@ module.exports = async function (opts) {
   } else {
     if (fam.startsWith("accessory")) accessory(w, d, fam);
     else if (fam === "small") small(w, d); else if (fam === "large") medium(w, d, true); else medium(w, d, false);
-    // 기차 출발 2시간 안이면 5분, 아니면 15분 뒤 새로 (실제 시각은 아이폰이 정함)
+    // 곧 탈 지하철·기차가 있으면 1분, 기차 출발 2시간 안이면 5분, 아니면 15분 뒤 새로 (실제로는 아이폰이 정하고 더 늦을 수 있음)
+    const f = d.focus, now = f && (f.k === "sub" || f.k === "ktx" || f.k === "move") && f.min <= 60;
     const soon = d.train && d.train.d === d.today && toMin(d.train.s) - toMin(d.at) < 120;
-    w.refreshAfterDate = new Date(Date.now() + (soon ? 5 : 15) * 60 * 1000);
+    w.refreshAfterDate = new Date(Date.now() + (now ? 1 : soon ? 5 : 15) * 60 * 1000);
   }
   if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(w);
   else if (fam === "small") await w.presentSmall(); else if (fam === "large") await w.presentLarge(); else await w.presentMedium();

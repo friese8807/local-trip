@@ -6,13 +6,14 @@ const gas = require('./fake-gas.cjs');
 const CORE = fs.readFileSync(path.join(__dirname, '..', 'widget-core.js'), 'utf8');
 
 async function draw(family, data) {
+  data = JSON.parse(JSON.stringify(data));
   const out = [];
   class St { constructor(n) { this.n = n; } addText(s) { out.push(String(s)); return { rightAlignText() {} }; } addStack() { return new St(this.n + 1); }
-    addSpacer() {} layoutHorizontally() {} layoutVertically() {} centerAlignContent() {} setPadding() {} }
+    addSpacer() {} layoutHorizontally() {} layoutVertically() {} centerAlignContent() {} topAlignContent() {} setPadding() {} }
   class ListWidget extends St { constructor() { super(0); } async presentMedium() {} async presentSmall() {} async presentLarge() {} }
   const sb = {
     ListWidget, Color: Object.assign(function () {}, { white: () => 0 }), Font: new Proxy({}, { get: () => () => 0 }),
-    LinearGradient: function () {}, Point: function () {},
+    LinearGradient: function () {}, Point: function () {}, Size: function () {},
     FileManager: { local: () => ({ cacheDirectory: () => '/tmp', joinPath: (a, b) => a + '/' + b, writeString() {}, fileExists: () => false }) },
     Request: function () { this.loadJSON = async () => ({ ok: true, data }); },
     config: { widgetFamily: family }, args: {}, Script: { setWidget() {}, complete() {} },
@@ -23,14 +24,34 @@ async function draw(family, data) {
   return out.join(' | ');
 }
 
-test('중간 위젯: 다음 기차 시각·구간·좌석·콘센트·방향', async () => {
+const ARR = { 기흥: [{ trainLineNm: '왕십리행 - 신갈방면', updnLine: '상행', arvlMsg3: '청명', barvlDt: '240', ordkey: '01002왕십리0', arvlCd: '3' },
+  { trainLineNm: '인천행 - 상갈방면', updnLine: '하행', arvlMsg3: '신갈', barvlDt: '120', ordkey: '01001인천0', arvlCd: '3' }] };
+
+test('중간 위젯: 기차 타기 전엔 출발까지 남은 시간·구간·좌석·콘센트·방향', async () => {
   const s = await draw('medium', gas({ now: '2026-12-03T07:55' }).widget_());
-  for (const w of ['08:22', '동탄', '10:52', '부산', 'KTX-산천 313', '3호차 3C 🔌', '순방향']) assert.ok(s.includes(w), `${w} 없음: ${s}`);
+  for (const w of ['27분 뒤', '08:22', '동탄', '10:52', '부산', 'KTX-산천 313', '3호차 3C 🔌', '순방향']) assert.ok(s.includes(w), `${w} 없음: ${s}`);
+});
+
+test('지하철 타기 전: 가는 방향 열차만 실시간 위치 띠에 (반대 방향 신갈 열차는 빼고)', async () => {
+  const d = gas({ now: '2026-12-03T07:20', arrivals: ARR }).widget_();
+  assert.equal(d.focus.k, 'sub'); assert.equal(d.focus.live.length, 1); assert.equal(d.focus.live[0].at, '청명');
+  const s = await draw('medium', d);
+  for (const w of ['4분 뒤', '구성 방면 열차가 와요', '빠른환승 2-1', '🚇', '기흥', '08:22']) assert.ok(s.includes(w), `${w} 없음: ${s}`);
+  const l = await draw('large', d);
+  for (const w of ['오늘 일정', '13:00', '감리 최종보고 회의']) assert.ok(l.includes(w), `${w} 없음: ${l}`);
+  assert.match(await draw('small', d), /지금 청명/);
+});
+
+test('지금 할 일: 기차 안 → 도착까지, 회의 전 → 회의, 하루 끝 → 다음 기차표', async () => {
+  assert.match(await draw('medium', gas({ now: '2026-12-03T09:30' }).widget_()), /1시간 22분 \| 부산 10:52 도착까지/);
+  assert.match(await draw('medium', gas({ now: '2026-12-03T12:40' }).widget_()), /20분 뒤 \| 감리 최종보고 회의/);
+  const s = await draw('medium', gas({ now: '2026-12-03T17:00' }).widget_());
+  assert.ok(s.includes('08:00') && s.includes('KTX-산천 370'), s);
 });
 
 test('잠금 화면 한 줄', async () => {
   const s = await draw('accessoryInline', gas({ now: '2026-12-03T07:55' }).widget_());
-  assert.match(s, /🚄 08:22 동탄→부산/);
+  assert.match(s, /🚄 동탄역 08:22 · 27분 뒤/);
 });
 
 test('출장이 없으면 그렇게 말한다', async () => {
