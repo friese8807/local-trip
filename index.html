@@ -785,7 +785,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795826553';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795834817';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -892,11 +892,17 @@ const DEST = {
 const originOf = t => { const o = LS.get('origin', 'auto'); return o === 'auto' ? (t.origin || '기흥') : o; };
 /* 집·숙소 → 기차역 지하철 소요 시간 (카카오맵 대중교통 길찾기 기준, 2026-11 확인) */
 const HOME_RT = {
-  기흥: { name: '기흥', st: '기흥역 수인분당선', xy: '37.2754972009506,127.115955078051', to: { 동탄: 22, 수서: 38, 서울: 49, 광명: 61 } },
+  /* 동탄은 구성에서 GTX-A 로 갈아탐 (캘린더 기록: 기흥→구성 4분, 갈아타기 걸어서 5분, 구성→동탄 7분) */
+  기흥: { name: '기흥', st: '기흥역 수인분당선', xy: '37.2754972009506,127.115955078051', to: { 동탄: 22, 수서: 38, 서울: 49, 광명: 61 },
+    via: { 동탄: { st: '구성', a: [4, '수인분당선'], b: 'GTX-A', bMin: 7, walk: 5 } } },
   /* 주중 숙소에서는 양천향교역(9호선)에서 탄다 — 서울역은 마곡나루에서 공항철도로 갈아탐 (카카오맵: 양천향교→마곡나루 3분, →서울역 30분) */
   마곡: { name: '양천향교', st: '양천향교역 9호선', xy: '37.5680808809647,126.841978835328', to: { 서울: 30, 용산: 35, 광명: 60, 수서: 71, 동탄: 75 },
     via: { 서울: { st: '마곡나루', a: [3, '9호선'], b: '공항철도', walk: 5 } } },
 };
+/* 빠른환승·하차 칸: 서버가 캘린더의 지하철 일정에서 모은 것(load 의 fast) → 없으면 아래 기본값 (2026-11 캘린더 정리) */
+const FAST_DEF = { '기흥>구성': '빠른환승 2-1', '구성>동탄': '빠른하차 2-2, 7-2', '양천향교>마곡나루': '빠른환승 6-2', '마곡나루>서울': '빠른하차 5-1' };
+const fastTag = (a, b) => (S.data?.fast?.[a + '>' + b] || {}).tag || FAST_DEF[a + '>' + b] || '';
+
 /* 집에서 역까지 걸어서 (서이사님 확인: 집 → 기흥역 10분, 마곡 숙소 → 양천향교역 10분) */
 const HOME_WALK = { 기흥: 10, 양천향교: 10 };
 const ST_PT = { 동탄: '37.19994276094583,127.0957376046916', 수서: '37.48549612670822,127.10437056849396', 서울: '37.55406888733184,126.97070335253385',
@@ -911,19 +917,19 @@ function withSug(t, day, items) {
   if (k1 && !items.some(x => (x.m === 'sub' || x.m === 'gtx') && toMin(x.s) < toMin(k1.s))) {
     const d = o.to[k1.from], leave = Math.floor((toMin(k1.s) - 25 - d) / 5) * 5, v = o.via?.[k1.from];
     const link = kakaoRoute(o.st, o.xy, k1.from + '역', ST_PT[k1.from] || ''), tg = '기차 ' + (toMin(k1.s) - leave - d) + '분 전 도착';
-    const legs = v ? [{ s: leave, e: leave + v.a[0], from: o.name, to: v.st, line: v.a[1], tags: ['갈아타기 ' + v.walk + '분'] },
-        { s: leave + v.a[0] + v.walk, e: leave + d, from: v.st, to: k1.from, line: v.b, tags: [tg] }]
+    const legs = v ? [{ s: leave, e: leave + v.a[0], from: o.name, to: v.st, line: v.a[1], tags: [fastTag(o.name, v.st), '갈아타기 ' + v.walk + '분'] },
+        { s: v.bMin ? leave + d - v.bMin : leave + v.a[0] + v.walk, e: leave + d, from: v.st, to: k1.from, line: v.b, tags: [fastTag(v.st, k1.from), tg] }]
       : [{ s: leave, e: leave + d, from: o.name, to: k1.from, line: '카카오맵 기준 약 ' + d + '분', tags: [tg] }];
-    out.splice(out.indexOf(k1), 0, ...legs.map(l => ({ k: 'move', m: 'sub', sug: true, approx: true, link, ...l, s: hhmm(l.s), e: hhmm(l.e) })));
+    out.splice(out.indexOf(k1), 0, ...legs.map(l => ({ k: 'move', m: /GTX/.test(l.line) ? 'gtx' : 'sub', sug: true, approx: true, link, ...l, tags: l.tags.filter(Boolean), s: hhmm(l.s), e: hhmm(l.e) })));
   }
   const k2 = items.slice().reverse().find(x => x.m === 'ktx' && home.includes(x.to));
   if (k2 && !items.some(x => (x.m === 'sub' || x.m === 'gtx') && toMin(x.s) > toMin(k2.s))) {
     const d = o.to[k2.to], leave = Math.ceil((toMin(k2.e) + 10) / 5) * 5, v = o.via?.[k2.to];
     const link = kakaoRoute(k2.to + '역', ST_PT[k2.to] || '', o.st, o.xy), tg = '내리고 ' + (leave - toMin(k2.e)) + '분 뒤';
-    const legs = v ? [{ s: leave, e: leave + d - v.a[0] - v.walk, from: k2.to, to: v.st, line: v.b, tags: [tg] },
-        { s: leave + d - v.a[0], e: leave + d, from: v.st, to: o.name, line: v.a[1], tags: ['갈아타기 ' + v.walk + '분'] }]
+    const legs = v ? [{ s: leave, e: v.bMin ? leave + v.bMin : leave + d - v.a[0] - v.walk, from: k2.to, to: v.st, line: v.b, tags: [fastTag(k2.to, v.st), tg] },
+        { s: leave + d - v.a[0], e: leave + d, from: v.st, to: o.name, line: v.a[1], tags: [fastTag(v.st, o.name), '갈아타기 ' + v.walk + '분'] }]
       : [{ s: leave, e: leave + d, from: k2.to, to: o.name, line: '카카오맵 기준 약 ' + d + '분', tags: [tg] }];
-    out.splice(out.indexOf(k2) + 1, 0, ...legs.map(l => ({ k: 'move', m: 'sub', sug: true, approx: true, link, ...l, s: hhmm(l.s), e: hhmm(l.e) })));
+    out.splice(out.indexOf(k2) + 1, 0, ...legs.map(l => ({ k: 'move', m: /GTX/.test(l.line) ? 'gtx' : 'sub', sug: true, approx: true, link, ...l, tags: l.tags.filter(Boolean), s: hhmm(l.s), e: hhmm(l.e) })));
   }
   /* 집 → 기흥역 걸어서 10분: 그날 첫 이동이 기흥역에서 타는 지하철이면 10분 앞에 '집에서 출발'을 넣는다 */
   const w = HOME_WALK[o.name], f = out.find(x => x.k === 'move');
