@@ -250,6 +250,7 @@ test('여러 도시 출장(부산 → 여수): 날짜별 도시·버스표 읽�
   assert.equal(t.dayCity['2026-10-16'], '여수'); assert.equal(t.to, '2026-10-17');
   const bus = t.days['2026-10-16'].find(x => x.m === 'bus');
   assert.equal(bus.from, '서부산'); assert.equal(bus.to, '여수'); assert.deepEqual(bus.tags, ['13번 좌석']);
+  assert.equal(bus.ft, '서부산(사상)'); assert.equal(bus.co, '금호고속'); assert.equal(bus.grade, '프리미엄'); assert.equal(bus.seat, '13');
   assert.equal(t.days['2026-10-16'].find(x => x.k === 'meet').place, '여수');
 });
 

@@ -348,8 +348,10 @@ function parseBus_(x) {
   var ti = arrow_(x.title); if (!/버스/.test(ti)) return null;
   var m = ti.replace(/^\s*\[[^\]]+\]\s*/, '').match(/^(.+?)\s*→\s*(.+?)(?:\s+(?:고속|시외|광역)?버스.*)?$/); if (!m) return null;
   var d = String(x.desc || ''), seat = (d.match(/좌석\s*[:：]\s*[^(\n]*\(?(\d+)\s*번/) || [])[1] || '', co = (d.match(/고속회사\s*[:：]\s*([^,\n]+)/) || [])[1] || '';
+  var grade = (d.match(/등급\s*[:：]\s*([^,\n]+)/) || [])[1] || '', term = function (t) { return String(t).replace(/(고속|시외)?버스.*$/, '').replace(/\s+/g, '').trim(); };
   return { k: 'move', m: 'bus', s: hm_(x.start), e: hm_(x.end), from: stNm_(m[1]).replace(/\(.*$/, ''), to: stNm_(m[2].replace(/(고속|시외)?버스.*$/, '')), line: (/시외/.test(ti) ? '시외버스' : '고속버스') + (co ? ' · ' + co.trim() : ''),
-    tags: seat ? [seat + '번 좌석'] : [] };
+    tags: seat ? [seat + '번 좌석'] : [], kind: /시외/.test(ti) ? '시외버스' : '고속버스', co: co.trim(), grade: grade.trim(), seat: seat, ft: term(m[1]), et: term(m[2]),
+    rsv: (d.match(/예약번호\s*[:：]\s*([A-Z0-9-]{4,})/) || [])[1] || '' };
 }
 /* 비행기표: '✈️ 김포→제주 에어부산 BX8013 (가는 편) @ 51F', '[항공] 김포 → 제주 (TW732)' — 공항 이름은 '국제공항'·'(GMP)' 를 뗌 (9/9 제주 사례) */
 function parseFlight_(x) {
