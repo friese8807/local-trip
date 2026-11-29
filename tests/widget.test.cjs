@@ -14,7 +14,7 @@ async function draw(family, data) {
   const sb = {
     ListWidget, Color: Object.assign(function () {}, { white: () => 0 }), Font: new Proxy({}, { get: () => () => 0 }),
     LinearGradient: function () {}, Point: function () {}, Size: function () {}, Rect: function () {},
-    Path: function () { this.move = this.addLine = this.addQuadCurve = this.closeSubpath = this.addRoundedRect = () => {}; },
+    Path: function () { this.move = this.addLine = this.addQuadCurve = this.closeSubpath = this.addRoundedRect = this.addEllipse = () => {}; },
     DrawContext: function () { this.setFillColor = this.fillRect = this.addPath = this.fillPath = this.setFont = this.setTextColor = () => {}; this.drawTextInRect = s => out.push(String(s)); this.getImage = () => ({}); },
     Device: { isUsingDarkAppearance: () => false },
     FileManager: { local: () => ({ cacheDirectory: () => '/tmp', joinPath: (a, b) => a + '/' + b, writeString() {}, fileExists: () => false }) },

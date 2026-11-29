@@ -243,20 +243,41 @@ function noTrain(w, d, sm) {
   w.addSpacer();
   const a = (d.after || [])[0]; if (a) txt(w, `다음 ${a.d !== d.today ? md(a.d) + " " : ""}${a.s} ${a.t}`, 12, C.ink, "s");
 }
+/* 잠금 화면도 같은 방식: 사각형 = 위 한 줄 · 큰 글씨 · 하루 0~24시 막대, 원형 = 하루 24시간 고리(30분 칸 48개) 가운데 큰 글씨, 한 줄 = 그대로.
+   잠금 화면은 아이폰이 한 가지 색으로 칠하므로 흰색 + 투명도로만 구분 (일정 진하게 · 지난 건 흐리게 · 빈 시간 아주 옅게 · 지금 크게) */
+const WH = a => new Color("#ffffff", a);
+function lockBar(p, L, at, width) {
+  const H = 12, X = m => m / 1440 * width, c = new DrawContext(); c.size = new Size(width, H); c.opaque = false; c.respectScreenScale = true;
+  const rr = (x, y, w, h, r, col) => { const q = new Path(); q.addRoundedRect(new Rect(x, y, w, h), r, r); c.addPath(q); c.setFillColor(col); c.fillPath(); };
+  rr(0, 3, width, 6, 3, WH(0.28));
+  (L || []).forEach(x => { const a = X(toMin(x.s)), b = X(toMin(x.e)); rr(a, 3, Math.max(3, b - a), 6, 2, WH(x.done ? 0.5 : 1)); });
+  rr(X(toMin(at)) - 1.5, 0, 3, 12, 1.5, WH(1));
+  const im = p.addImage(c.getImage()); im.imageSize = new Size(width, H);
+}
+function lockRing(L, at) {
+  const S = 72, c = new DrawContext(); c.size = new Size(S, S); c.opaque = false; c.respectScreenScale = true;
+  const busy = m => (L || []).find(x => toMin(x.s) <= m && m < Math.max(toMin(x.e), toMin(x.s) + 30));
+  for (let i = 0; i < 48; i++) { const m = i * 30, a = (m / 1440) * 2 * Math.PI - Math.PI / 2, r = 31, x = S / 2 + r * Math.cos(a), y = S / 2 + r * Math.sin(a);
+    const now = toMin(at) >= m && toMin(at) < m + 30, it = busy(m), d = now ? 3.4 : it ? 2.6 : 1.6;
+    const q = new Path(); q.addEllipse(new Rect(x - d, y - d, d * 2, d * 2)); c.addPath(q); c.setFillColor(WH(now ? 1 : it ? (it.done ? 0.5 : 1) : 0.3)); c.fillPath(); }
+  return c.getImage();
+}
 function accessory(w, d, fam) {
-  const k = d.train, f = d.focus;
-  if (f) {
-    const h = hero(f, d);
-    if (fam === "accessoryInline") { txt(w, `${h.sm} · ${h.big}`, 12, Color.white(), "s"); return; }
-    if (fam === "accessoryCircular") { const s = vstack(w); s.centerAlignContent(); txt(s, h.sm.slice(0, 2), 11, Color.white()); txt(s, h.big.replace(" 뒤", ""), 13, Color.white(), "b", 0.5); return; }
-    txt(w, h.sm, 12, Color.white(), "s"); txt(w, h.big, 18, Color.white(), "rb", 0.5); txt(w, h.cap, 10, Color.white(), "r", 0.6); return;
+  const k = d.train, f = d.focus, h = f ? hero(f, d) : null, L = d.list || [];
+  if (fam === "accessoryInline") { txt(w, h ? `${h.sm} · ${h.big}` : k ? `🚄 ${k.s} ${k.from}→${k.to} ${k.car ? k.car + "호차 " + k.seat : ""}` : (d.trip ? `${d.trip.city} 출장 ${md(d.trip.from)}~` : "출장 없음"), 12, Color.white(), "s"); return; }
+  if (fam === "accessoryCircular") {
+    w.backgroundImage = lockRing(L, d.at);
+    w.addSpacer();
+    const top = hstack(w); top.addSpacer(); txt(top, h ? h.sm.slice(0, 2) : "🚄", 10, Color.white()); top.addSpacer();
+    const mid = hstack(w); mid.addSpacer(); txt(mid, h ? h.big.replace(" 뒤", "").replace(/(\d+)시간\s*\d+분/, "$1시간") : k ? k.s : "–", 14, Color.white(), "rb", 0.45);   // 원 안은 짧게(5시간 36분 → 5시간) mid.addSpacer();
+    w.addSpacer(); return;
   }
-  if (fam === "accessoryInline") { txt(w, k ? `🚄 ${k.s} ${k.from}→${k.to} ${k.car ? k.car + "호차 " + k.seat : ""}` : (d.trip ? `${d.trip.city} 출장 ${md(d.trip.from)}~` : "출장 없음"), 12, Color.white(), "s"); return; }
-  if (fam === "accessoryCircular") { const s = vstack(w); s.centerAlignContent(); txt(s, "🚄", 11, Color.white()); txt(s, k ? k.s : "–", 13, Color.white(), "b", 0.5); return; }
-  if (!k) { txt(w, d.trip ? `${d.trip.city} 출장` : "출장 없음", 13, Color.white(), "b"); if (d.trip) txt(w, `${md(d.trip.from)} ~ ${md(d.trip.to)}`, 12, Color.white()); return; }
-  txt(w, `🚄 ${k.s} ${k.from}→${k.to}`, 12, Color.white(), "s");
-  txt(w, k.car ? `${k.car}호차 ${k.seat}` : k.line, 18, Color.white(), "rb", 0.5);
-  if (k.dir) txt(w, k.dir, 10, Color.white());
+  /* 사각형 */
+  const top = hstack(w); txt(top, h ? h.sm : k ? `🚄 ${k.from} ${k.s}` : "지방 출장", 11, Color.white(), "s", 0.6); top.addSpacer(4); txt(top, d.at, 10, WH(0.7), "r", 0.8);
+  if (h) { txt(w, h.big, 19, Color.white(), "rb", 0.5); txt(w, h.cap, 10.5, WH(0.85), "s", 0.55); }
+  else if (k) { txt(w, k.car ? `${k.car}호차 ${k.seat}` : k.line, 19, Color.white(), "rb", 0.5); txt(w, `${k.from} → ${k.to}${k.dir ? " · " + k.dir : ""}`, 10.5, WH(0.85), "s", 0.55); }
+  else { txt(w, d.trip ? `${d.trip.city} 출장` : "출장 없음", 17, Color.white(), "b"); if (d.trip) txt(w, `${md(d.trip.from)} ~ ${md(d.trip.to)}`, 11, WH(0.85)); }
+  w.addSpacer(2); if (L.length) lockBar(w, L, d.at, 144);
 }
 
 module.exports = async function (opts) {
