@@ -37,7 +37,7 @@ var CITY = {
   '전주': ['전주', '전북특별자치도 전주시'], '천안아산': ['천안', '충청남도 천안시'], '서대전': ['대전', '대전광역시'], '구포': ['부산', '부산광역시'],
 };
 /* 도시 → 회의·출장 글에서 같이 찾을 이름 (예: 세종이면 정부세종청사) */
-var CITY_WORDS = { '부산': ['부산', '영도'], '세종': ['세종'], '대전': ['대전'], '군산': ['군산', '새만금'], '목포': ['목포'], '여수': ['여수'], '제주': ['제주', '서귀포'] };
+var CITY_WORDS = { '부산': ['부산', '영도'], '세종': ['세종'], '대전': ['대전'], '군산': ['군산', '새만금'], '목포': ['목포'], '여수': ['여수'], '제주': ['제주', '서귀포'], '서울': ['서울', '송파', '가산', '코엑스', 'KOEM', '코엠'], '인천': ['인천', '송도'] };
 
 function cfg_(k) { var v = PropertiesService.getScriptProperties().getProperty(k); return v === null || v === '' ? DEF[k] : v; }
 
@@ -119,7 +119,7 @@ function load_() {
     var meets = [], trains = [];
     Object.keys(t.days).forEach(function (d) { t.days[d].forEach(function (x) { if (x.k === 'meet') meets.push(x); if (x.m === 'ktx') trains.push(x.no || x.line); }); });
     return { id: t.id, city: t.dest.city, cities: t.cities, dayCity: t.dayCity, from: t.from, to: t.to, soon: t === next,
-      place: uniq_(meets.map(function (m) { return shortPlace_(m.place); })).join(' · ') || t.dest.station + '역',
+      place: uniq_(meets.map(function (m) { return shortPlace_(m.place); })).join(' · ') || (t.place ? t.place.replace(/^.*@\s*/, '') : t.dest.station ? t.dest.station + (/공항$/.test(t.dest.station) ? '' : '역') : t.dest.city),
       title: uniq_(meets.map(function (m) { return m.title.replace(/^\[[^\]]+\]\s*/, ''); })).join(' · ') || t.dest.city + ' 출장',
       mates: t.mates.same.length, train: (trains[0] && /^\d+$/.test(trains[0]) ? 'KTX ' : '') + uniq_(trains).join(' / ') };
   });
@@ -584,8 +584,9 @@ function findTrips_(ev, today) {
 }
 
 /* 기관·글 → [도시, 지역, 역] (휴가&출장 글에는 '해양수산부(별관)'처럼 도시가 없을 때가 많다) */
-var ORG_CITY = [[/해양수산부|해수부|국립해양조사원|해양조사원|해양과학기술원|KIOST|해양환경공단|부산/, '부산'], [/세종|행정안전부|행안부|국토교통부|국토부/, '세종'],
-  [/대전/, '대전'], [/목포/, '목포'], [/여수/, '여수'], [/군산|새만금/, '군산'], [/울산/, '울산'], [/포항/, '포항'], [/광주/, '광주'], [/강릉/, '강릉'], [/창원|마산/, '창원'], [/대구/, '대구'], [/제주|서귀포/, '제주']];
+var ORG_CITY = [[/KOEM|코엠|해양환경공단|어촌어항공단|코엑스|COEX|송파|가산|강남|여의도|마곡|서울(?!역)|서울특별시/i, '서울'],   // 서울 출장 (7/14 KOEM @ 송파·11/17 가산 사례) — 부산보다 먼저
+  [/해양수산부|해수부|국립해양조사원|해양조사원|해양과학기술원|KIOST|부산/, '부산'], [/세종|행정안전부|행안부|국토교통부|국토부/, '세종'],
+  [/대전/, '대전'], [/목포/, '목포'], [/여수/, '여수'], [/군산|새만금/, '군산'], [/울산/, '울산'], [/포항/, '포항'], [/광주/, '광주'], [/강릉/, '강릉'], [/창원|마산/, '창원'], [/대구/, '대구'], [/제주|서귀포/, '제주'], [/인천|송도/, '인천']];
 var CITY_ST = { 부산: '부산', 세종: '오송', 대전: '대전', 목포: '목포', 여수: '여수엑스포', 군산: '익산', 울산: '울산', 포항: '포항', 광주: '광주송정', 강릉: '강릉', 창원: '창원중앙', 대구: '동대구', 제주: '제주공항' };
 function cityOf_(txt) {
   for (var i = 0; i < ORG_CITY.length; i++) if (ORG_CITY[i][0].test(txt || '')) { var c = ORG_CITY[i][1], st = CITY_ST[c]; return [c, (CITY[st] || [c, ''])[1], st]; }
@@ -615,7 +616,7 @@ function periods_(ev, trainCal) {
 }
 
 function cityHit_(tr, s) {
-  var w = (CITY_WORDS[tr.dest.city] || [tr.dest.city]).concat([tr.dest.station]);
+  var w = (CITY_WORDS[tr.dest.city] || [tr.dest.city]).concat(tr.dest.station ? [tr.dest.station] : []);
   return w.some(function (k) { return k && s.indexOf(k) >= 0; });
 }
 function shortPlace_(p) { return String(p || '').split(/,|\s{2,}/)[0].replace(/\s*\d+층.*$/, '').trim(); }

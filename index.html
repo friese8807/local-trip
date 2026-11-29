@@ -854,7 +854,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795952555';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795952685';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1392,7 +1392,7 @@ function matesGantt(t, L) {
 }
 /* ── 보관함 탭: 다가오는 출장(위) → 올해 1년 달력 → 월별 막대 줄 → 최근 출장 카드. 지역마다 다른 색 ── */
 /* 지역마다 다른 색 계열, 예정·지금·지난은 같은 계열의 농도로 (예정 = 진하게, 지금 = 선명하게, 지난 = 옅게 — 서이사님 2026-11-28) */
-const CITY_HUE = { 부산: 212, 목포: 150, 광주: 28, 여수: 330, 강릉: 178, 대전: 268, 포항: 45, 창원: 232, 울산: 8, 대구: 350, 세종: 95, 군산: 120, 익산: 120, 전주: 120, 경주: 300, 진주: 195, 제주: 75 };
+const CITY_HUE = { 부산: 212, 목포: 150, 광주: 28, 여수: 330, 강릉: 178, 대전: 268, 포항: 45, 창원: 232, 울산: 8, 대구: 350, 세종: 95, 군산: 120, 익산: 120, 전주: 120, 경주: 300, 진주: 195, 제주: 75, 서울: 255, 인천: 185 };
 const cityHue = c => CITY_HUE[c] ?? [212, 150, 28, 268, 330, 178][[...String(c || '')].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 6];
 const tripState = h => { const td = S.data?.today || AppKit.kstDate(); return h.to < td ? 'past' : h.from > td ? 'up' : 'now'; };
 const cityShade = (c, st = 'past') => { const h = cityHue(c); return st === 'up' ? `hsl(${h} 60% 32%)` : st === 'now' ? `hsl(${h} 82% 50%)` : `hsl(${h} 70% 78%)`; };

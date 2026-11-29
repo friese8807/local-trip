@@ -266,3 +266,12 @@ test('비행기 출장(김포 → 제주 당일): 비행기표를 읽어 출장�
   assert.equal(f[0].fc, 'GMP'); assert.equal(f[0].tc, 'CJU'); assert.equal(f[0].rsv, 'ABC123'); assert.equal(f[0].cls, '할인석');
   assert.ok(t.days['2026-09-09'].some(x => x.k === 'meet'));
 });
+
+test('서울 출장(KOEM @ 송파·가산): 서울 기관·지역 이름도 출장으로 (7/14 사례)', () => {
+  const E = gas.event, cals = { 업무할일: [
+    E('[출장] KOEM @ 송파', '2026-07-14', '00:00', '00:00', { all: 1, endD: '2026-07-15' }),
+    E('[출장] 한국어촌어항공단 @ 가산', '2026-07-24', '00:00', '00:00', { all: 1, endD: '2026-07-25' })] };
+  const h = gas({ now: '2026-07-30T09:00', cals }).load_().history;
+  const k = h.find(t => t.from === '2026-07-14'), g = h.find(t => t.from === '2026-07-24');
+  assert.equal(k.cities[0], '서울'); assert.equal(k.place, '송파'); assert.equal(g.cities[0], '서울');
+});
