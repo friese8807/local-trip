@@ -233,16 +233,28 @@ function events_(from, to) {
   return out;
 }
 
+/* 화살표는 사람마다 달리 씀: '->'·'=>'·'⇒'·'➔' 도 '→' 로 (예: 'KTX-산천 360 (부산 -> 동탄)' 이 안 읽혀 당일치기 출장이 다음 출장까지 이어졌음) */
+function arrow_(t) { return String(t || '').replace(/\s*(?:-+>|=+>|⇒|➔|➝|⟶)\s*/g, ' → '); }
+/* 그 밖의 모양 (사람이 적은 것): '[기차] 광명 → 부산 (KTX 021, 14호차 11C)', 'KTX 4021 (동탄 → 부산) 10호차 4C'
+ *  → 열차 이름·번호는 KTX/SRT… 낱말에서, 구간은 제목(없으면 장소 칸)의 'A → B', 좌석은 나머지에서. TRAIN_RE 와 같은 [_, 열차, 출발, 도착, 좌석] 모양으로 돌려줌 */
+function trainLoose_(ti, loc) {
+  var ln = ti.match(/(KTX(?:-[가-힣]+)?|SRT|ITX(?:-[가-힣]+)?|무궁화호?|새마을호?)\s*(\d{2,5})?/); if (!ln && !/^\s*\[(기차|KTX|SRT)\]/.test(ti)) return null;
+  var rt = ti.match(/([가-힣A-Za-z]{2,})(?:역)?\s*→\s*([가-힣A-Za-z]{2,})/) || arrow_(loc).match(/([가-힣A-Za-z]{2,})\s*→\s*([가-힣A-Za-z]{2,})/); if (!rt) return null;
+  var seat = (ti.match(/(\d+\s*호차.*?)(?:\)|$)/) || [])[1] || '';
+  return [ti, ln ? (ln[1] + (ln[2] ? ' ' + ln[2] : '')) : '기차', rt[1], rt[2], seat.replace(/,\s*$/, '').trim()];
+}
 var TRAIN_RE = /^((?:KTX|SRT|ITX|무궁화|새마을)[^(→]*?)\s*\(\s*([^→)]+?)\s*→\s*([^)]+?)\s*\)\s*(?:@\s*(.*))?$/;
 var TRAIN_RE2 = /^((?:KTX|SRT|ITX|무궁화|새마을)(?:-[^\s]+)?\s*\d{1,5})\s+([^\s→]+)\s*→\s*([^\s@(]+)\s*(?:@\s*(.*))?$/;
 
 function parseTrain_(x) {
-  var m = x.title.match(TRAIN_RE) || x.title.match(TRAIN_RE2); if (!m) return null;
+  // 'KTX 025 서울 - 부산'·'KTX 027 서울-부산' 처럼 하이픈으로 쓴 것도 (KTX-산천 의 하이픈은 그대로)
+  var ti = arrow_(x.title).replace(/^((?:KTX|SRT|ITX|무궁화|새마을)(?:-[가-힣]+)?\s*\d{1,5})\s+([가-힣]+)\s*-\s*([가-힣]+)/, '$1 $2 → $3');
+  var m = ti.match(TRAIN_RE) || ti.match(TRAIN_RE2) || trainLoose_(ti, x.loc); if (!m) return null;
   var seat = (m[4] || '').trim();
   // 제목에 좌석이 없으면 설명 "KTX 018, 5호차 (일반실) 10B (순방향)" 에서
   if (!seat && x.desc) { var dm = String(x.desc).match(/(\d+)\s*호차\s*(?:\([^)]*\))?\s*([0-9]+[A-D])\s*(\((?:순|역)방향\))?/); if (dm) seat = dm[1] + '호차 ' + dm[2] + (dm[3] ? ' ' + dm[3] : ''); }
   else if (x.desc && !/방향/.test(seat)) { var dd = String(x.desc).match(/\((순|역)방향\)/); if (dd) seat += ' (' + dd[1] + '방향)'; }
-  var car = (seat.match(/(\d+)\s*호차/) || [])[1] || '', st = seat.replace(/.*호차\s*/, '').replace(/\s*\(.*$/, '').trim();
+  var car = (seat.match(/(\d+)\s*호차/) || [])[1] || '', st = seat.replace(/.*호차\s*/, '').replace(/\([^)]*\)/g, ' ').trim();   // '11호차 (일반실) 3C' 의 괄호는 건너뜀
   var extra = (seat.match(/\(([^)]*)\)/) || [])[1] || '';
   return { k: 'move', m: 'ktx', s: hm_(x.start), e: hm_(x.end), from: m[2].trim(), to: m[3].trim(), line: m[1].trim(),
     no: (m[1].match(/(\d{2,5})\s*$/) || [])[1] || '', car: car, seat: car ? st.split(/\s+/)[0] : '',
@@ -284,7 +296,7 @@ function subDetail_(desc) {
 }
 /** 제목 → 역 목록 [{st, t, approx, tag}] */
 function subTitle_(x) {
-  var title = String(x.title || '').trim();
+  var title = arrow_(x.title).trim();
   var mv = title.match(/^지하철\s*이동\s*\((.+?)\s*(?:→|->)\s*(.+?)\)\s*$/);
   if (mv) return [{ st: stNm_(mv[1]), t: hm_(x.start), tag: '' }, { st: stNm_(mv[2]), t: hm_(x.end), tag: '' }];
   var segs = [], re = /([^\s()→\]>-]+)\s*\(([^)]*)\)|([^\s()→\]>-]+)\s*(?=→|->|$)/g, m;
@@ -432,15 +444,22 @@ function findTrips_(ev, today) {
     used[i] = 1; if (back >= 0) used[back] = 1;
     var to = back >= 0 ? trains[back].date : t.date;
     var cityInfo = CITY[t.to] || [t.to, ''];
-    trips.push({ id: 't' + t.date.replace(/-/g, ''), from: t.date, to: to, dest: { city: cityInfo[0], region: cityInfo[1], station: t.to } });
+    trips.push({ id: 't' + t.date.replace(/-/g, ''), from: t.date, to: to, backD: back >= 0 ? to : '', dest: { city: cityInfo[0], region: cityInfo[1], station: t.to } });
   });
   // 휴가&출장 캘린더의 내 출장 기간, 업무할일의 '[출장] 도시' 종일 일정 → 기차 출장의 기간을 늘리거나, 기차가 없으면 출장을 새로 만든다
-  periods_(ev, trainCal).forEach(function (p) {
+  // 돌아오는 기차가 있는 출장은 그날로 끝 — 기간이 그 뒤까지 적혀 있으면 남은 날은 따로 출장으로
+  //   (예: 10/29 당일치기 + [출장] 부산 10/29~10/30 → 10/29 출장, 10/30 출장 둘)
+  var ps = periods_(ev, trainCal);
+  for (var pi = 0; pi < ps.length; pi++) { var p = ps[pi];
     var hit = trips.filter(function (tr) { return tr.from <= p.to && tr.to >= p.from; })[0];
-    if (hit) { if (p.from < hit.from) hit.from = p.from; if (p.to > hit.to) hit.to = p.to; if (!hit.place && p.place) hit.place = p.place; return; }
-    var c = cityOf_(p.place); if (!c) return;
+    if (hit) {
+      if (p.from < hit.from) hit.from = p.from; if (!hit.place && p.place) hit.place = p.place;
+      if (p.to > hit.to) { if (hit.backD) ps.push({ from: addDays_(hit.backD, 1), to: p.to, place: p.place }); else hit.to = p.to; }
+      continue;
+    }
+    var c = cityOf_(p.place); if (!c) continue;
     trips.push({ id: 't' + p.from.replace(/-/g, ''), from: p.from, to: p.to, place: p.place, dest: { city: c[0], region: c[1], station: c[2] } });
-  });
+  }
   trips.sort(function (a, b) { return a.from < b.from ? -1 : 1; });
   trips.forEach(function (tr) { fillTrip_(tr, ev, trainCal); });
   return trips;
