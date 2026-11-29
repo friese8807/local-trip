@@ -25,7 +25,7 @@ const out = arg('out', fs.mkdtempSync(path.join(os.tmpdir(), 'local-trip-'))), d
 
 (async () => {
   const calsFile = arg('cals');   // --cals 파일.cjs : (E) => 캘린더 묶음 (fixtures.cjs 모양) — 특정 상황 재현용
-  const server = gas({ now, ...(calsFile ? { cals: require(path.resolve(calsFile))(gas.event) } : {}) });
+  const server = gas({ now, ...(calsFile ? { cals: require(path.resolve(calsFile))(gas.event) } : {}), ...(arg('tt') ? { tt: require(path.resolve(arg('tt'))) } : {}) });   // --tt 파일.json: 지하철 시간표 흉내
   const load = JSON.stringify({ ok: true, data: server.load_() });
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const b = await chromium.launch();

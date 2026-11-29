@@ -23,7 +23,7 @@ function event(title, d, s, e, o = {}) {
   };
 }
 
-module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {}, arrivals, cacheOn = false } = {}) {
+module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {}, arrivals, cacheOn = false, tt } = {}) {   // tt: { 역이름: { id, route, U: [[HHMMSS, 종점]], D: […] } } — TAGO 지하철 시간표 흉내
   const CACHE = {};   // cacheOn: CacheService 를 실제처럼(같은 gas 안에서) — 캐시된 자료로도 같은 결과인지 볼 때
   const NOW = new Date(now + ':00+09:00').getTime();
   const data = cals || require('./fixtures.cjs')(event);
@@ -40,10 +40,14 @@ module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {}, arri
       base64EncodeWebSafe: s => Buffer.from(s).toString('base64url'),
     },
     CalendarApp: { getAllCalendars: () => Object.keys(data).map(calObj), getCalendarsByName: n => [calObj(n)], getDefaultCalendar: () => ({ getId: () => 'me@example.com' }) },
-    PropertiesService: { getScriptProperties: () => { const P = { APP_TOKEN: 'tok', ...(arrivals ? { SEOUL_SUBWAY_KEY: 'test' } : {}), ...props }; return { getProperty: k => P[k] ?? null, setProperty: (k, v) => { P[k] = v; }, getKeys: () => Object.keys(P), deleteProperty: k => delete P[k] }; } },
+    PropertiesService: { getScriptProperties: () => { const P = { APP_TOKEN: 'tok', ...(arrivals ? { SEOUL_SUBWAY_KEY: 'test' } : {}), ...(tt ? { DATA_GO_KR_KEY: 'test' } : {}), ...props }; return { getProperty: k => P[k] ?? null, setProperty: (k, v) => { P[k] = v; }, getKeys: () => Object.keys(P), deleteProperty: k => delete P[k] }; } },
     CacheService: { getScriptCache: () => ({ get: k => (cacheOn ? CACHE[k] ?? null : null), put: (k, v) => { CACHE[k] = v; } }) },
     Logger: { log: () => {} },
-    UrlFetchApp: { fetch: url => { const st = decodeURIComponent(url.split('/').pop()); const j = { errorMessage: { code: 'INFO-000' }, realtimeArrivalList: (arrivals || {})[st] || [] };
+    UrlFetchApp: { fetch: url => {
+      if (/SubwayInfo\//.test(url)) { const q = new URL(url).searchParams, wrap = item => ({ getContentText: () => JSON.stringify({ response: { body: { items: item.length ? { item } : '' } } }), getResponseCode: () => 200 });
+        if (/GetKwrdFndSubwaySttnList/.test(url)) { const n = q.get('subwayStationName'), e = (tt || {})[n]; return wrap(e ? [{ subwayStationId: e.id, subwayStationName: n, subwayRouteName: e.route }] : []); }
+        const e = Object.values(tt || {}).find(v => v.id === q.get('subwayStationId')); return wrap(((e || {})[q.get('upDownTypeCode')] || []).map(([t, end]) => ({ depTime: t, arrTime: t, endSubwayStationNm: end }))); }
+      const st = decodeURIComponent(url.split('/').pop()); const j = { errorMessage: { code: 'INFO-000' }, realtimeArrivalList: (arrivals || {})[st] || [] };
       return { getContentText: () => JSON.stringify(j), getResponseCode: () => 200 }; } },
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }) },
     ContentService: {}, HtmlService: {},

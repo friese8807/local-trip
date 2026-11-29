@@ -107,6 +107,7 @@ function load_() {
   var ev = events_(from, to);
   var mine = learnFast_(ev);   // 캘린더에 적어 둔 지하철 칸 정보 (앱의 추천 구간에도 씀)
   var trips = findTrips_(ev, today);
+  try { ttFill_(trips, today); } catch (e) {}   // 지하철 시간표 (키가 있을 때)
   var next = trips.filter(function (t) { return t.to >= today; })[0] || null;
   var past = trips.filter(function (t) { return t.to < today; }).reverse();
   var future = trips.filter(function (t) { return t.to >= today; });   // 지금 출장 + 다가오는 출장 모두 (보관함 달력에 표시)
@@ -126,6 +127,71 @@ function load_() {
   return { today: today, trip: next, trips: trips.slice(-40), history: history, monthly: months, fast: mine, at: new Date().toISOString() };
 }
 
+
+/* ───────── 지하철 시간표 (국토교통부 TAGO 지하철정보, data.go.kr 15098554) ─────────
+ * apis.data.go.kr/1613000/SubwayInfo/GetKwrdFndSubwaySttnList(역 이름 → 역 ID) · GetSubwaySttnAcctoSchdulList(역·요일·상하행 → 하루 시간표)
+ * 키: 스크립트 속성 DATA_GO_KR_KEY (공공데이터포털 개인 인증키, 'TAGO 지하철정보' 활용신청 — 자동승인). 없으면 BUSAN_SUBWAY_KEY 를 씀(같은 개인 키).
+ * 역 ID 는 스크립트 속성에 영구 저장, 하루 시간표는 6시간 캐시. 서이사님: "GTX-A 15:10 출발인데 시간표 가지고 오는 거 아니야?" */
+function ttKey_() { var P = PropertiesService.getScriptProperties(); return P.getProperty('DATA_GO_KR_KEY') || P.getProperty('BUSAN_SUBWAY_KEY') || ''; }
+function ttApi_(op, q) {
+  var key = ttKey_(); if (!key) return null;
+  var url = 'https://apis.data.go.kr/1613000/SubwayInfo/' + op + '?serviceKey=' + (key.indexOf('%') >= 0 ? key : encodeURIComponent(key)) + '&_type=json&pageNo=1&numOfRows=999';
+  Object.keys(q).forEach(function (k) { url += '&' + k + '=' + encodeURIComponent(q[k]); });
+  try {
+    var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true }), j = JSON.parse(r.getContentText());
+    var it = (((j.response || {}).body || {}).items || {}).item; return it ? [].concat(it) : [];
+  } catch (e) { return null; }
+}
+function ttStation_(name, L) {
+  var P = PropertiesService.getScriptProperties(), pk = 'TTID:' + L.n + ':' + name, hit = P.getProperty(pk); if (hit) return hit;
+  var list = ttApi_('GetKwrdFndSubwaySttnList', { subwayStationName: name }); if (!list) return '';
+  var m = list.filter(function (a) { return stNm_(a.subwayStationName) === name && L.r.test(String(a.subwayRouteName || '')); })[0]
+    || list.filter(function (a) { return stNm_(a.subwayStationName) === name && /GTX|광역/.test(String(a.subwayRouteName)) === /GTX/.test(L.n); })[0];
+  if (m && m.subwayStationId) { P.setProperty(pk, m.subwayStationId); return m.subwayStationId; }
+  return '';
+}
+function ttDay_(id, day, ud) {
+  var c = CacheService.getScriptCache(), k = 'TT:' + id + day + ud, h = c.get(k); if (h) return JSON.parse(h);
+  var list = ttApi_('GetSubwaySttnAcctoSchdulList', { subwayStationId: id, dailyTypeCode: day, upDownTypeCode: ud }); if (!list) return [];
+  var out = list.map(function (a) { var t = String(a.depTime && a.depTime !== '0' ? a.depTime : a.arrTime || ''); return t.length >= 4 ? [t.slice(0, 2) + ':' + t.slice(2, 4), stNm_(a.endSubwayStationNm || '')] : null; })
+    .filter(Boolean).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+  try { c.put(k, JSON.stringify(out), 21600); } catch (e) {}
+  return out;
+}
+/** 이 구간(from → to, 노선)에서 그날 가는 쪽으로 출발하는 열차 시각들 [[HH:MM, 종점], …] */
+function ttLeg_(x, date) {
+  var a = stNm_(x.from), b = stNm_(x.to);
+  var L = LINE_ST_.filter(function (L) { return L.r.test(x.line || '') && L.st.indexOf(a) >= 0 && L.st.indexOf(b) >= 0; })[0]
+    || LINE_ST_.filter(function (L) { return L.st.indexOf(a) >= 0 && L.st.indexOf(b) >= 0; })[0];
+  if (!L) return null;
+  var id = ttStation_(a, L); if (!id) return null;
+  var wd = new Date(date + 'T12:00:00+09:00').getUTCDay(), day = wd === 6 ? '02' : wd === 0 ? '03' : '01';
+  var ia = L.st.indexOf(a), ib = L.st.indexOf(b), dir = ib > ia ? 1 : -1;
+  var all = ttDay_(id, day, 'U').concat(ttDay_(id, day, 'D')).filter(function (t) {
+    var ie = L.st.indexOf(t[1]); return ie >= 0 && (ie - ia) * dir >= Math.abs(ib - ia);   // 종점이 내릴 역보다 더 가는 쪽
+  });
+  var seen = {}; return all.filter(function (t) { if (seen[t[0]]) return false; seen[t[0]] = 1; return true; }).sort(function (p, q) { return p[0] < q[0] ? -1 : 1; });
+}
+/** 오늘~모레 출장 날의 지하철 구간에 시간표를 붙임: x.tt = 그 구간 시각 앞뒤 열차 4대, 캘린더 시각이 '경'(어림)이면 시간표 열차로 맞춤, 시간표에 없는 시각이면 x.ttOff */
+function ttFill_(trips, today) {
+  if (!ttKey_()) return;
+  var last = addDays_(today, 2);
+  trips.forEach(function (tr) { if (tr.to < today || tr.from > last) return;
+    Object.keys(tr.days).forEach(function (d) { if (d < today || d > last) return;
+      var L = tr.days[d];
+      L.forEach(function (x, i) { if (x.k !== 'move' || (x.m !== 'sub' && x.m !== 'gtx')) return;
+        var T = ttLeg_(x, d); if (!T || !T.length) return;
+        var p = L[i - 1], ready = p && p.e ? toMin_(p.e) + (p.m === 'ktx' ? 7 : 3) : 0;   // 앞 구간에서 내려 걸어올 시간
+        if (x.approx) { var pick = T.filter(function (t) { return toMin_(t[0]) >= Math.max(ready, toMin_(x.s) - 5); })[0];
+          if (pick) { var dur = toMin_(x.e) - toMin_(x.s); x.ttFrom = x.s; x.s = pick[0]; x.e = addm_(pick[0], Math.max(dur, 1)); x.approx = false; } }
+        var k = T.findIndex(function (t) { return toMin_(t[0]) >= toMin_(x.s) - 1; }); if (k < 0) return;
+        x.tt = T.slice(Math.max(0, k - 1), k + 3).map(function (t) { return { t: t[0], end: t[1] }; });
+        if (!T.some(function (t) { return Math.abs(toMin_(t[0]) - toMin_(x.s)) <= 1; })) x.ttOff = true;
+      });
+    });
+  });
+}
+
 /** 아이폰 위젯(Scriptable)용 짧은 자료 (3안 '지금 할 일'). 1분 동안은 캐시
  *  focus: 지금 할 일 하나 — 곧 탈 지하철(실시간 위치 live) · 곧 탈 기차 · 타고 있는 기차 · 다음 회의
  *  train: 다음 기차 한 장, list: 오늘 일정, after: 기차 다음 일정 (예전 위젯용) */
@@ -138,6 +204,7 @@ function widget_(fresh) {   // fresh: 위젯 새로 고침 버튼 — 1분 캐�
   if (th) t = JSON.parse(th);
   else {
     var trips = findTrips_(events_(addDays_(today, -10), addDays_(today, 70)), today);
+    try { ttFill_(trips, today); } catch (e) {}
     t = trips.filter(function (x) { return x.to >= today; })[0] || null;
     try { c.put(tk, JSON.stringify(t), 300); } catch (e) {}
   }

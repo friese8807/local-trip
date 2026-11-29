@@ -837,7 +837,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795932448';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795933264';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1446,6 +1446,8 @@ function legSheet(key) {
   const q = encodeURIComponent(meet ? x.place : x.m === 'ktx' ? x.to + '역' : x.to + (x.m === 'sub' || x.m === 'gtx' ? '역' : ''));
   const rows = [['날짜', `${md(day)}(${wd(day)})`], ['시간', `${x.approx ? '약 ' : ''}${x.s} – ${x.e} · ${dur(len)}`],
     ...(meet ? [['장소', x.place], ...(x.att?.length ? [['참석자', `${x.att.join(', ')} (${x.att.length}명)`]] : [])] : [['구간', `${x.from} → ${x.to}`], ['수단', `${modeName[x.m] || ''} · ${x.line}`]]),
+    ...(x.tt ? [['시간표', (k => `${x.tt[k] ? x.tt[k].t + ' ' + x.tt[k].end + '행' : ''}${x.tt.filter((_, j) => j !== k).length ? ' · 그다음 ' + x.tt.slice(k + 1).map(a => a.t).join(', ') : ''}`)(Math.max(0, x.tt.findIndex(a => a.t >= x.s)))]] : []),   /* 서버 ttFill_: TAGO 시간표 */
+    ...(x.ttFrom ? [['맞춤', `캘린더 ${x.ttFrom}경 → 시간표 ${x.s} 열차로`]] : x.ttOff ? [['확인', '캘린더 시각에 맞는 열차가 시간표에 없어요']] : []),
     ...(x.car ? [['좌석', `${x.car}호차 ${x.seat}`]] : []), ...((x.tags || []).length && !x.car ? [['메모', x.tags.join(' · ')]] : [])];
   /* 앞뒤 일정: 위아래 목록 대신 가운데 지금 일정 + 좌우 화살표, 옆에 작게 앞/다음 (시트에서 좌우로 밀어도 넘어감) */
   const nm = y => esc(y.k === 'meet' ? y.title : y.from + ' → ' + y.to);
