@@ -836,16 +836,18 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795919796';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795932335';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
 AppKit.keyboardSafe();
 const LS = AppKit.store('local-trip');   // 저장소 접두어 — 같은 github.io 주소의 다른 앱과 섞이지 않게
 const { esc } = AppKit;
-/* 서버 주소·연결 암호는 설정 탭에 넣는다(코드·저장소에 두지 않음). 서버 setup() 이 주는 '#setup=…' 링크로 열면 한 번에 저장된다 */
+/* 서버 주소·연결 암호는 설정 탭에 넣는다(코드·저장소에 두지 않음). 서버 setup() 이 주는 '#setup=…' 링크로 열면 한 번에 저장된다.
+   위젯을 누르면 사파리(홈 화면 앱과 저장소가 따로)로 열려 '먼저 서버를 연결해 주세요'가 나왔음 → 위젯 링크에도 같은 #setup 을 붙임 */
 (() => { const m = location.hash.match(/setup=([\w-]+)/); if (!m) return;
-  try { const j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); if (j.url) LS.set('srv', j.url); if (j.token) LS.set('tok', j.token); LS.del('data'); setTimeout(() => AppKit.toast('서버를 연결했어요'), 600); } catch (e) {}
+  try { const j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); const same = j.url === LS.get('srv', '') && j.token === LS.get('tok', '');   // 위젯을 누를 때마다 오는 링크 — 이미 같으면 그대로
+    if (!same) { if (j.url) LS.set('srv', j.url); if (j.token) LS.set('tok', j.token); LS.del('data'); setTimeout(() => AppKit.toast('서버를 연결했어요'), 600); } } catch (e) {}
   history.replaceState(null, '', location.pathname + location.search); })();
 const SRV = () => LS.get('srv', ''), TOK = () => LS.get('tok', '');
 const HASH = new URLSearchParams(location.hash.slice(1));

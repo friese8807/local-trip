@@ -133,8 +133,14 @@ function widget_(fresh) {   // fresh: 위젯 새로 고침 버튼 — 1분 캐�
   var now = new Date(), c = CacheService.getScriptCache(), k = 'wg2:' + Utilities.formatDate(now, TZ, 'yyyyMMddHHmm');
   var hit = fresh ? null : c.get(k); if (hit) return JSON.parse(hit);
   var today = ymd_(now), hm = hm_(now), at = toMin_(hm), out = { at: hm, today: today, day: mdw_(today) };
-  var trips = findTrips_(events_(addDays_(today, -10), addDays_(today, 70)), today);
-  var t = trips.filter(function (x) { return x.to >= today; })[0];
+  // 출장 찾기(캘린더 80일 읽기)는 무거워 5분 캐시 — 위젯은 아이폰이 정한 짧은 시간 안에 끝나야 하고, 넘기면 위젯이 빈 화면·처음 화면으로 돌아감
+  var tk = 'wgt:' + today, th = fresh ? null : c.get(tk), t;
+  if (th) t = JSON.parse(th);
+  else {
+    var trips = findTrips_(events_(addDays_(today, -10), addDays_(today, 70)), today);
+    t = trips.filter(function (x) { return x.to >= today; })[0] || null;
+    try { c.put(tk, JSON.stringify(t), 300); } catch (e) {}
+  }
   if (t) {
     out.trip = { city: t.dest.city, from: t.from, to: t.to, fromL: mdw_(t.from), toL: mdw_(t.to), now: t.from <= today };
     var all = [];

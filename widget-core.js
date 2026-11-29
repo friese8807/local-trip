@@ -38,7 +38,7 @@ async function getData(o) {
   let d = null, stale = false;
   try {
     if (!o.srv || !o.tok) throw new Error("no server");
-    const r = new Request(o.srv); r.method = "POST"; r.timeoutInterval = 20;
+    const r = new Request(o.srv); r.method = "POST"; r.timeoutInterval = o.fresh ? 25 : 12;   // 위젯은 오래 기다리면 아이폰이 끊어 버림 → 12초 안에 못 받으면 마지막 자료로
     r.headers = { "Content-Type": "text/plain;charset=utf-8" };
     r.body = JSON.stringify({ action: "widget", token: o.tok, fresh: !!o.fresh });
     const j = await r.loadJSON();
@@ -280,12 +280,16 @@ function accessory(w, d, fam) {
   w.addSpacer(2); if (L.length) lockBar(w, L, d.at, 144);
 }
 
+function setupHash(o) {
+  if (!o || !o.srv || !o.tok) return "";
+  try { return "#setup=" + Data.fromString(JSON.stringify({ url: o.srv, token: o.tok })).toBase64String().replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); } catch (e) { return ""; }
+}
 module.exports = async function (opts) {
   opts = opts || {};
   try { if ((args.queryParameters || {}).refresh) opts.fresh = true; } catch (e) {}   // 위젯의 ↻ 버튼(scriptable:///run/…?refresh=1)으로 실행됨
   const fam = config.widgetFamily || String(args.widgetParameter || opts.preview || "medium");
   const w = new ListWidget();
-  w.url = APP_URL + "?via=widget";
+  w.url = APP_URL + "?via=widget" + setupHash(opts);   // 누르면 사파리로 열릴 수 있음 → 연결 정보를 같이 넘겨 '서버 연결' 화면이 안 나오게
   if (!fam.startsWith("accessory")) { bg(w, fam); w.setPadding(13, 14, 12, 14); } else w.setPadding(1, 2, 1, 2);   // 잠금 화면은 여백을 직접 정함(기본 여백이면 글이 눌림)
   const d = await getData(opts);
   if (!d) {

@@ -179,3 +179,9 @@ test('당일치기: 돌아오는 기차가 있으면 그날로 끝, [출장] 종
   assert.equal(a.to, '2026-10-29'); assert.equal(a.days['2026-10-29'].filter(x => x.m === 'ktx').length, 2);
   assert.ok(b && b.to === '2026-10-30'); assert.ok(c && c.to === '2026-11-04');
 });
+
+test('위젯 자료: 출장 찾기를 캐시해도(5분) 결과가 같다 — 위젯이 시간 안에 끝나게', () => {
+  const g = gas({ now: '2026-12-03T07:55', cacheOn: true });
+  const a = g.widget_(true), b = g.widget_();   // 두 번째는 캐시된 출장으로
+  assert.deepEqual(b.list, a.list); assert.deepEqual(b.focus, a.focus); assert.deepEqual(b.train, a.train);
+});
