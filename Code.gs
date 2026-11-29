@@ -116,7 +116,7 @@ function load_() {
   var history = future.concat(past).slice(0, 60).map(function (t) {
     var meets = [], trains = [];
     Object.keys(t.days).forEach(function (d) { t.days[d].forEach(function (x) { if (x.k === 'meet') meets.push(x); if (x.m === 'ktx') trains.push(x.no || x.line); }); });
-    return { id: t.id, city: t.dest.city, from: t.from, to: t.to, soon: t === next,
+    return { id: t.id, city: t.dest.city, cities: t.cities, dayCity: t.dayCity, from: t.from, to: t.to, soon: t === next,
       place: uniq_(meets.map(function (m) { return shortPlace_(m.place); })).join(' · ') || t.dest.station + '역',
       title: uniq_(meets.map(function (m) { return m.title.replace(/^\[[^\]]+\]\s*/, ''); })).join(' · ') || t.dest.city + ' 출장',
       mates: t.mates.same.length, train: (trains[0] && /^\d+$/.test(trains[0]) ? 'KTX ' : '') + uniq_(trains).join(' / ') };
@@ -341,6 +341,14 @@ function trainLoose_(ti, loc) {
 var TRAIN_RE = /^((?:KTX|SRT|ITX|무궁화|새마을)[^(→]*?)\s*\(\s*([^→)]+?)\s*→\s*([^)]+?)\s*\)\s*(?:@\s*(.*))?$/;
 var TRAIN_RE2 = /^((?:KTX|SRT|ITX|무궁화|새마을)(?:-[^\s]+)?\s*\d{1,5})\s+([^\s→]+)\s*→\s*([^\s@(]+)\s*(?:@\s*(.*))?$/;
 
+/* 버스표: '서부산(사상) → 여수 고속버스', '[버스] 부산 → 여수' — 설명의 '좌석: 일반1 (13번)'·'고속회사: 금호고속' 도 (10/16 여수 사례) */
+function parseBus_(x) {
+  var ti = arrow_(x.title); if (!/버스/.test(ti)) return null;
+  var m = ti.replace(/^\s*\[[^\]]+\]\s*/, '').match(/^(.+?)\s*→\s*(.+?)(?:\s+(?:고속|시외|광역)?버스.*)?$/); if (!m) return null;
+  var d = String(x.desc || ''), seat = (d.match(/좌석\s*[:：]\s*[^(\n]*\(?(\d+)\s*번/) || [])[1] || '', co = (d.match(/고속회사\s*[:：]\s*([^,\n]+)/) || [])[1] || '';
+  return { k: 'move', m: 'bus', s: hm_(x.start), e: hm_(x.end), from: stNm_(m[1]).replace(/\(.*$/, ''), to: stNm_(m[2].replace(/(고속|시외)?버스.*$/, '')), line: (/시외/.test(ti) ? '시외버스' : '고속버스') + (co ? ' · ' + co.trim() : ''),
+    tags: seat ? [seat + '번 좌석'] : [] };
+}
 function parseTrain_(x) {
   // 'KTX 025 서울 - 부산'·'KTX 027 서울-부산' 처럼 하이픈으로 쓴 것도 (KTX-산천 의 하이픈은 그대로)
   var ti = arrow_(x.title).replace(/^((?:KTX|SRT|ITX|무궁화|새마을)(?:-[가-힣]+)?\s*\d{1,5})\s+([가-힣]+)\s*-\s*([가-힣]+)/, '$1 $2 → $3');
@@ -645,11 +653,13 @@ function fillTrip_(tr, ev, trainCal) {
         place: shortPlace_(x.loc) || ((String(x.desc || '').match(/장소\s*[:：]\s*([^\n]+)/) || [])[1] || tr.dest.city).trim(), title: x.title.replace(/^\[[^\]]+\]\s*/, '') });
     }
     if (x.allDay && x.cal !== absCal && x.cal !== trainCal) { allDay_(x, tr, own, attend, me); return; }
+    if (x.allDay && x.cal === trainCal) { var cm = x.title.match(/^\[출장\]\s*(.+)$/); if (cm) { var cc = (cityOf_(cm[1]) || [cm[1].trim()])[0], cl = addDays_(ymd_(x.end), -1);   // 그날의 도시 ([출장] 여수)
+      for (var cd = x.date; cd <= (cl < x.date ? x.date : cl); cd = addDays_(cd, 1)) if (cd >= tr.from && cd <= tr.to) (tr.dayCity = tr.dayCity || {})[cd] = cc; } return; }
     // 휴가&출장: 하루짜리 일정에 사람마다 (MM/DD~MM/DD) 기간이 적혀 있어 출장 전 2주 일정까지 보고 기간으로 판단
     if (x.cal === absCal) { if (x.date >= addDays_(tr.from, -14) && x.date <= tr.to) absPeople_(x, tr, me, same); return; }
     if (x.date < tr.from || x.date > tr.to) return;
     if (x.cal === trainCal && !x.allDay) {
-      var t = parseTrain_(x), subs = t ? [] : parseSubway_(x);
+      var t = parseTrain_(x) || parseBus_(x), subs = t ? [] : parseSubway_(x);
       if (t) { tr.days[x.date].push(t); tr.cal.push({ title: x.title, when: mdw_(x.date) + ' ' + t.s, has: true }); }
       if (subs.length) { subs.forEach(function (s) { tr.days[x.date].push(s); }); tr.cal.push({ title: x.title, when: mdw_(x.date) + ' ' + subs[0].s, has: true });
         if (!tr.origin && x.date === tr.from) tr.origin = subs[0].from; }
@@ -663,6 +673,10 @@ function fillTrip_(tr, ev, trainCal) {
     tr.days[x.date].push({ k: 'meet', s: hm_(x.start), e: hm_(x.end), title: at[0].trim(), place: shortPlace_(x.loc) || (at[1] || '').trim() || tr.dest.city, att: attendees_(x) });
   });
   Object.keys(tr.days).forEach(function (d) { tr.days[d].sort(function (a, b) { return a.s < b.s ? -1 : a.s > b.s ? 1 : 0; }); });
+  // 여러 도시 출장(10/15 부산 → 10/16~17 여수): 날짜별 도시(dayCity, 없으면 출장지)와 다녀간 도시 순서(cities)
+  tr.dayCity = tr.dayCity || {}; tr.cities = [];
+  Object.keys(tr.days).sort().forEach(function (d) { var c = tr.dayCity[d] || tr.dest.city; tr.dayCity[d] = c; if (tr.cities.indexOf(c) < 0) tr.cities.push(c);
+    if (c !== tr.dest.city) tr.days[d].forEach(function (x) { if (x.k === 'meet' && x.place === tr.dest.city) x.place = c; }); });   // 장소가 비어 출장지로 채운 회의는 그날 도시로
   // 출발지: 첫날 첫 지하철의 출발역, 없으면 첫 기차가 서는 역으로 집(기흥)·숙소(마곡)를 고른다. 앱 설정에서 직접 고르면 그게 먼저
   if (!tr.origin) { var k0 = (tr.days[tr.from] || []).filter(function (y) { return y.m === 'ktx'; })[0];
     tr.origin = k0 ? (/^(동탄|수서|평택지제|수원)/.test(k0.from) ? '기흥' : '마곡') : (new Date(tr.from + 'T12:00:00+09:00').getUTCDay() % 6 === 0 ? '기흥' : '마곡'); }

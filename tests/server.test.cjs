@@ -237,3 +237,18 @@ test('[해빅SI] 일정은 참석자에 내가 없어도 넣음 (MY_TAGS)', () =
   const t = gas({ now: '2026-12-01T09:00', cals }).load_().trips.find(x => x.from === '2026-12-10');
   assert.deepEqual(t.days['2026-12-10'].filter(x => x.k === 'meet').map(x => x.title), ['[해빅SI] 최종보고회']);
 });
+
+test('여러 도시 출장(부산 → 여수): 날짜별 도시·버스표 읽기 (10/15~17 사례)', () => {
+  const E = gas.event, cals = { 업무할일: [
+    E('[출장] 부산', '2026-10-15', '00:00', '00:00', { all: 1, endD: '2026-10-16' }),
+    E('KTX 123 (수원 → 부산) @ 8호차 3B', '2026-10-15', '10:47', '13:35'),
+    E('[출장] 여수', '2026-10-16', '00:00', '00:00', { all: 1, endD: '2026-10-18' }),
+    E('서부산(사상) → 여수 고속버스', '2026-10-16', '07:30', '10:20', { desc: '고속회사: 금호고속, 등급: 프리미엄, 좌석: 일반1 (13번)' }),
+    E('KTX산천 664 (여수EXPO → 수서) @ 15호차 6A', '2026-10-17', '09:44', '12:35')], 서의성: [E('[사업] 사업회의', '2026-10-16', '14:00', '16:00')] };
+  const t = gas({ now: '2026-10-16T08:00', cals }).load_().trip;
+  assert.deepEqual(t.cities, ['부산', '여수']);
+  assert.equal(t.dayCity['2026-10-16'], '여수'); assert.equal(t.to, '2026-10-17');
+  const bus = t.days['2026-10-16'].find(x => x.m === 'bus');
+  assert.equal(bus.from, '서부산'); assert.equal(bus.to, '여수'); assert.deepEqual(bus.tags, ['13번 좌석']);
+  assert.equal(t.days['2026-10-16'].find(x => x.k === 'meet').place, '여수');
+});

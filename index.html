@@ -847,7 +847,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795937164';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795949866';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -875,6 +875,7 @@ const S = {
 const P = {
   ktx: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M9 21l-2-4M15 21l2-4M8.5 13.5h.01M15.5 13.5h.01"/>',
   gtx: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M9 21l-2-4M15 21l2-4M8.5 13.5h.01M15.5 13.5h.01"/>',
+  bus: '<rect x="4" y="4" width="16" height="13" rx="3"/><path d="M4 10h16M7 20v-3M17 20v-3M8 14h.01M16 14h.01M9 7h6"/>',
   sub: '<rect x="6" y="3" width="12" height="15" rx="4"/><path d="M6 11h12M8 21l2-3M16 21l-2-3M9.5 14.5h.01M14.5 14.5h.01"/>',
   taxi: '<path d="M4 17V12l2.2-5h11.6L20 12v5"/><path d="M3 17h18M7 20v-3M17 20v-3M9 4h6"/><circle cx="7.5" cy="13.5" r=".6"/><circle cx="16.5" cy="13.5" r=".6"/>',
   walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2.2-6 2.8 2.6V21M8.5 12.5l3-4.5 3.2 3 2.8 1M11.5 8l-1.6 3.8"/>',
@@ -1043,7 +1044,7 @@ const wd = s => WD[dObj(s).getDay()];
 const daysOf = t => Object.keys(t.days).sort();
 const nights = t => Math.round((dObj(t.to) - dObj(t.from)) / 864e5);
 const tripLabel = t => { const n = nights(t); return n ? `${n}박 ${n + 1}일` : '당일'; };
-const modeName = { sub: '지하철', gtx: 'GTX', ktx: 'KTX', taxi: '택시', walk: '도보' };
+const modeName = { sub: '지하철', gtx: 'GTX', ktx: 'KTX', taxi: '택시', walk: '도보', bus: '버스' };
 
 /* 구간 사이 여유 시간: 갈아탈 때는 짧으면 경고, 회의 앞은 남는 시간으로 */
 function gaps(items) {
@@ -1095,7 +1096,7 @@ function V() {
 }
 function header() {
   const t = V().trip, ttl = document.getElementById('ttl');
-  ttl.firstChild.textContent = t?.dest?.city ? `${t.dest.city} 출장` : '지방 출장';
+  ttl.firstChild.textContent = t?.dest?.city ? `${(t.cities?.length ? t.cities : [t.dest.city]).join('·')} 출장` : '지방 출장';   // 여러 도시면 '부산·여수 출장'
   if (!t) { document.getElementById('sttl').textContent = S.data ? '다가오는 출장 없음' : '출장 동선 한 번에'; return; }
   document.getElementById('sttl').textContent = `${t.dest?.station ? t.dest.station + '역 · ' : ''}${md(t.from)}(${wd(t.from)}) ~ ${md(t.to)}(${wd(t.to)}) · ${tripLabel(t)}`;
 }
@@ -1151,7 +1152,7 @@ function tripCard2(t) {
   const mates = (t.mates?.same || []).filter(m => m.with).length;
   return `<div class="trip2 tc2"><button class="ed" type="button" data-open="edit" aria-label="출장 정보"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M16.5 3.5l4 4L8 20H4v-4z"/></svg></button>
     <small>${D.txt}</small><div class="dd"><b>${D.big}</b></div>
-    <dl><div><dt>장소</dt><dd>${esc(t.dest?.city || '출장')}</dd></div><div><dt>기간</dt><dd>${tripLabel(t)}</dd></div>
+    <dl><div><dt>장소</dt><dd>${esc((t.cities?.length ? t.cities : [t.dest?.city || '출장']).join('·'))}</dd></div><div><dt>기간</dt><dd>${tripLabel(t)}</dd></div>
       <div><dt>회의</dt><dd>${meets.length}건</dd></div><div><dt>동행</dt><dd>${mates}명</dd></div></dl></div>`;
 }
 function tripCard(t) {
@@ -1254,7 +1255,7 @@ function dayBar(items, day, ad = []) {
     const cls = x.k === 'meet' ? 'meet' : x.m === 'ktx' ? 'ktx' : 'move';
     /* 넓은 칸에만 기호 (🚄 기차 · 💼 회의 · 🚇 지하철) */
     const w = Math.max(1.6, (toMin(x.e) - toMin(x.s)) / span * 100);
-    const sym = x.k === 'meet' ? '💼' : x.m === 'ktx' ? '🚄' : x.m === 'sub' || x.m === 'gtx' ? '🚇' : x.m === 'taxi' ? '🚕' : '🚶';
+    const sym = x.k === 'meet' ? '💼' : x.m === 'ktx' ? '🚄' : x.m === 'sub' || x.m === 'gtx' ? '🚇' : x.m === 'bus' ? '🚌' : x.m === 'taxi' ? '🚕' : '🚶';
     const lab = w >= 8 ? `<span>${sym}</span>` : '';   // 기호만, 잘리지 않을 만큼 넓은 칸에만
     return gap + `<i class="seg ${cls}" data-leg="${day}|${i}" style="left:${pct(toMin(x.s))}%;width:${w.toFixed(2)}%${lineColor(x) ? ';background:' + lineColor(x) : ''}">${lab}</i>`;
   }).join('');
@@ -1280,6 +1281,7 @@ setInterval(nowTick, 30e3);
 
 /* 출장 화면(B안): 큰 숫자 3개 + 확인할 것 + 가는 길/(출장지)에서 묶음 */
 function viewB(items, day, t) {
+  const dc = (t.dayCity || {})[day] || t.dest?.city || '';   // 그날의 도시 (부산·여수 출장의 10/16 = 여수)
   const ktx = items.find(x => x.m === 'ktx');
   const meets = items.filter(x => x.k === 'meet');
   const last = items[items.length - 1];
@@ -1302,8 +1304,8 @@ function viewB(items, day, t) {
     const h = Math.round(Math.min(120, 16 + m * .42));
     // 빈 시간이 점심(11:30~13:30)과 30분 넘게 겹치면, 다음 목적지(회의 장소·도착지) 근처 맛집을 카카오맵에서
     const lap = Math.min(toMin(b.s), 13 * 60 + 30) - Math.max(toMin(a.e), 11 * 60 + 30);
-    const near = b.k === 'meet' ? b.place : a.k === 'meet' ? a.place : (a.to || t.dest?.city || '');
-    const lunch = lap >= 30 && near ? `<a class="lunch" href="https://map.kakao.com/link/search/${encodeURIComponent(near.replace(/\(.*?\)/g, ' ').trim() + ' ' + (t.dest?.city || '') + ' 맛집')}" target="_blank" rel="noopener">🍚 점심 · ${esc(near.replace(/\(.*?\)/g, '').trim())} 근처 맛집 보기 ›</a>` : '';
+    const near = b.k === 'meet' ? b.place : a.k === 'meet' ? a.place : (a.to || dc);
+    const lunch = lap >= 30 && near ? `<a class="lunch" href="https://map.kakao.com/link/search/${encodeURIComponent(near.replace(/\(.*?\)/g, ' ').trim() + ' ' + dc + ' 맛집')}" target="_blank" rel="noopener">🍚 점심 · ${esc(near.replace(/\(.*?\)/g, '').trim())} 근처 맛집 보기 ›</a>` : '';
     const txt = `${dur(m)} ${b.k === 'meet' ? (a.k === 'meet' ? '회의 사이 여유' : '회의 전 여유') : '비어요'}`;
     return `<div class="idle ia" style="height:${Math.max(h, lunch ? 70 : 30)}px"><span>${txt}</span>${lunch}</div>`; };
   const list = (arr, off) => arr.map((x, k) => (k ? idle(off + k) : '') + leg(x, off + k)).join('');
@@ -1313,7 +1315,7 @@ function viewB(items, day, t) {
     ${W.map(w => `<div class="alert">${ic('alert')}<div><b>${esc(w.before.from)} 환승이 빠듯해요</b> — ${esc(gapText(w))}. 한 대 앞 열차를 타면 마음 편해요.</div></div>`).join('')}
     ${g1.length ? `<div class="grp"><div class="grp-h">${goHome && day !== t.from ? '돌아오는 길' : goHome ? '오가는 길' : '가는 길'}<span>${dur(toMin(g1[g1.length - 1].e) - toMin(g1[0].s))}</span></div>
       ${list(g1, 0)}</div>` : ''}
-    ${g2.length ? `<div class="grp"><div class="grp-h">${esc(t.dest?.city || '현지')}에서<span>회의 ${meets.length}건</span></div>${g1.length ? idle(firstMeet) : ''}${list(g2, firstMeet)}</div>` : ''}`;
+    ${g2.length ? `<div class="grp"><div class="grp-h">${esc(dc || '현지')}에서<span>회의 ${meets.length}건</span></div>${g1.length ? idle(firstMeet) : ''}${list(g2, firstMeet)}</div>` : ''}`;
 }
 
 function actions(d) {
@@ -1380,13 +1382,13 @@ const shadeInk = st => st === 'past' ? '#1b2a3c' : '#fff';   // 옅은 칸 위 �
 function upcomingCard(h) { const td = S.data?.today || AppKit.kstDate(), n = Math.round((dObj(h.from) - dObj(td)) / 864e5), st = tripState(h);
   const c1 = cityShade(h.city, st), c2 = `color-mix(in srgb,${cityShade(h.city, st)} 72%,#08182c)`;   // 예정은 진하게, 지금은 선명하게
   return `<button class="upc ${st}" type="button" data-trip="${esc(h.id)}" style="--c1:${c1};--c2:${c2}"><div class="d">${st === 'now' ? (1 - n) + '일째' : 'D-' + n}<small>${md(h.from)}${h.to !== h.from ? '~' + md(h.to) : ''}</small></div>
-    <div class="b"><b>${esc(firstOf(h.title, '건') || h.city + ' 출장')}</b><span>${esc(h.city || '')} · ${esc(firstOf(h.place, '곳'))}${h.mates ? ` · 동행 ${h.mates}명` : ''}</span></div><span>›</span></button>`; }
+    <div class="b"><b>${esc(firstOf(h.title, '건') || h.city + ' 출장')}</b><span>${esc((h.cities?.length ? h.cities : [h.city || '']).join('·'))} · ${esc(firstOf(h.place, '곳'))}${h.mates ? ` · 동행 ${h.mates}명` : ''}</span></div><span>›</span></button>`; }
 /* 지난 출장 목록 (A안 타임라인): 날짜 · 지역 색 점 · 제목·장소·열차·동행 수 */
 /* 지난 출장 한 줄 요약: 회의 제목은 첫 하나 + '외 n건', 장소도 첫 하나 (서이사님: 글이 너무 많음) */
 const firstOf = (s, unit) => { const L = String(s || '').split(' · ').map(x => x.replace(/^\[[^\]]+\]\s*/, '').trim()).filter(Boolean); return L.length ? L[0] + (L.length > 1 ? ` 외 ${L.length - 1}${unit}` : '') : ''; };
 function pastA(L) { return `<div class="pa">${L.map(h => `<button type="button" class="r" data-trip="${esc(h.id)}" style="--c:${cityShade(h.city, 'now')}">
     <span class="dt"><b>${md(h.from)}</b><small>${h.to !== h.from ? nights(h) + '박' : '당일'}</small></span><i class="dot"></i>
-    <span class="bd"><b>${esc(firstOf(h.title, '건') || h.city + ' 출장')}</b><small>${esc(h.city)} · ${esc(firstOf(h.place, '곳'))}${h.mates ? ' · 동행 ' + h.mates + '명' : ''}</small></span></button>`).join('')}</div>`; }
+    <span class="bd"><b>${esc(firstOf(h.title, '건') || h.city + ' 출장')}</b><small>${esc((h.cities?.length ? h.cities : [h.city]).join('·'))} · ${esc(firstOf(h.place, '곳'))}${h.mates ? ' · 동행 ' + h.mates + '명' : ''}</small></span></button>`).join('')}</div>`; }
 function renderTrips(sc) {
   const d = V(), td = d.today || AppKit.kstDate(), H = (d.history || []).slice().sort((a, b) => a.from < b.from ? -1 : 1);
   const now = H.filter(h => tripState(h) === 'now'), up = H.filter(h => tripState(h) === 'up'), past = H.filter(h => tripState(h) === 'past').reverse();
@@ -1398,8 +1400,8 @@ function renderTrips(sc) {
   const months = Array.from({ length: 12 }, (_, i) => `${ys}-${String(i + 1).padStart(2, '0')}`);
   const yearGrid = `<div class="hc2">${months.map(ym => { const { m, n, w0 } = mo(ym), A = H.filter(h => h.from.slice(0, 7) === ym);
     return `<button type="button" class="m ${A.length ? '' : 'z'}" data-month="${ym}|${m}월"><h4>${m}월<span>${A.length ? A.length + '번' : ''}</span></h4><div class="g">${'<i class="x"></i>'.repeat(w0)}${Array.from({ length: n }, (_, i) => {
-      const k = ds(y, m, i + 1), h = inT(k); return `<i class="${k === td ? 'td' : ''}" ${h ? `style="background:${cityShade(h.city, tripState(h))}"` : ''}></i>`; }).join('')}</div></button>`; }).join('')}</div>`;
-  const cities = [...new Set(H.filter(h => h.from.startsWith(ys) || h.to >= td).map(h => h.city).filter(Boolean))];
+      const k = ds(y, m, i + 1), h = inT(k); return `<i class="${k === td ? 'td' : ''}" ${h ? `style="background:${cityShade((h.dayCity || {})[k] || h.city, tripState(h))}"` : ''}></i>`;   /* 날짜별 도시 색 (10/16~17 여수) */ }).join('')}</div></button>`; }).join('')}</div>`;
+  const cities = [...new Set(H.filter(h => h.from.startsWith(ys) || h.to >= td).flatMap(h => h.cities?.length ? h.cities : [h.city]).filter(Boolean))];
   const legend = cities.length ? `<div class="hlg">${cities.map(c => `<span><i style="background:${cityShade(c, 'up')}"></i><i style="background:${cityShade(c, 'now')}"></i><i style="background:${cityShade(c, 'past')}"></i>${esc(c)}</span>`).join('')}<span class="st">진하게 예정 · 선명하게 지금 · 옅게 지난</span></div>` : '';
   /* 월별 막대 줄 */
   const bm = [...new Set(H.map(h => h.from.slice(0, 7)))].sort().reverse();
