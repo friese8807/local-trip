@@ -17,7 +17,7 @@ const LIVE = { 기흥: [
 (async () => {
   const now = arg('now', '2026-12-03T07:20'), fam = arg('fam', 'medium'), dark = !!arg('dark'), dv = arg('dv', ''), out = arg('out', os.tmpdir());
   const calsFile = arg('cals');
-  const cals = calsFile ? require(path.resolve(calsFile)) : undefined;
+  const cals = calsFile ? require(path.resolve(calsFile))(gas.event) : undefined;
   const data = gas({ now, cals, arrivals: arg('live') ? LIVE : undefined }).widget_();
   const core = fs.readFileSync(path.join(__dirname, '..', 'widget-core.js'), 'utf8');
   const b = await chromium.launch(), p = await b.newPage({ deviceScaleFactor: 3, viewport: { width: 420, height: 440 } });

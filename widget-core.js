@@ -72,8 +72,10 @@ function hero(f, d) {
   const live = (f.live || []).find(a => a.mine);   // 내가 탈 쪽에서 오는 가장 가까운 열차
   if (f.k === "sub" || f.k === "move") return {
     head: `지금 · ${f.s} ${f.st || f.from}역에서 ${f.line}${f.tag ? ` (빠른환승 ${f.tag})` : ""}`, sm: `🚇 ${f.st || f.from}역 ${f.s}`,
-    big: live ? live.lbl : `${left(f.min)} 뒤`, cap: live ? `${f.to} 방면 열차가 와요` : `${f.s} ${f.st || f.from}역 출발`,
-    foot: live ? `지금 ${live.at}` : f.nokey ? "실시간은 인증키를 넣으면 보여요" : `${f.to}까지`, strip: f.rt && f.live && f.live.length ? f : null };
+    /* 큰 글씨는 캘린더에 적은 출발 시각 기준(서이사님: 'GTX-A 15:10 출발인데?') — 실시간 열차는 아래 줄·노선 띠로만.
+       종착·시발역(동탄 등)에서는 실시간 자료에 들어오는 열차만 잡혀 내가 탈 열차와 다를 수 있음 */
+    big: `${left(f.min)} 뒤`, cap: `${f.s} ${f.st || f.from} → ${f.to}`,
+    foot: live ? `실시간 · ${live.at} ${live.lbl}` : f.nokey ? "실시간은 인증키를 넣으면 보여요" : `${f.line}`, strip: f.rt && f.live && f.live.length ? f : null };
   if (f.k === "ktx") return { head: `지금 · ${f.s} ${f.from}역에서 ${f.line}`, sm: `🚄 ${f.from}역 ${f.s}`,
     big: `${left(f.min)} 뒤`, cap: `${f.from} ${f.s} → ${f.to} ${f.e}`, foot: [f.car ? `${f.car}호차 ${f.seat}${plug(f)}` : f.line, f.dir ? (f.dir === "역방향" ? "⇠ " : "⇢ ") + f.dir : ""].filter(String).join(" · ") };
   if (f.k === "ride") return { head: `지금 · ${f.line} 타는 중`, sm: `🚄 ${f.to} ${f.e}`, big: left(f.min), cap: `${f.to} ${f.e} 도착까지`, foot: `${f.from} → ${f.to}` };

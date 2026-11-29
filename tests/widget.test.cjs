@@ -43,10 +43,10 @@ test('지하철 타기 전: 기흥 양쪽 3역 노선 띠에 양방향 열차 (�
   assert.equal(o.at, '신갈'); assert.equal(o.lbl, '전역 출발'); assert.equal(o.x, 0.5); assert.equal(o.exp, true);
   assert.deepEqual(d.focus.rt, ['영통', '청명', '상갈', '기흥', '신갈', '구성', '보정']);
   const s = await draw('medium', d);
-  for (const w of ['2전역', '구성 방면 열차가 와요', '빠른환승 2-1', '전역 출발', '급', '기흥', '12시']) assert.ok(s.includes(w), `${w} 없음: ${s}`);
+  for (const w of ['10분 뒤', '07:30 기흥 → 구성', '빠른환승 2-1', '2전역', '전역 출발', '급', '12시']) assert.ok(s.includes(w), `${w} 없음: ${s}`);
   const l = await draw('large', d);
   for (const w of ['오늘 일정', '13:00', '감리 최종보고 회의']) assert.ok(l.includes(w), `${w} 없음: ${l}`);
-  assert.match(await draw('small', d), /지금 청명/);
+  assert.match(await draw('small', d), /10분 뒤.*실시간 · 청명 2전역/);   // 큰 글씨는 캘린더 출발 시각 기준, 실시간은 아래 줄
 });
 
 test('지금 할 일: 기차 안 → 도착까지, 회의 전 → 회의, 하루 끝 → 다음 기차표', async () => {
