@@ -303,6 +303,7 @@ button{touch-action:manipulation}
 .dayline .adtop{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--p-violet-ink);margin:-14px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dayline .adtop i{width:14px;height:10px;border-radius:3px;flex:none}
 .dayline .adtop .lg-ad,.dayline .lg .lg-ad{background:repeating-linear-gradient(135deg,#a58ae6 0 3px,#d9ccf7 3px 6px)}
+.dayline.has-now .adtop{margin-bottom:28px}   /* 지금 시각 꼬리표(막대 위)와 겹치지 않게 종일 이름 줄을 한 칸 위로 */
 /* 날짜 고르기 (사용자가 고른 B안: 달력 칸) */
 .dB{position:relative;display:flex;justify-content:space-between;gap:8px;margin:14px 0 4px;padding:0 6px}
 .dB .span{position:absolute;left:18%;right:18%;top:44px;height:3px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--accent) 0 8px,transparent 8px 13px);opacity:.5}
@@ -836,7 +837,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795932335';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795932448';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
