@@ -836,7 +836,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795885228';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795919796';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1453,9 +1453,9 @@ function legSheet(key) {
   b.innerHTML = `${top}
     ${x.m === 'ktx' ? ticket(x) : ''}
     ${x.home ? `<div class="lvbox" id="live" data-st="${esc(x.to.replace(/역$/, ''))}" data-to="${esc(x.next || '')}" data-walk="${x.walk}"><div class="lh2"><b>🚶 지금 나가면 탈 수 있는 열차</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div></div>` : ''}
+    ${x.m === 'sub' || x.m === 'gtx' ? routeMap(x) : ''}
     ${x.m === 'sub' || x.m === 'gtx' ? `<div class="lvbox" id="live" data-st="${esc(x.from)}" data-to="${esc(x.to)}" data-line="${esc(x.line || '')}"><div class="lh2"><b>🚇 ${esc(x.from)}역 실시간 도착</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div>
       <a class="lv-link" href="https://search.naver.com/search.naver?query=${encodeURIComponent(x.from + '역 ' + (x.m === 'gtx' ? 'GTX-A' : x.line.replace(/^추천.*/, '')) + ' 실시간 도착')}" target="_blank" rel="noopener">네이버에서 실시간 도착 보기 ›</a></div>` : ''}
-    ${x.m === 'sub' || x.m === 'gtx' ? routeMap(x) : ''}
     <table class="kv">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
     ${x.sug ? `<p class="sheet-p" style="margin-top:10px">캘린더에 지하철 일정이 없어서 카카오맵 소요 시간으로 여유 있게 잡은 추천이에요. 실제 열차 시각은 카카오맵에서 확인하고 넣어 주세요.</p>
       <a class="btn" href="${x.link}" target="_blank" rel="noopener">${ic('sub')}카카오맵에서 실제 열차 시각 보기</a>
