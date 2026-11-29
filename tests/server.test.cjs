@@ -276,3 +276,14 @@ test('서울 출장(KOEM @ 송파·가산): 서울 기관·지역 이름도 출�
   const k = h.find(t => t.from === '2026-07-14'), g = h.find(t => t.from === '2026-07-24');
   assert.equal(k.cities[0], '서울'); assert.equal(k.place, '송파'); assert.equal(g.cities[0], '서울');
 });
+
+test('서울 출장: [출장] 표시 없어도 내가 참석하는 \'@ KOEM(송파)\' 회의 날은 출장, 사무실·온라인·불참은 빼기 (7/3 사례)', () => {
+  const E = gas.event, cals = { 업무할일: [], '해양사업본부(SI팀)': [
+    E('[해빅SI] 해양환경공단 인터뷰 @ KOEM(송파)', '2026-07-03', '13:30', '16:00', { desc: '참석자 : 서의성, 김가나' }),
+    E('[해빅SI] 요구사항정의 상세 @ KOEM(송파)', '2026-07-21', '14:00', '17:00', { desc: '참석자 : 김가나, 이다라' }),
+    E('[해빅SI] KOEM 회의 @ 마곡사옥(705호)', '2026-07-22', '15:30', '18:00', { desc: '참석자: 서의성, 김가나' })] };
+  const h = gas({ now: '2026-07-30T09:00', cals }).load_().history;
+  const k = h.find(t => t.from === '2026-07-03');
+  assert.ok(k); assert.equal(k.cities[0], '서울');
+  assert.ok(!h.some(t => t.from === '2026-07-21' || t.from === '2026-07-22'));
+});

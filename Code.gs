@@ -119,7 +119,7 @@ function load_() {
     var meets = [], trains = [];
     Object.keys(t.days).forEach(function (d) { t.days[d].forEach(function (x) { if (x.k === 'meet') meets.push(x); if (x.m === 'ktx') trains.push(x.no || x.line); }); });
     return { id: t.id, city: t.dest.city, cities: t.cities, dayCity: t.dayCity, from: t.from, to: t.to, soon: t === next,
-      place: uniq_(meets.map(function (m) { return shortPlace_(m.place); })).join(' · ') || (t.place ? t.place.replace(/^.*@\s*/, '') : t.dest.station ? t.dest.station + (/공항$/.test(t.dest.station) ? '' : '역') : t.dest.city),
+      place: uniq_(meets.map(function (m) { return shortPlace_(m.place); })).join(' · ') || (t.dest.station ? t.dest.station + (/공항$/.test(t.dest.station) ? '' : '역') : t.place ? t.place.replace(/^.*@\s*/, '') : t.dest.city),
       title: uniq_(meets.map(function (m) { return m.title.replace(/^\[[^\]]+\]\s*/, ''); })).join(' · ') || t.dest.city + ' 출장',
       mates: t.mates.same.length, train: (trains[0] && /^\d+$/.test(trains[0]) ? 'KTX ' : '') + uniq_(trains).join(' / ') };
   });
@@ -570,6 +570,16 @@ function findTrips_(ev, today) {
   // 돌아오는 기차가 있는 출장은 그날로 끝 — 기간이 그 뒤까지 적혀 있으면 남은 날은 따로 출장으로
   //   (예: 10/29 당일치기 + [출장] 부산 10/29~10/30 → 10/29 출장, 10/30 출장 둘)
   var ps = periods_(ev, trainCal);
+  // 기차 없이 가는 가까운 출장(서울·인천): '[출장]' 표시가 없어도 내가 참석하는 회의 제목이 '@ KOEM(송파)'·'@ 해양환경공단(송파)' 이면 그날 출장으로
+  //   (7/3·7/21 KOEM 회의 사례) — 사무실(마곡사옥)·온라인·화상 회의는 빼고, 참석자에 내 이름이 있을 때만([해빅SI] 처럼 모두 넣는 태그여도 참석해야)
+  var me = cfg_('ME'), ownC = cfg_('OWN_CALS').split(','), attC = cfg_('ATTEND_CALS').split(',');
+  ev.forEach(function (x) {
+    if (x.allDay || x.cal === trainCal || (ownC.indexOf(x.cal) < 0 && attC.indexOf(x.cal) < 0)) return;
+    var at = (x.title.match(/@\s*(.+)$/) || [])[1]; if (!at || /마곡|사옥|본사|온라인|화상|zoom|teams/i.test(at + ' ' + x.title)) return;
+    var c = cityOf_(at); if (!c || ['서울', '인천'].indexOf(c[0]) < 0) return;
+    if ((x.desc + ' ' + x.title).indexOf(me) < 0 && !x.guestMe) return;
+    ps.push({ from: x.date, to: x.date, place: at.trim() });
+  });
   for (var pi = 0; pi < ps.length; pi++) { var p = ps[pi];
     var hit = trips.filter(function (tr) { return tr.from <= p.to && tr.to >= p.from; })[0];
     if (hit) {
@@ -586,8 +596,8 @@ function findTrips_(ev, today) {
 }
 
 /* 기관·글 → [도시, 지역, 역] (휴가&출장 글에는 '해양수산부(별관)'처럼 도시가 없을 때가 많다) */
-var ORG_CITY = [[/KOEM|코엠|해양환경공단|어촌어항공단|코엑스|COEX|송파|가산|강남|여의도|마곡|서울(?!역)|서울특별시/i, '서울'],   // 서울 출장 (7/14 KOEM @ 송파·11/17 가산 사례) — 부산보다 먼저
-  [/해양수산부|해수부|국립해양조사원|해양조사원|해양과학기술원|KIOST|부산/, '부산'], [/세종|행정안전부|행안부|국토교통부|국토부/, '세종'],
+var ORG_CITY = [[/해양수산부|해수부|국립해양조사원|해양조사원|해양과학기술원|KIOST|부산/, '부산'], [/세종|행정안전부|행안부|국토교통부|국토부/, '세종'],
+  [/KOEM|코엠|해양환경공단|어촌어항공단|코엑스|COEX|송파|가산|강남|여의도|서울(?!역)|서울특별시/i, '서울'],   // 서울 출장 (7/14 KOEM @ 송파·11/17 가산 사례) — 부산 다음에 (글에 '부산'이 있으면 부산)
   [/대전/, '대전'], [/목포/, '목포'], [/여수/, '여수'], [/군산|새만금/, '군산'], [/울산/, '울산'], [/포항/, '포항'], [/광주/, '광주'], [/강릉/, '강릉'], [/창원|마산/, '창원'], [/대구/, '대구'], [/제주|서귀포/, '제주'], [/인천|송도/, '인천']];
 var CITY_ST = { 부산: '부산', 세종: '오송', 대전: '대전', 목포: '목포', 여수: '여수엑스포', 군산: '익산', 울산: '울산', 포항: '포항', 광주: '광주송정', 강릉: '강릉', 창원: '창원중앙', 대구: '동대구', 제주: '제주공항' };
 function cityOf_(txt) {
