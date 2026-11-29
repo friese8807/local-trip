@@ -19,7 +19,7 @@ async function draw(family, data) {
     Device: { isUsingDarkAppearance: () => false },
     FileManager: { local: () => ({ cacheDirectory: () => '/tmp', joinPath: (a, b) => a + '/' + b, writeString() {}, fileExists: () => false }) },
     Request: function () { this.loadJSON = async () => ({ ok: true, data }); },
-    config: { widgetFamily: family }, args: {}, Script: { setWidget() {}, complete() {} },
+    config: { widgetFamily: family }, args: {}, Script: { setWidget() {}, complete() {}, name: () => '지방 출장' },
   };
   const mod = { exports: null };
   new Function(...Object.keys(sb), 'module', CORE)(...Object.values(sb), mod);

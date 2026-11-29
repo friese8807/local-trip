@@ -65,7 +65,7 @@ const LIVE = { 기흥: [
     const env = { ListWidget, Color, Font: FONT, Size, Point, Rect, Path, DrawContext, LinearGradient: function () {},
       Device: { isUsingDarkAppearance: () => dark, screenSize: () => ({ width: PHONE, height: 852 }) }, Request: function () { this.loadJSON = async () => ({ ok: true, data }); },
       FileManager: { local: () => ({ cacheDirectory: () => '/tmp', joinPath: (a, b) => a + '/' + b, writeString() {}, fileExists: () => false }) },
-      config: { widgetFamily: fam }, args: {}, Script: { setWidget() {}, complete() {} } };
+      config: { widgetFamily: fam }, args: {}, Script: { setWidget() {}, complete() {}, name: () => '지방 출장' } };
     const mod = { exports: null };
     new Function(...Object.keys(env), 'module', core)(...Object.values(env), mod);
     await mod.exports({ srv: 'x', tok: 'y' });

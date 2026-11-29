@@ -162,9 +162,17 @@ function miniRow(p, x, now, w, fs = 13) {
   const dt = r.addStack(); dt.size = new Size(7, 7); dt.cornerRadius = 3.5; dt.backgroundColor = x.done ? C.track : new Color(DOTH[x.k] || "#8a94a3"); r.addSpacer(5);
   txt(r, x.s, fs, now ? C.big : c, "b", 0.8); r.addSpacer(5); txt(r, x.t, fs, now ? C.big : c, now ? "b" : "m", 0.6); r.addSpacer();
 }
+
+/* 새로 고침 버튼: 위젯은 누르는 순간 코드를 돌릴 수 없어서(Scriptable 한계), 누르면 Scriptable 에서 이 스크립트를 다시 실행 →
+   새 자료를 받아 미리보기로 보여 주고 아이폰이 위젯도 다시 그림. 위젯 나머지 부분을 누르면 앱이 열림(w.url). */
+const RUN_URL = (() => { try { return "scriptable:///run/" + encodeURIComponent(Script.name()) + "?refresh=1"; } catch (e) { return ""; } })();
+function refreshBtn(p, when) {
+  const b = p.addStack(); if (RUN_URL) b.url = RUN_URL; b.centerAlignContent();
+  b.backgroundColor = C.pill; b.cornerRadius = 10; b.setPadding(2, 8, 2, 8); txt(b, "↻ " + when, 11, C.pillInk, "s");   // A안: 갱신 시각 = 알약 버튼
+}
 function mediumToday(w, d, big) {
   const f = d.focus, L = d.list, at = d.at, cur = L.findIndex(x => !x.done), h = f ? hero(f, d) : null, CW = MED_W, rest = L.slice(Math.max(0, cur));
-  const hd = hstack(w); txt(hd, h ? h.head : `오늘 일정 · ${d.trip.city} 출장`, 12, C.sub, "s", 0.7); hd.addSpacer(); txt(hd, d.when, 11, C.sub);
+  const hd = hstack(w); txt(hd, h ? h.head : `오늘 일정 · ${d.trip.city} 출장`, 12, C.sub, "s", 0.7); hd.addSpacer(); refreshBtn(hd, d.when);
   const heroCol = (p, wd) => { const a = vstack(p); if (wd) a.size = new Size(wd, 0); txt(a, h ? h.big : "일정 끝", 30, YEL, "rb", 0.5); txt(a, h ? h.cap : "", 14, C.ink, "b", 0.6); if (h && !h.strip && h.foot) txt(a, h.foot, 13, C.sub, "s", 0.6); return a; };
   /* A안: 왼쪽 지금 할 일(큰 글씨), 오른쪽 남은 일정(지하철 타기 전이면 실시간 노선 띠), 아래 하루 24시간 막대 */
   w.addSpacer(4); const r = hstack(w); r.topAlignContent(); const LW = Math.round(CW * 0.52), RW = CW - LW - 8;   // 왼쪽 큰 글씨 52%, 오른쪽 일정·실시간 띠
@@ -198,13 +206,13 @@ function medium(w, d, big) {
   if ((d.list || []).some(x => !x.done)) return mediumToday(w, d, big);   // 오늘 남은 일정이 있으면 A안, 하루가 끝나면 다음 기차표
   const f = d.focus, k = d.train;
   if (!f) {
-    const h = hstack(w); txt(h, `지방 출장 · ${d.trip ? d.trip.city : ""}${k ? " · " + k.dl : ""}`, 11, C.sub, "s"); h.addSpacer(); txt(h, d.when + " 갱신", 10, C.sub);
+    const h = hstack(w); txt(h, `지방 출장 · ${d.trip ? d.trip.city : ""}${k ? " · " + k.dl : ""}`, 11, C.sub, "s"); h.addSpacer(); refreshBtn(h, d.when);
     if (!k) return noTrain(w, d, false);
     const dd = dday(d); if (dd) { w.addSpacer(2); const r = hstack(w); txt(r, dd.big, 30, C.big, "rb", 0.6); r.addSpacer(8); const v = vstack(r); txt(v, dd.txt, 11, C.sub, "s"); txt(v, `${d.trip.city} ${d.trip.fromL} ~ ${d.trip.toL}`, 13, C.ink, "b", 0.6); }
     w.addSpacer(6); ticket(w, k, k.d === d.today ? "🚄 다음 기차" : `🚄 ${k.dl} 기차`);
   } else {
     const h = hero(f, d);
-    const hd = hstack(w); txt(hd, h.head, 11, C.sub, "s"); hd.addSpacer(); txt(hd, d.when + " 갱신", 10, C.sub);
+    const hd = hstack(w); txt(hd, h.head, 11, C.sub, "s"); hd.addSpacer(); refreshBtn(hd, d.when);
     w.addSpacer(3);
     const r = hstack(w);
     const a = vstack(r); txt(a, h.big, 32, YEL, "rb", 0.5); txt(a, h.cap, 12, C.ink, "b", 0.6); if (!h.strip && h.foot) txt(a, h.foot, 11, C.sub, "s", 0.6);
