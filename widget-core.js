@@ -40,7 +40,7 @@ async function getData(o) {
     if (!o.srv || !o.tok) throw new Error("no server");
     const r = new Request(o.srv); r.method = "POST"; r.timeoutInterval = 20;
     r.headers = { "Content-Type": "text/plain;charset=utf-8" };
-    r.body = JSON.stringify({ action: "widget", token: o.tok });
+    r.body = JSON.stringify({ action: "widget", token: o.tok, fresh: !!o.fresh });
     const j = await r.loadJSON();
     if (j && j.ok) { d = j.data; fm.writeString(path, JSON.stringify(d)); }
   } catch (e) { d = null; }
@@ -282,6 +282,7 @@ function accessory(w, d, fam) {
 
 module.exports = async function (opts) {
   opts = opts || {};
+  try { if ((args.queryParameters || {}).refresh) opts.fresh = true; } catch (e) {}   // 위젯의 ↻ 버튼(scriptable:///run/…?refresh=1)으로 실행됨
   const fam = config.widgetFamily || String(args.widgetParameter || opts.preview || "medium");
   const w = new ListWidget();
   w.url = APP_URL + "?via=widget";
@@ -299,6 +300,7 @@ module.exports = async function (opts) {
     w.refreshAfterDate = new Date(Date.now() + (now ? 1 : soon ? 5 : 15) * 60 * 1000);
   }
   if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(w);
+  else if (opts.fresh) { Script.setWidget(w); await w.presentMedium(); }   // ↻ 버튼으로 앱에서 실행: 서버 캐시를 건너뛴 새 자료로 미리보기, 위젯에도 넘김
   else if (fam === "small") await w.presentSmall(); else if (fam === "large") await w.presentLarge(); else await w.presentMedium();
   Script.complete();
 };

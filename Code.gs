@@ -64,7 +64,7 @@ function handle_(req) {
     if (String(req.token || '') !== tok) return { ok: false, code: 'auth', message: '연결 암호가 맞지 않아요. 설정에서 다시 연결해 주세요.' };
     var pr = pushRoute_(req, 'me', ''); if (pr) return { ok: true, data: pr };
     if (req.action === 'load') return { ok: true, data: load_() };
-    if (req.action === 'widget') return { ok: true, data: widget_() };
+    if (req.action === 'widget') return { ok: true, data: widget_(!!req.fresh) };
     if (req.action === 'arrival') return { ok: true, data: arrival_(String(req.station || ''), String(req.toward || '')) };
     if (req.action === 'calendar') return { ok: true, data: addEvents_(req.events || []) };
     return { ok: false, code: 'bad', message: '모르는 요청이에요' };
@@ -129,9 +129,9 @@ function load_() {
 /** 아이폰 위젯(Scriptable)용 짧은 자료 (3안 '지금 할 일'). 1분 동안은 캐시
  *  focus: 지금 할 일 하나 — 곧 탈 지하철(실시간 위치 live) · 곧 탈 기차 · 타고 있는 기차 · 다음 회의
  *  train: 다음 기차 한 장, list: 오늘 일정, after: 기차 다음 일정 (예전 위젯용) */
-function widget_() {
+function widget_(fresh) {   // fresh: 위젯 새로 고침 버튼 — 1분 캐시를 건너뛰고 새로 계산
   var now = new Date(), c = CacheService.getScriptCache(), k = 'wg2:' + Utilities.formatDate(now, TZ, 'yyyyMMddHHmm');
-  var hit = c.get(k); if (hit) return JSON.parse(hit);
+  var hit = fresh ? null : c.get(k); if (hit) return JSON.parse(hit);
   var today = ymd_(now), hm = hm_(now), at = toMin_(hm), out = { at: hm, today: today, day: mdw_(today) };
   var trips = findTrips_(events_(addDays_(today, -10), addDays_(today, 70)), today);
   var t = trips.filter(function (x) { return x.to >= today; })[0];
