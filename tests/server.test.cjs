@@ -221,3 +221,10 @@ test('역 상세(station): 지나는 노선, 실시간 도착, 시간표 다음 
   assert.equal(d.arr.length, 1);
   assert.deepEqual(d.tt[0].map(t => t[0]), ['15:34', '15:41']); assert.deepEqual(d.tt[1].map(t => t[0]), ['15:31', '15:38']);
 });
+
+test('업무 캘린더 일정만: 차량운행 같은 개인 캘린더의 종일 일정은 내가 만들었어도 출장에 넣지 않음', () => {
+  const E = gas.event, cals = { 업무할일: [E('KTX 123 수원 → 부산', '2026-06-18', '08:46', '11:33'), E('KTX 126 부산 → 수원', '2026-06-18', '17:50', '20:34')],
+    차량운행: [E('[운행] 올포랜드 (130)', '2026-06-18', '00:00', '00:00', { all: 1, endD: '2026-06-19', creator: 'me@example.com' })] };
+  const t = gas({ now: '2026-06-18T07:00', cals }).load_().trip;
+  assert.ok(!(t.allday['2026-06-18'] || []).length);
+});

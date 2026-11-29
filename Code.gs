@@ -614,6 +614,7 @@ function isMine_(x, own, attend, me, tr) {
   // 서이사님: '내가 없는 일정은 넣지 마' — 제목에 출장지만 있는 남의 일정(8/14 [K-OCEAN] 해도수로과 업무회의 @ 국립해양조사원(부산), 참석 양인권·유용락)이 들어왔음
   //  → 내 캘린더(OWN_CALS)가 아니면 내 이름·초대 손님·내가 만든 일정일 때만. 그 사람들은 '같은 곳 사람들'로
   if (own.indexOf(x.cal) >= 0 && attend.indexOf(x.cal) < 0) return true;
+  if (attend.indexOf(x.cal) < 0) return false;   // 업무 캘린더(OWN_CALS·ATTEND_CALS)만 — 차량운행·식사·운동 기록 같은 개인 캘린더는 내가 만들었어도 넣지 않음(6/18 '[운행] 올포랜드 (130)')
   return (x.desc + ' ' + x.title).indexOf(me) >= 0 || !!x.guestMe || !!x.mineMade;
 }
 
