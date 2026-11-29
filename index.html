@@ -334,6 +334,7 @@ button{touch-action:manipulation}
 .rmap .rw>div{flex:0 0 26px}.rmap .rw>div.dim>i,.rmap .rw>div.dim>span:not(.tn){opacity:.35}.rmap .rw>div.dim::before{background:var(--line)}.rmap .rw>div.dim i{border-color:var(--muted)}
 .rmap .rw>div.a i,.rmap .rw>div.b i{width:18px;height:18px;margin-top:-2px;background:var(--lc)}.rmap .rw>div.a span,.rmap .rw>div.b span{font-weight:800}
 .rmap .rw>div.a::before{background:linear-gradient(90deg,var(--line) 50%,var(--lc) 50%)}.rmap .rw>div.b::before{background:linear-gradient(90deg,var(--lc) 50%,var(--line) 50%)}
+.lv.op{opacity:.45}   /* 안 타는 쪽 열차 */
 .lv{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:7px 0;border-top:1px solid var(--line);align-items:center}
 .lv:first-child{border-top:0}.lv .d{font-size:12.5px;color:var(--muted);grid-column:1/3}.lv b{font-size:15px}.lv small{font-size:12px;color:var(--muted);text-align:right}
 .tn svg{width:32px;height:17px;display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}.tn.r svg{transform:scaleX(-1)}.tn.op{opacity:.38}
@@ -837,7 +838,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795933359';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795933951';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1503,7 +1504,7 @@ function trainsAround(list, st, line, to) {
   const L = LINE_ST.find(L => line && L.r.test(line) && L.st.includes(b)) || LINE_ST.find(L => L.st.includes(b) && (!to || L.st.includes(nm(to)))) || LINE_ST.find(L => L.st.includes(b));
   if (!L) return null;
   const bi = L.st.indexOf(b), ti = L.st.indexOf(nm(to)), rev = ti >= 0 && ti < bi;   // 가는 쪽이 오른쪽
-  const T = list.filter(a => !L.sid || !a.sid || a.sid === L.sid).map(a => { const ai = L.st.indexOf(nm(a.at)); if (ai < 0 || a.cd === 2 && ai === bi) return null;
+  const T = list.filter(a => !L.sid || !a.sid || a.sid === L.sid).map(a => { const ai = L.st.indexOf(nm(a.at)); if (ai < 0 || a.cd === 2 && ai === bi && !a.enroute) return null;
       let off = (rev ? bi - ai : ai - bi);   // 음수: 왼쪽(내가 가는 쪽에서 오는 열차가 아니라 뒤쪽에서 오는 열차)
       if (a.cd === 2 || a.cd === 3) off -= Math.sign(off) * .5;   // 그 역을 떠났으면 반 칸 기준역 쪽으로
       return { a, off }; }).filter(Boolean);
@@ -1522,10 +1523,24 @@ function liveOnRoute(list, st, line, to) {
   /* 기준역에 막 들어온 열차(off 0)는 가는 방향을 모르니 도착정보의 toward 로 진하기 결정. 1.3칸 안에 겹치면 한 층 위로 */
   const anyTw = R.T.some(o => o.a.toward), low = []; let up = false;
   [...R.T].sort((p, q) => Math.abs(p.off) - Math.abs(q.off)).forEach(o => { const ix = bix + Math.trunc(o.off), cell = cells[ix]; if (!cell) return;
-    const faint = o.off > 0 || o.off === 0 && anyTw && !o.a.toward, lift = low.some(u => Math.abs(u - o.off) < 2.5);   // 안내문이 길어 2.5칸 안이면 위로
-    const e = document.createElement('span'); e.className = `tn${o.off > 0 ? ' r' : ''}${faint ? ' op' : ''}${lift ? ' up' : ''}`; e.innerHTML = `<em>${esc(mins(o.a))}</em>${o.a.exp ? '<b class="xb">급</b>' : ''}${TRAIN_SVG}`;   // 급행은 빨간 '급' 딱지
+    const faint = o.a.enroute ? false : o.off > 0 || o.off === 0 && anyTw && !o.a.toward, lift = low.some(u => Math.abs(u - o.off) < 2.5);   // 안내문이 길어 2.5칸 안이면 위로
+    const e = document.createElement('span'); e.className = `tn${o.off > 0 && !o.a.enroute ? ' r' : ''}${faint ? ' op' : ''}${lift ? ' up' : ''}`; e.innerHTML = `<em>${esc(mins(o.a))}</em>${o.a.exp ? '<b class="xb">급</b>' : ''}${TRAIN_SVG}`;   // 급행은 빨간 '급' 딱지
     e.style.left = (50 + (o.off % 1 ? Math.sign(o.off) * 50 : 0)) + '%'; cell.appendChild(e); if (lift) up = true; else low.push(o.off); });
   rw.classList.toggle('up2', up);
+}
+/* 노선 순서로 방향 판단: 열차 종점(○○행)이 내릴 역이거나 그 너머면 '내가 탈 쪽'. 종점이 노선표에 없으면 서버 판단 그대로 */
+function routeDir(list, st, to, line) {
+  const nm = x => String(x || '').replace(/역$/, '').trim(), a = nm(st), b = nm(to);
+  const L = LINE_ST.find(L => line && L.r.test(line) && L.st.includes(a) && L.st.includes(b)) || LINE_ST.find(L => L.st.includes(a) && L.st.includes(b)); if (!L) return list;
+  const ia = L.st.indexOf(a), ib = L.st.indexOf(b), dn = Math.sign(ib - ia);
+  return list.map(x => { const it = L.st.indexOf(nm(String(x.line).split(/\s*-\s*/)[0].replace(/행$/, ''))); return it < 0 ? x : { ...x, toward: (it - ia) * dn >= (ib - ia) * dn }; });
+}
+/* 타고 가는 동안: 내릴 역 도착정보에서, 내 방향이면서 탈 역~내릴 역 사이에 있는 열차 → 노선도에 계속 (내 열차) */
+function enRoute(list, st, to, line) {
+  const nm = x => String(x || '').replace(/역$/, '').trim(), a = nm(st), b = nm(to);
+  const L = LINE_ST.find(L => line && L.r.test(line) && L.st.includes(a) && L.st.includes(b)) || LINE_ST.find(L => L.st.includes(a) && L.st.includes(b)); if (!L) return [];
+  const ia = L.st.indexOf(a), ib = L.st.indexOf(b), dn = Math.sign(ib - ia);
+  return routeDir(list, st, to, line).filter(x => { const p = L.st.indexOf(nm(x.at)); return x.toward && p >= 0 && (p - ia) * dn >= 0 && (p - ib) * dn < 0; }).map(x => ({ ...x, enroute: true }));
 }
 /* 실시간에 탈 열차가 없을 때(시발역 등) 시간표의 다음 열차로 안내 */
 function ttNext(box) { const k = new Date(Date.now() + 9 * 3600e3), now = AppKit.pad(k.getUTCHours()) + ':' + AppKit.pad(k.getUTCMinutes());
@@ -1538,18 +1553,22 @@ async function liveStart() {
   const at = document.getElementById('liveAt'), ul = document.getElementById('liveList');
   if (S.demo) { at.textContent = '서버 연결 뒤에 보여요'; ul.innerHTML = ''; return; }
   try {
-    const d = await api('arrival', { station: box.dataset.st, toward: box.dataset.to });
+    const [d, d2] = await Promise.all([api('arrival', { station: box.dataset.st, toward: box.dataset.to }),
+      box.dataset.line ? api('arrival', { station: box.dataset.to, toward: '' }).catch(() => null) : null]);   // 내릴 역 쪽도 — 타고 가는 동안 열차를 노선도에 계속
     if (!document.body.contains(box)) return;
     if (d.nokey) { at.textContent = '인증키를 넣으면 앱 안에서 보여요'; ul.innerHTML = '<p class="sheet-p" style="margin:6px 0 0">지금은 아래 네이버 링크로 확인해 주세요.</p>'; return; }
     at.textContent = d.at ? d.at + ' 기준 · 20초마다' : '';
     const myL = box.dataset.line && LINE_ST.find(L => L.r.test(box.dataset.line));   // 환승역(마곡나루 등)에서는 내 노선 열차만
-    d.list = markToward((d.list || []).filter(a => !myL?.sid || !a.sid || a.sid === myL.sid), box.dataset.st, box.dataset.to);
+    const mineL = l => (l || []).filter(a => !myL?.sid || !a.sid || a.sid === myL.sid);
+    d.list = routeDir(markToward(mineL(d.list), box.dataset.st, box.dataset.to), box.dataset.st, box.dataset.to, box.dataset.line)
+      .sort((p, q) => (q.toward - p.toward) || ((p.away ?? 99) - (q.away ?? 99)) || (p.sec - q.sec));   // 내가 탈 쪽 열차가 위로, 안 타는 열차는 아래(흐리게)
+    const ride = d2 && !d2.nokey ? enRoute(mineL(d2.list), box.dataset.st, box.dataset.to, box.dataset.line).filter(x => !d.list.some(y => y.no && y.no === x.no)) : [];
     const wk = +box.dataset.walk || 0, ok = wk ? (d.list || []).find(a => a.toward && a.sec >= wk * 60) : null;
     ul.innerHTML = (wk ? `<p class="sheet-p" style="margin:6px 0 2px">${ok ? `지금 나가면 <b>${Math.ceil(ok.sec / 60)}분 뒤</b> 열차(지금 ${esc(ok.at || '')})를 탈 수 있어요.` : '걸어서 ' + wk + '분 안에 오는 열차뿐이에요. 다음 열차 정보가 뜨면 알려 드려요.'}</p>` : '')
-      + (document.querySelector('.rmap .rw') ? '' : posStrip(d.list || [], box.dataset.st)) + (d.list || []).map(a => `<div class="lv ${a.toward ? 'tw' : ''}"><span class="d">${esc(a.line.replace(/\s*-\s*/, ' · '))}${a.exp ? ' <i>급행</i>' : ''}${a.last ? ' <i class="lc">막차</i>' : ''}</span>
+      + (document.querySelector('.rmap .rw') ? '' : posStrip(d.list || [], box.dataset.st)) + (d.list || []).map(a => `<div class="lv ${a.toward ? 'tw' : 'op'}"><span class="d">${esc(a.line.replace(/\s*-\s*/, ' · '))}${a.exp ? ' <i>급행</i>' : ''}${a.last ? ' <i class="lc">막차</i>' : ''}</span>
       <b>${esc(a.msg)}${ok === a ? ' · 탈 수 있음' : ''}</b><small>${a.sec ? Math.ceil(a.sec / 60) + '분 · ' : ''}${esc(a.at)}</small></div>`).join('') || `<p class="sheet-p" style="margin:6px 0 0">${esc(ttNext(box) || d.note || d.error || '지금 들어오는 열차 정보가 없어요')}</p>`;
-    liveOnRoute(d.list || [], box.dataset.st, box.dataset.line, box.dataset.to);
-  } catch (e) { at.textContent = '받지 못했어요'; }
+    liveOnRoute((d.list || []).concat(ride), box.dataset.st, box.dataset.line, box.dataset.to);
+  } catch (e) { at.textContent = '받지 못했어요 · 앞 자료 그대로'; }   // 실패해도 지난 열차 모양은 지우지 않음
   if (sheet.isOpen && document.getElementById('live')) liveTm = setTimeout(liveStart, 20000);
 }
 function openSheet(kind) {
