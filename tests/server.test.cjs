@@ -210,3 +210,13 @@ test('실시간 도착(시발역 동탄): 동탄행(여기서 끝나는 열차)�
   const L = (d.data || d).list;
   assert.equal(L.length, 1); assert.equal(L[0].msg, '동탄 도착');
 });
+
+test('역 상세(station): 지나는 노선, 실시간 도착, 시간표 다음 열차 양방향', () => {
+  const tt = { 구성: { id: 'S1', route: '수인분당선', U: [['153400', '왕십리'], ['154100', '청량리']], D: [['153100', '고색'], ['153800', '인천']] } };
+  const arrivals = { 구성: [{ trainLineNm: '고색행 - 신갈방면', updnLine: '하행', arvlMsg2: '[4]번째 전역 (미금)', arvlMsg3: '미금', ordkey: '01004고색0', arvlCd: '99', subwayId: '1075' }] };
+  const r = gas({ now: '2026-11-29T15:29', tt, arrivals }).handle_({ action: 'station', token: 'tok', station: '구성', line: '수인분당선' });
+  const d = r.data || r;
+  assert.deepEqual(d.lines, ['수인분당선', 'GTX-A']);
+  assert.equal(d.arr.length, 1);
+  assert.deepEqual(d.tt[0].map(t => t[0]), ['15:34', '15:41']); assert.deepEqual(d.tt[1].map(t => t[0]), ['15:31', '15:38']);
+});

@@ -65,6 +65,7 @@ function handle_(req) {
     var pr = pushRoute_(req, 'me', ''); if (pr) return { ok: true, data: pr };
     if (req.action === 'load') return { ok: true, data: load_() };
     if (req.action === 'widget') return { ok: true, data: widget_(!!req.fresh) };
+    if (req.action === 'station') return { ok: true, data: station_(String(req.station || ''), String(req.line || '')) };
     if (req.action === 'arrival') return { ok: true, data: arrival_(String(req.station || ''), String(req.toward || '')) };
     if (req.action === 'calendar') return { ok: true, data: addEvents_(req.events || []) };
     return { ok: false, code: 'bad', message: '모르는 요청이에요' };
@@ -190,6 +191,26 @@ function ttFill_(trips, today) {
       });
     });
   });
+}
+
+
+/** 역 상세 (앱 노선도에서 역을 누르면): 지나는 노선, 실시간 도착(양방향), 시간표 다음 열차(양방향, 키 있을 때) */
+function station_(name, line) {
+  var st = stNm_(name); if (!st) return {};
+  var Ls = LINE_ST_.filter(function (L) { return L.st.indexOf(st) >= 0; });
+  var L = Ls.filter(function (L) { return line && L.r.test(line); })[0] || Ls[0];
+  var out = { name: st, lines: Ls.map(function (L) { return L.n; }), line: L ? L.n : '', ends: L ? [L.st[0], L.st[L.st.length - 1]] : [], arr: [], tt: [[], []] };
+  var a = arrival_(st, ''); if (a && a.nokey) out.nokey = true;
+  if (a && a.list) out.arr = a.list.filter(function (x) { return !L || !L.sid || !x.sid || x.sid === L.sid; });
+  if (L && ttKey_()) {
+    var id = ttStation_(st, L), now = hm_(new Date()), wd = new Date().getDay(), day = wd === 6 ? '02' : wd === 0 ? '03' : '01', si = L.st.indexOf(st);
+    if (id) ttDay_(id, day, 'U').concat(ttDay_(id, day, 'D')).forEach(function (t) {
+      var ie = L.st.indexOf(t[1]); if (ie < 0 || ie === si || t[0] < now) return;
+      var side = ie < si ? 0 : 1; if (out.tt[side].length < 3 && !out.tt[side].some(function (u) { return u[0] === t[0]; })) out.tt[side].push(t);
+    });
+    out.tt.forEach(function (l) { l.sort(function (p, q) { return p[0] < q[0] ? -1 : 1; }); });
+  }
+  return out;
 }
 
 /** 아이폰 위젯(Scriptable)용 짧은 자료 (3안 '지금 할 일'). 1분 동안은 캐시

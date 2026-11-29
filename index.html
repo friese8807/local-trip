@@ -334,6 +334,13 @@ button{touch-action:manipulation}
 .rmap .rw>div{flex:0 0 26px}.rmap .rw>div.dim>i,.rmap .rw>div.dim>span:not(.tn){opacity:.35}.rmap .rw>div.dim::before{background:var(--line)}.rmap .rw>div.dim i{border-color:var(--muted)}
 .rmap .rw>div.a i,.rmap .rw>div.b i{width:18px;height:18px;margin-top:-2px;background:var(--lc)}.rmap .rw>div.a span,.rmap .rw>div.b span{font-weight:800}
 .rmap .rw>div.a::before{background:linear-gradient(90deg,var(--line) 50%,var(--lc) 50%)}.rmap .rw>div.b::before{background:linear-gradient(90deg,var(--lc) 50%,var(--line) 50%)}
+.sthd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.sthd h2{font-size:22px;margin:0 6px 0 0}
+.stb{font-size:11.5px;font-weight:800;color:#fff;background:var(--lc);border-radius:9px;padding:2px 8px}
+.stc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stc .sd{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.stc h4{margin:0 0 6px;font-size:12.5px;color:var(--muted)}.stc .sa{display:grid;padding:3px 0}.stc .sa b{font-size:15px}.stc .sa small{font-size:11px;color:var(--muted)}.stc .sa.none{font-size:12px;color:var(--muted)}
+.stc .stt{margin-top:6px;font-size:12px;color:var(--muted)}.stc .stt span{font-weight:800;color:var(--ink);margin-left:4px}
+.stlk{display:grid;gap:6px;margin-top:10px}.stback{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;padding:4px 0;cursor:pointer}
+.rmap .rw>div[data-s]{cursor:pointer}
 .lv.op{opacity:.45}   /* 안 타는 쪽 열차 */
 .lv{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:7px 0;border-top:1px solid var(--line);align-items:center}
 .lv:first-child{border-top:0}.lv .d{font-size:12.5px;color:var(--muted);grid-column:1/3}.lv b{font-size:15px}.lv small{font-size:12px;color:var(--muted);text-align:right}
@@ -838,7 +845,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795933951';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795935874';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1542,6 +1549,42 @@ function enRoute(list, st, to, line) {
   const ia = L.st.indexOf(a), ib = L.st.indexOf(b), dn = Math.sign(ib - ia);
   return routeDir(list, st, to, line).filter(x => { const p = L.st.indexOf(nm(x.at)); return x.toward && p >= 0 && (p - ia) * dn >= 0 && (p - ib) * dn < 0; }).map(x => ({ ...x, enroute: true }));
 }
+
+/* ── 역 상세: 노선도에서 역을 누르면 (서버 station: 지나는 노선·실시간 도착 양방향·시간표 다음 열차) ── */
+const ST_DEMO = n => ({ name: n, lines: LINE_ST.filter(L => L.st.includes(n)).map(L => L.n), line: (LINE_ST.find(L => L.st.includes(n)) || {}).n || '', at: '15:29:50',
+  arr: [{ line: '고색행 - 신갈방면', msg: '[4]번째 전역 (미금)', at: '미금', sid: '1075' }, { line: '인천행 - 신갈방면', msg: '[13]번째 전역 (복정)', at: '복정', sid: '1075' },
+    { line: '왕십리행 - 보정방면', msg: '[5]번째 전역 (영통)', at: '영통', sid: '1075' }, { line: '청량리행 - 보정방면', msg: '[9]번째 전역 (매교)', at: '매교', sid: '1075' }],
+  tt: [[['15:34', '왕십리'], ['15:41', '청량리'], ['15:48', '왕십리']], [['15:31', '고색'], ['15:38', '인천'], ['15:45', '고색']]] });
+function stSides(info) {
+  const L = LINE_ST.find(L => L.n === info.line) || LINE_ST.find(L => L.st.includes(info.name)); if (!L) return null;
+  const si = L.st.indexOf(info.name), sides = [{ dir: L.st[0], arr: [], tt: (info.tt || [])[0] || [] }, { dir: L.st[L.st.length - 1], arr: [], tt: (info.tt || [])[1] || [] }];
+  (info.arr || []).forEach(a => { const it = L.st.indexOf(String(a.line).split(/\s*-\s*/)[0].replace(/행$/, '')); const k = it < 0 ? (a.updn === '하행' ? 1 : 0) : it < si ? 0 : 1; sides[k].arr.push(a); });
+  return { L, sides };
+}
+function stLinks(n) { return `<div class="stlk"><a class="btn ghost" href="https://map.kakao.com/link/search/${encodeURIComponent(n + '역')}" target="_blank" rel="noopener">${ic('pin')}카카오맵에서 ${esc(n)}역</a>
+  <a class="btn ghost" href="https://search.naver.com/search.naver?query=${encodeURIComponent(n + '역 출구 정보')}" target="_blank" rel="noopener">출구·시설 정보</a></div>`; }
+function stBadges(info) { return info.lines.map(n => `<span class="stb" style="--lc:${(LINE_COLOR.find(([r]) => r.test(n)) || [0, '#888'])[1]}">${esc(n)}</span>`).join(''); }
+function stCols(info) {
+  const S2 = stSides(info); if (!S2) return '';
+  return `<div class="stc">${S2.sides.map(sd => `<div class="sd"><h4>${esc(sd.dir)} 방면</h4>
+    ${sd.arr.length ? sd.arr.slice(0, 2).map(a => `<div class="sa"><b>${esc(mins(a))}</b><small>${esc(String(a.line).split(/\s*-\s*/)[0])} · 지금 ${esc(a.at)}</small></div>`).join('') : '<div class="sa none">실시간 열차 없음</div>'}
+    ${sd.tt.length ? `<div class="stt">시간표 ${sd.tt.map(t => `<span>${t[0]}</span>`).join(' ')}</div>` : ''}</div>`).join('')}</div>`;
+}
+async function openStation(name, line, back) {
+  let info;
+  try { info = S.demo ? ST_DEMO(name) : await api('station', { station: name, line }); } catch (e) { AppKit.toast('역 정보를 받지 못했어요'); return; }
+  if (!info || !info.name) return;
+  const body = `<div class="sthd"><h2>${esc(info.name)}역</h2>${stBadges(info)}</div>${info.nokey ? '<p class="sheet-p">실시간은 인증키를 넣으면 보여요</p>' : ''}`;
+  const b = document.getElementById('sheetBody'), keep = b.innerHTML, legP = b.dataset.legPrev, legN = b.dataset.legNext;
+  delete b.dataset.legPrev; delete b.dataset.legNext;
+  const backB = `<button type="button" class="stback">‹ ${esc(back || '구간으로')}</button>`;
+  /* A안: 시트 안을 역 정보로 바꿈, 위 '‹ 구간으로' 로 돌아감 */
+  b.innerHTML = `${backB}${body}${stCols(info)}${stLinks(name)}`;
+  b.querySelector('.stback').onclick = () => { b.innerHTML = keep; if (legP != null) { b.dataset.legPrev = legP; b.dataset.legNext = legN; } liveStart(); };
+  b.scrollTop = 0;
+}
+document.addEventListener('click', e => { const c = e.target.closest('.rmap .rw > div[data-s]'); if (!c) return;
+  const box = document.getElementById('live'); openStation(c.dataset.s, box ? box.dataset.line : '', document.querySelector('.ls.c span')?.textContent || ''); });
 /* 실시간에 탈 열차가 없을 때(시발역 등) 시간표의 다음 열차로 안내 */
 function ttNext(box) { const k = new Date(Date.now() + 9 * 3600e3), now = AppKit.pad(k.getUTCHours()) + ':' + AppKit.pad(k.getUTCMinutes());
   const n = (box.dataset.tt || '').split('|').filter(Boolean).filter(a => a >= now).slice(0, 2); return n.length ? `시간표상 다음 열차 · ${n.map(a => a.replace(' ', ' ') + '행').join(', ')}` : ''; }
