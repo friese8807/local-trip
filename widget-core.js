@@ -269,7 +269,7 @@ function accessory(w, d, fam) {
     w.backgroundImage = lockRing(L, d.at);
     w.addSpacer();
     const top = hstack(w); top.addSpacer(); txt(top, h ? h.sm.slice(0, 2) : "🚄", 10, Color.white()); top.addSpacer();
-    const mid = hstack(w); mid.addSpacer(); txt(mid, h ? h.big.replace(" 뒤", "").replace(/(\d+)시간\s*\d+분/, "$1시간") : k ? k.s : "–", 14, Color.white(), "rb", 0.45);   // 원 안은 짧게(5시간 36분 → 5시간) mid.addSpacer();
+    const mid = hstack(w); mid.addSpacer(); txt(mid, h ? h.big.replace(" 뒤", "").replace(/(\d+)시간\s*\d+분/, "$1시간") : k ? k.s : "–", 14, Color.white(), "rb", 0.45); mid.addSpacer();   // 원 안은 짧게(5시간 36분 → 5시간)
     w.addSpacer(); return;
   }
   /* 사각형 */
@@ -285,7 +285,7 @@ module.exports = async function (opts) {
   const fam = config.widgetFamily || String(args.widgetParameter || opts.preview || "medium");
   const w = new ListWidget();
   w.url = APP_URL + "?via=widget";
-  if (!fam.startsWith("accessory")) { bg(w, fam); w.setPadding(13, 14, 12, 14); }
+  if (!fam.startsWith("accessory")) { bg(w, fam); w.setPadding(13, 14, 12, 14); } else w.setPadding(1, 2, 1, 2);   // 잠금 화면은 여백을 직접 정함(기본 여백이면 글이 눌림)
   const d = await getData(opts);
   if (!d) {
     txt(w, "지방 출장", 13, C.ink, "b"); txt(w, opts.srv ? "불러오지 못했어요" : "앱 설정에서 코드를 다시 복사해 주세요", 11, C.sub);
