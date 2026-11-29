@@ -143,7 +143,7 @@ test('출장 신청은 하루여도 출장지 종일 일정(여러 날)의 참�
 test('본부 캘린더 일정: 내가 참석(제목·설명에 내 이름·초대)일 때만 — 내가 만들었어도 참석이 아니면 뺌', () => {
   const E = gas.event, cals = require('./fixtures.cjs')(E);
   cals['해양사업본부(공통)'].push(E('26년 사업 준공계 제출', '2026-12-10', '15:30', '16:30', { loc: '국립해양조사원(부산)', desc: '인원: 가나다 과장' }));
-  cals['해양사업본부(SI팀)'].push(E('[해빅SI] 최종보고회', '2026-12-10', '14:00', '16:00', { loc: '해양수산부 본관, 부산광역시 동구', creator: 'me@example.com' }));   // 내가 만들었지만 참석자 없음
+  cals['해양사업본부(SI팀)'].push(E('[무인도서] 최종보고회', '2026-12-10', '14:00', '16:00', { loc: '해양수산부 본관, 부산광역시 동구', creator: 'me@example.com' }));   // 내가 만들었지만 참석자 없음
   cals['해양사업본부(SI팀)'].push(E('[해빅SI] 감리 착수회의', '2026-12-10', '10:00', '11:00', { desc: '참석: 서의성' }));
   const t = gas({ now: '2026-12-01T09:00', cals }).load_().trips.find(x => x.from === '2026-12-10');
   const titles = t.days['2026-12-10'].filter(x => x.k === 'meet').map(x => x.title);
@@ -228,4 +228,12 @@ test('업무 캘린더 일정만: 차량운행 같은 개인 캘린더의 종일
     차량운행: [E('[운행] 올포랜드 (130)', '2026-06-18', '00:00', '00:00', { all: 1, endD: '2026-06-19', creator: 'me@example.com' })] };
   const t = gas({ now: '2026-06-18T07:00', cals }).load_().trip;
   assert.ok(!(t.allday['2026-06-18'] || []).length);
+});
+
+test('[해빅SI] 일정은 참석자에 내가 없어도 넣음 (MY_TAGS)', () => {
+  const E = gas.event, cals = require('./fixtures.cjs')(E);
+  cals['해양사업본부(SI팀)'].push(E('[해빅SI] 최종보고회', '2026-12-10', '14:00', '16:00', { loc: '해양수산부 본관' }));
+  cals['해양사업본부(SI팀)'].push(E('[K-OCEAN] 업무회의 @ 국립해양조사원(부산)', '2026-12-10', '10:00', '11:00', { desc: '출장자 : 가나다' }));
+  const t = gas({ now: '2026-12-01T09:00', cals }).load_().trips.find(x => x.from === '2026-12-10');
+  assert.deepEqual(t.days['2026-12-10'].filter(x => x.k === 'meet').map(x => x.title), ['[해빅SI] 최종보고회']);
 });

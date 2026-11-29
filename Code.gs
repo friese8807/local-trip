@@ -19,7 +19,8 @@ var DEF = {
   ME: '서의성',
   SKIP_CALS: '개인할일,캠핑관련,가족할일,캠핑 & 골프',
   OWN_CALS: '업무할일,서의성',                          // 출장 날의 시간 일정은 모두 가져옴
-  ATTEND_CALS: '해양사업본부(SI팀),해양사업본부(공통)',   // 참석자(설명·제목)에 ME 가 있으면 가져옴
+  ATTEND_CALS: '해양사업본부(SI팀),해양사업본부(공통)',
+  MY_TAGS: '해빅SI',                                   // 본부 캘린더에서 참석자에 내가 없어도 넣을 사업 ([해빅SI] …) — 쉼표로 더 넣기   // 참석자(설명·제목)에 ME 가 있으면 가져옴
   ALARM_MIN: '30',
 };
 /* 수도권 쪽 역 — 여기서 떠나면 '가는 기차', 여기로 오면 '오는 기차' */
@@ -615,6 +616,8 @@ function isMine_(x, own, attend, me, tr) {
   //  → 내 캘린더(OWN_CALS)가 아니면 내 이름·초대 손님·내가 만든 일정일 때만. 그 사람들은 '같은 곳 사람들'로
   if (own.indexOf(x.cal) >= 0 && attend.indexOf(x.cal) < 0) return true;
   if (attend.indexOf(x.cal) < 0) return false;   // 업무 캘린더(OWN_CALS·ATTEND_CALS)만 — 차량운행·식사·운동 기록 같은 개인 캘린더는 내가 만들었어도 넣지 않음(6/18 '[운행] 올포랜드 (130)')
+  var tag = (x.title.match(/^\s*\[([^\]]+)\]/) || [])[1];   // 서이사님: '해빅SI 는 다 넣어줘' — 제목 [사업명] 이 MY_TAGS 에 있으면 참석자 없어도 넣음
+  if (tag && cfg_('MY_TAGS').split(',').map(function (t) { return t.trim(); }).indexOf(tag.trim()) >= 0) return true;
   return (x.desc + ' ' + x.title).indexOf(me) >= 0 || !!x.guestMe;   // 내가 만들었어도 참석자(제목·설명의 내 이름, 초대 손님)가 아니면 뺌 — 서이사님 요청
 }
 
