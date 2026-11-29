@@ -20,14 +20,15 @@ test('기차표 제목 두 모양을 다 읽는다', () => {
   assert.match(b.tags.join(' '), /순방향/);
 });
 
-test('12/3 출장: 기흥 출발, 회의 2건, 같은 날 출장자', () => {
+test('12/3 출장: 기흥 출발, 내 회의만(내가 없는 본부 일정은 빼고), 같은 날 출장자', () => {
   const d = gas({ now: '2026-12-01T21:00' }).load_();
   const t = d.trip;
   assert.equal(t.from, '2026-12-03'); assert.equal(t.to, '2026-12-05');
   assert.equal(t.origin, '기흥');
   const day = t.days['2026-12-03'];
   assert.ok(day.some(x => x.m === 'ktx' && x.line === 'KTX-산천 313' && x.seat === '3C'));
-  assert.equal(day.filter(x => x.k === 'meet').length, 2);
+  assert.equal(day.filter(x => x.k === 'meet').length, 1);   // 공통 캘린더 '최종보고회 @ 국립해양조사원(부산)'은 참석자에 내가 없어 뺌 (서이사님: 내가 없는 일정은 넣지 마)
+  assert.ok(!day.some(x => /최종보고회/.test(x.title || '')));
   assert.ok((t.mates.same || []).some(m => m.n === '홍길동'));
 });
 

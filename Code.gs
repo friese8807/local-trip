@@ -611,9 +611,10 @@ function atDest_(tr, x) { var t = x.title + ' ' + x.loc + ' ' + ((String(x.desc 
  *    (장소 칸에만 출장지가 있는 남의 일정 — 예: 준공계 제출 — 은 빼고, 그 사람들은 '같은 곳 사람들'에)
  *  · 그 밖의 캘린더 → 출장지 이름이 있으면 */
 function isMine_(x, own, attend, me, tr) {
-  if (attend.indexOf(x.cal) >= 0) return (x.desc + ' ' + x.title).indexOf(me) >= 0 || !!x.guestMe || !!x.mineMade || cityHit_(tr, x.title);
-  if (own.indexOf(x.cal) >= 0) return true;
-  return cityHit_(tr, x.title + ' ' + x.loc);
+  // 서이사님: '내가 없는 일정은 넣지 마' — 제목에 출장지만 있는 남의 일정(8/14 [K-OCEAN] 해도수로과 업무회의 @ 국립해양조사원(부산), 참석 양인권·유용락)이 들어왔음
+  //  → 내 캘린더(OWN_CALS)가 아니면 내 이름·초대 손님·내가 만든 일정일 때만. 그 사람들은 '같은 곳 사람들'로
+  if (own.indexOf(x.cal) >= 0 && attend.indexOf(x.cal) < 0) return true;
+  return (x.desc + ' ' + x.title).indexOf(me) >= 0 || !!x.guestMe || !!x.mineMade;
 }
 
 /** 종일 일정(여러 날 포함): 시간 일정과 같은 기준(내 캘린더 / 참석자에 내 이름 / 출장지 이름)으로 출장 날짜마다 tr.allday[날짜] 에 */
