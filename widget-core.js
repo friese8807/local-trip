@@ -56,7 +56,8 @@ const YEL = C.big;
 /* 중간 위젯 안쪽 폭(pt): 아이폰 화면 폭마다 위젯 폭이 달라서(338~364) 고정 폭을 넘기면 내용이 왼쪽 끝에 붙어 버림 → 화면 폭으로 계산, 좌우 여백 14씩 */
 const MED_W = (() => { let sw = 393; try { sw = Device.screenSize().width; } catch (e) {}
   const t = [[440, 364], [430, 364], [428, 364], [414, 360], [402, 345], [393, 338], [390, 338], [375, 329], [360, 322]].find(([k]) => sw >= k);
-  return (t ? t[1] : Math.round(sw * 0.86)) - 28 - 2; })();   // 큰 숫자 색 (예전 이름 그대로)
+  return (t ? t[1] : Math.round(sw * 0.86)) - 28 - 2; })();
+const SMALL_W = (() => { let sw = 393; try { sw = Device.screenSize().width; } catch (e) {} return (sw >= 428 ? 170 : sw >= 390 ? 158 : 148) - 28 - 2; })();   // 작은 위젯 안쪽 폭   // 큰 숫자 색 (예전 이름 그대로)
 // 지하철 노선 공식 색 (앱 LINE_COLOR 와 같게, 자주 타는 것만)
 const LC = [[/수인|분당/, "#F5A200"], [/GTX/i, "#9A6292"], [/공항/, "#0090D2"], [/9호선/, "#BDB092"], [/신분당/, "#D4003B"], [/1호선/, "#0052A4"], [/2호선/, "#00A84D"], [/3호선/, "#EF7C1C"], [/4호선/, "#00A5DE"]];
 const lineCol = l => new Color((LC.find(([r]) => r.test(l || "")) || [0, "#F5A200"])[1]);
@@ -124,13 +125,14 @@ function listRow(p, x) {
 function small(w, d) {
   const f = d.focus, k = d.train;
   if (!f) return k ? smallTrain(w, d) : noTrain(w, d, true);
-  const h = hero(f, d);
-  const top = hstack(w); txt(top, h.sm, 11, C.sub, "s"); top.addSpacer(4); txt(top, d.at, 10, C.sub);
-  w.addSpacer(4);
-  txt(w, h.big, 30, YEL, "rb", 0.5); txt(w, h.cap, 12, C.ink, "b", 0.7);
+  const h = hero(f, d);   /* 중간·큰 위젯과 같은 방식: 위 한 줄 · 큰 글씨 · 설명 · 아래 하루 24시간 막대 (누르면 앱 — 작은 위젯은 누르는 곳이 하나뿐) */
+  const top = hstack(w); txt(top, h.sm, 12, C.sub, "s", 0.7); top.addSpacer(4); txt(top, d.when, 11, C.sub);
+  w.addSpacer(3);
+  txt(w, h.big, 30, YEL, "rb", 0.45); txt(w, h.cap, 13, C.ink, "b", 0.6);
+  if (h.foot) txt(w, h.foot, 12, C.sub, "s", 0.6);
+  else if (k && f.k !== "ktx" && f.k !== "ride") txt(w, `🚄 ${k.d !== d.today ? md(k.d) + " " : ""}${k.s} ${k.from}${k.car ? " " + k.car + "-" + k.seat : ""}`, 12, C.sub, "s", 0.6);
   w.addSpacer();
-  if (h.foot) txt(w, h.foot, 12, C.ink, "s", 0.7);
-  if (k && f.k !== "ktx" && f.k !== "ride") txt(w, `🚄 ${k.d !== d.today ? md(k.d) + " " : ""}${k.s} ${k.from}${k.car ? " " + k.car + "-" + k.seat : ""}`, 11, C.sub, "s", 0.7);
+  if ((d.list || []).length) timeBar(w, d.list, d.at, SMALL_W);
 }
 function smallTrain(w, d) {
   const k = d.train;
@@ -152,7 +154,7 @@ function timeBar(p, L, at, width) {
   L.forEach(x => { const a = X(toMin(x.s)), b = X(toMin(x.e)); rr(a, 1, Math.max(4, b - a), 10, 3, new Color(DOTH[x.k] || "#8a94a3", x.done ? 0.35 : 1)); });
   rr(X(toMin(at)) - 1.25, 0, 2.5, 12, 1, new Color("#E5342A"));
   c.setFont(Font.semiboldSystemFont(10)); c.setTextColor(C.sub);
-  [0, 6, 12, 18, 24].forEach(hh => { const x = X(hh * 60); c.drawTextInRect(`${hh}시`, new Rect(hh === 0 ? 0 : hh === 24 ? width - 24 : x - 12, 14, 24, 12)); });
+  (width < 200 ? [0, 12, 24] : [0, 6, 12, 18, 24]).forEach(hh => { const x = X(hh * 60); c.drawTextInRect(`${hh}시`, new Rect(hh === 0 ? 0 : hh === 24 ? width - 24 : x - 12, 14, 24, 12)); });
   const im = p.addImage(c.getImage()); im.imageSize = new Size(width, H);
 }
 const KI = { ktx: "🚄", meet: "💼", sub: "🚇", gtx: "🚇", walk: "🚶" };
