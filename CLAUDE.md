@@ -86,6 +86,7 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 
 설정은 스크립트 속성으로 바꿀 수 있고 없으면 `DEF` 값: `TRAIN_CAL`(업무할일), `ABS_CAL`(해양사업본부(휴가&출장)), `ME`(서의성),
 `SKIP_CALS`, `OWN_CALS`(출장 날 시간 일정 모두), `ATTEND_CALS`(설명·제목에 ME 가 있을 때만), `ALARM_MIN`.
+**`events_` 는 업무 캘린더(`TRAIN_CAL`·`ABS_CAL`·`OWN_CALS`·`ATTEND_CALS`)만 읽는다** — 모든 캘린더 일정마다 만든 사람·초대 손님을 따로 물어 서버가 시간 안에 답을 못 줘 앱에 '서버에 연결하지 못했어요'(11/29). 초대 손님 확인(`getGuestByEmail`)은 본부 캘린더에서 제목·설명에 내 이름이 없을 때만. 새 캘린더를 쓰려면 이 목록에 넣기.
 트리거: `trainAlerts` 1분마다 — 오늘 기차 출발 5분 전·도착 5분 전 푸시 (같은 알림은 하루 한 번).
 
 ### 출장 찾는 법 (`findTrips_` → `periods_` → `fillTrip_`)

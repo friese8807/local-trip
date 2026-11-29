@@ -313,17 +313,22 @@ function myMail_() { try { return String(CalendarApp.getDefaultCalendar().getId(
 
 /** 캘린더 전부에서 한 번에 받아 날짜별로 둔다 (캘린더를 날마다 다시 부르지 않게) */
 function events_(from, to) {
+  // 업무 캘린더만 읽는다(업무할일·휴가&출장·OWN_CALS·ATTEND_CALS) — 다른 캘린더(운동 기록·식사·가족…)는 출장 찾기에 안 쓰는데
+  //   일정마다 구글에 따로 묻느라 서버가 시간 안에 답을 못 줘 '서버에 연결하지 못했어요'가 났음(11/29). 초대 손님 확인도 본부 캘린더에서 내 이름이 없을 때만
   var skip = cfg_('SKIP_CALS').split(',').map(function (s) { return s.trim(); });
+  var attend = cfg_('ATTEND_CALS').split(',').map(function (s) { return s.trim(); }), me = cfg_('ME');
+  var want = [cfg_('TRAIN_CAL'), cfg_('ABS_CAL')].concat(cfg_('OWN_CALS').split(','), attend).map(function (s) { return String(s).trim(); });
   var s = new Date(from + 'T00:00:00+09:00'), e = new Date(addDays_(to, 1) + 'T00:00:00+09:00');
   var out = [], myMail = myMail_();
   CalendarApp.getAllCalendars().forEach(function (c) {
     var name = c.getName();
-    if (skip.indexOf(name) >= 0) return;
+    if (skip.indexOf(name) >= 0 || want.indexOf(name) < 0) return;
+    var att = attend.indexOf(name) >= 0;
     c.getEvents(s, e).forEach(function (x) {
-      out.push({ cal: name, title: String(x.getTitle() || ''), allDay: x.isAllDayEvent(), start: x.getStartTime(), end: x.getEndTime(),
-        date: ymd_(x.getStartTime()), loc: String(x.getLocation() || ''), desc: String(x.getDescription() || ''), ev: x,
-        mineMade: !!myMail && ((x.getCreators && x.getCreators()) || []).some(function (e) { return String(e).toLowerCase() === myMail; }),
-        guestMe: !!myMail && !!(x.getGuestByEmail && x.getGuestByEmail(myMail)) });
+      var title = String(x.getTitle() || ''), desc = String(x.getDescription() || '');
+      out.push({ cal: name, title: title, allDay: x.isAllDayEvent(), start: x.getStartTime(), end: x.getEndTime(),
+        date: ymd_(x.getStartTime()), loc: String(x.getLocation() || ''), desc: desc, ev: x,
+        guestMe: att && !!myMail && (title + desc).indexOf(me) < 0 && !!(x.getGuestByEmail && x.getGuestByEmail(myMail)) });
     });
   });
   out.sort(function (a, b) { return a.start - b.start; });
