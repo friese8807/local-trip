@@ -570,15 +570,16 @@ function findTrips_(ev, today) {
   // 돌아오는 기차가 있는 출장은 그날로 끝 — 기간이 그 뒤까지 적혀 있으면 남은 날은 따로 출장으로
   //   (예: 10/29 당일치기 + [출장] 부산 10/29~10/30 → 10/29 출장, 10/30 출장 둘)
   var ps = periods_(ev, trainCal);
-  // 기차 없이 가는 가까운 출장(서울·인천): '[출장]' 표시가 없어도 내가 참석하는 회의 제목이 '@ KOEM(송파)'·'@ 해양환경공단(송파)' 이면 그날 출장으로
-  //   (7/3·7/21 KOEM 회의 사례) — 사무실(마곡사옥)·온라인·화상 회의는 빼고, 참석자에 내 이름이 있을 때만([해빅SI] 처럼 모두 넣는 태그여도 참석해야)
+  // 회의 출장: '[출장]' 표시가 없어도 내가 참석하는(설명·제목에 내 이름·초대 손님) 업무 캘린더 회의 제목이 '@ 다른 곳'이면 그날 출장
+  //   (서이사님: '@ 하고 올포랜드나 마곡사옥이 아닌 다른 지역·사무실·기관인데 참석자에 서의성이 있으면 다 출장') — 7/3 '@ KOEM(송파)' 사례
+  //   우리 사무실(올포랜드·마곡사옥·본사)·회의실 번호만·온라인·화상은 빼고, [해빅SI] 처럼 모두 넣는 태그여도 참석해야
   var me = cfg_('ME'), ownC = cfg_('OWN_CALS').split(','), attC = cfg_('ATTEND_CALS').split(',');
   ev.forEach(function (x) {
     if (x.allDay || x.cal === trainCal || (ownC.indexOf(x.cal) < 0 && attC.indexOf(x.cal) < 0)) return;
-    var at = (x.title.match(/@\s*(.+)$/) || [])[1]; if (!at || /마곡|사옥|본사|온라인|화상|zoom|teams/i.test(at + ' ' + x.title)) return;
-    var c = cityOf_(at); if (!c || ['서울', '인천'].indexOf(c[0]) < 0) return;
+    var at = ((x.title.match(/@\s*(.+)$/) || [])[1] || '').trim(); if (!at || !meetAway_(at, x.title)) return;
     if ((x.desc + ' ' + x.title).indexOf(me) < 0 && !x.guestMe) return;
-    ps.push({ from: x.date, to: x.date, place: at.trim() });
+    var c = cityOf_(at), pr = (at.match(/\(([^)]+)\)/) || [])[1] || '';
+    ps.push({ from: x.date, to: x.date, place: at, city: c ? '' : (pr && !/^\d|호$|층$/.test(pr) ? pr.replace(/\s.*$/, '') : at.replace(/\(.*$/, '').trim()) });
   });
   for (var pi = 0; pi < ps.length; pi++) { var p = ps[pi];
     var hit = trips.filter(function (tr) { return tr.from <= p.to && tr.to >= p.from; })[0];
@@ -587,7 +588,7 @@ function findTrips_(ev, today) {
       if (p.to > hit.to) { if (hit.backD) ps.push({ from: addDays_(hit.backD, 1), to: p.to, place: p.place }); else hit.to = p.to; }
       continue;
     }
-    var c = cityOf_(p.place); if (!c) continue;
+    var c = p.city ? [p.city, '', ''] : cityOf_(p.place); if (!c) continue;
     trips.push({ id: 't' + p.from.replace(/-/g, ''), from: p.from, to: p.to, place: p.place, dest: { city: c[0], region: c[1], station: c[2] } });
   }
   trips.sort(function (a, b) { return a.from < b.from ? -1 : 1; });
@@ -605,6 +606,12 @@ function cityOf_(txt) {
   return null;
 }
 /** 내 출장 기간들: 휴가&출장 설명의 "…/(이사) 서의성 : 해양수산부(별관)(11/27~11/29)_목적" 과 업무할일의 "[출장] 부산" 종일 일정 */
+/* 회의 장소가 우리 사무실이 아닌 '다른 곳'인지: 올포랜드·마곡사옥·본사·회의실 번호(802-1)·온라인·화상은 사무실, [점심]·[저녁]·회식·미정도 빼기 */
+function meetAway_(at, title) {
+  if (/올포랜드|all4land|마곡|사옥|본사|우리\s*회사|온라인|화상|비대면|zoom|teams|webex|meet\.google|전화/i.test(at + ' ' + title)) return false;
+  if (/^\s*\[(점심|저녁|아침|식사|회식|운동|개인)\]|회식|미정|^\s*\[운행\]/.test(title + ' ' + at)) return false;   // 밥·회식·장소 미정은 출장 아님
+  return !/^[\d\s\-()호층]+$/.test(at) && !/^회의실/.test(at);
+}
 function periods_(ev, trainCal) {
   var me = cfg_('ME'), absCal = cfg_('ABS_CAL'), out = [], seen = {};
   ev.forEach(function (x) {
