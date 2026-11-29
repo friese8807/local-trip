@@ -359,8 +359,10 @@ function parseFlight_(x) {
   if (!no && !/✈|항공|비행기/.test(ti)) return null;
   var seat = (rest.match(/@\s*([0-9]{1,2}[A-K])/) || [])[1] || (String(x.desc || '').match(/좌석\s*[:：]\s*([0-9]{1,2}[A-K])/) || [])[1] || '';
   var ap = function (s) { return s.replace(/(국제)?공항$/, ''); };
+  var d = String(x.desc || ''), cd = function (k) { return (d.match(new RegExp(k + '\\s*[:：][^(\\n]*\\(([A-Z]{3})\\)')) || [])[1] || ''; };
   return { k: 'move', m: 'air', s: hm_(x.start), e: hm_(x.end), from: ap(m[1]), to: ap(m[2]), line: (al + ' ' + no).trim() || '비행기', no: no.replace(/\s/g, ''),
-    seat: seat, tags: seat ? [seat + ' 좌석'] : [] };
+    seat: seat, tags: seat ? [seat + ' 좌석'] : [], air: al, fc: cd('출발'), tc: cd('도착'),
+    rsv: (d.match(/예약번호\s*[:：]\s*([A-Z0-9]{5,8})/) || [])[1] || '', cls: (d.match(/좌석\s*[:：][^\n]*\(([^)]+석)\)/) || [])[1] || '' };
 }
 function parseTrain_(x) {
   // 'KTX 025 서울 - 부산'·'KTX 027 서울-부산' 처럼 하이픈으로 쓴 것도 (KTX-산천 의 하이픈은 그대로)

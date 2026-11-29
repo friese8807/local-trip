@@ -366,6 +366,13 @@ button{touch-action:manipulation}
 .ticket .bt b.dir{font-size:13px;margin-top:4px;display:flex;align-items:center;gap:5px;width:fit-content;white-space:nowrap;letter-spacing:.02em;padding:3px 11px 3px 9px !important;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.18)}
 .ticket .bt b.dir.rev{background:#ffd27a;color:#4a3200}
 .ticket .bt b.dir.unk{font-size:12px;opacity:.8}
+.ftk{margin-top:10px;border-radius:20px;overflow:hidden;display:grid;grid-template-columns:1fr 84px;background:var(--solid);box-shadow:inset 0 0 0 1px var(--line);border-top:6px solid #2f8fc4}
+.ftk .fm{padding:12px 14px 12px 16px}.ftk .fh{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--muted)}
+.ftk .fr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:6px}.ftk .fr .r{text-align:right}
+.ftk .fr b{display:block;font-size:30px;font-weight:800;letter-spacing:.02em;color:var(--ink);line-height:1.1}.ftk .fr small{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
+.ftk .fr em{display:block;font-style:normal;font-size:16px;font-weight:800;color:#2f8fc4;margin-top:2px}.ftk .fp{text-align:center;font-size:22px;color:#2f8fc4;padding:0 6px}.ftk .fp small{display:block;font-size:11px;color:var(--muted)}
+.ftk .fx{margin-top:8px;font-size:12px;color:var(--muted)}.ftk .fx b{color:var(--ink);letter-spacing:.06em}
+.ftk .fs{border-left:2px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;background:color-mix(in srgb,#2f8fc4 10%,var(--solid))}.ftk .fs small{font-size:11.5px;color:var(--muted)}.ftk .fs b{font-size:26px;font-weight:800;color:#2f8fc4}
 .ticket .tmap .p0{fill:#fff;stroke:rgba(10,30,50,.5);stroke-width:1}
 .ticket .tmap .p1{fill:#ff6b5e;stroke:#fff;stroke-width:1}.ticket .tmap .p1c{fill:#fff}
 button.leg.sug{background:repeating-linear-gradient(135deg,transparent 0 8px,color-mix(in srgb,var(--p-violet) 55%,transparent) 8px 16px);border-radius:12px;margin:4px 0;border-top:0}
@@ -847,7 +854,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795952318';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795952555';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1214,6 +1221,7 @@ const tagHtml = x => (x.tags || []).map(t => `<span class="tag ${/확인/.test(t
 const ST_XY = { 동탄: [127.10, 37.20], 수서: [127.10, 37.49], 광명: [126.88, 37.42], 서울: [126.97, 37.55], 용산: [126.96, 37.53], 평택지제: [127.06, 36.99], 기흥: [127.12, 37.27], 구성: [127.10, 37.30],
   부산: [129.04, 35.12], 오송: [127.33, 36.62], 대전: [127.43, 36.33], 서대전: [127.41, 36.32], 울산: [129.14, 35.55], 포항: [129.34, 36.07], 창원중앙: [128.68, 35.24], 마산: [128.57, 35.21],
   광주송정: [126.79, 35.14], 목포: [126.39, 34.79], 여수엑스포: [127.74, 34.75], 익산: [126.95, 35.94], 강릉: [128.90, 37.76], 동대구: [128.63, 35.88], 신경주: [129.21, 35.80], 김천구미: [128.18, 36.11],
+  김포: [126.80, 37.56], 인천: [126.44, 37.46], 제주: [126.49, 33.51], 제주공항: [126.49, 33.51],
   천안아산: [127.10, 36.79], 전주: [127.16, 35.85], 순천: [127.50, 34.95], 진주: [128.11, 35.17], 정읍: [126.85, 35.58],
   수원: [127.00, 37.27], 영등포: [126.91, 37.52], 행신: [126.83, 37.61], 청량리: [127.05, 37.58], 상봉: [127.09, 37.60], 서원주: [127.88, 37.36], 만종: [127.87, 37.38], 원주: [127.94, 37.32],
   평창: [128.40, 37.56], 진부: [128.56, 37.64], 둔내: [128.22, 37.50], 횡성: [127.99, 37.49], 제천: [128.20, 37.13], 단양: [128.36, 36.99], 영주: [128.62, 36.81], 안동: [128.69, 36.56],
@@ -1244,6 +1252,15 @@ function ticket(k) {
     <div class="r"><b class="num">${k.e}</b><span>${esc(k.to)}</span></div></div></div>
     <div class="bt"><div>열차<b>${esc(k.no || '-')}</b></div><div>호차<b>${esc(k.car || '-')}</b></div><div>좌석<b>${esc(k.seat || '-')}${plug && k.seat ? '<i class="plug" title="콘센트 있는 자리">🔌</i>' : ''}</b></div>
       <div>방향<b class="dir ${dir === '역방향' ? 'rev' : dir ? 'fwd' : 'unk'}">${dir ? `<span class="da">${dir === '역방향' ? '←' : '→'}</span><span>${dir}</span>` : '확인 필요'}</b></div></div></div>`;
+}
+
+/* 항공권 (B안 탑승권: 공항 코드 크게, 오른쪽 떼는 칸에 좌석) */
+function flightTicket(k) {
+  const d = dur(toMin(k.e) - toMin(k.s)), code = (c, n) => esc(c || n);
+  return `<div class="ftk"><div class="fm"><div class="fh"><span>${esc(k.air || '항공권')}</span><span>${esc(k.no || '')}</span></div>
+    <div class="fr"><div><b>${code(k.fc, k.from)}</b><small>${esc(k.from)}</small><em class="num">${k.s}</em></div><div class="fp">✈︎<small>${d}</small></div><div class="r"><b>${code(k.tc, k.to)}</b><small>${esc(k.to)}</small><em class="num">${k.e}</em></div></div>
+    ${k.rsv ? `<div class="fx">예약번호 <b>${esc(k.rsv)}</b>${k.cls ? ` · ${esc(k.cls)}` : ''}</div>` : ''}</div>
+    <div class="fs"><small>좌석</small><b>${esc(k.seat || '-')}</b></div></div>`;
 }
 
 /* 하루 시간 막대: 가로축은 실제 시각 비례(칸 수로 나누면 휘어 보임), 빠듯한 환승은 빗금 */
@@ -1284,7 +1301,7 @@ setInterval(nowTick, 30e3);
 /* 출장 화면(B안): 큰 숫자 3개 + 확인할 것 + 가는 길/(출장지)에서 묶음 */
 function viewB(items, day, t) {
   const dc = (t.dayCity || {})[day] || t.dest?.city || '';   // 그날의 도시 (부산·여수 출장의 10/16 = 여수)
-  const ktx = items.find(x => x.m === 'ktx');
+  const ktx = items.find(x => x.m === 'ktx') || items.find(x => x.m === 'air');
   const meets = items.filter(x => x.k === 'meet');
   const last = items[items.length - 1];
   const W = warnsOf(items);
@@ -1313,7 +1330,7 @@ function viewB(items, day, t) {
   const list = (arr, off) => arr.map((x, k) => (k ? idle(off + k) : '') + leg(x, off + k)).join('');
   /* 큰 숫자 박스 3개(출발·도착·회의)는 뺌 — 서이사님: 의미 없음(1안) */
   return `
-    ${ktx ? `<div role="button" tabindex="0" data-leg="${day}|${items.indexOf(ktx)}" class="tk-wrap">${ticket(ktx)}</div>` : ''}${dayBar(items, day, t.allday?.[day] || [])}
+    ${ktx ? `<div role="button" tabindex="0" data-leg="${day}|${items.indexOf(ktx)}" class="tk-wrap">${ktx.m === 'air' ? flightTicket(ktx) : ticket(ktx)}</div>` : ''}${dayBar(items, day, t.allday?.[day] || [])}
     ${W.map(w => `<div class="alert">${ic('alert')}<div><b>${esc(w.before.from)} 환승이 빠듯해요</b> — ${esc(gapText(w))}. 한 대 앞 열차를 타면 마음 편해요.</div></div>`).join('')}
     ${g1.length ? `<div class="grp"><div class="grp-h">${goHome && day !== t.from ? '돌아오는 길' : goHome ? '오가는 길' : '가는 길'}<span>${dur(toMin(g1[g1.length - 1].e) - toMin(g1[0].s))}</span></div>
       ${list(g1, 0)}</div>` : ''}
@@ -1475,7 +1492,7 @@ function legSheet(key) {
         <div class="ls c" ${lineColor(x) ? `style="box-shadow:inset 0 4px 0 ${lineColor(x)}"` : ''}><small>${meet ? '회의' : modeName[x.m] || '이동'} · ${i + 1}/${items.length}</small><b>${x.s}–${x.e}</b><span>${esc(name)}</span></div>
         ${next ? `<button type="button" class="ls n" data-leg="${day}|${i + 1}"><small>다음</small><b>${next.s}</b><span>${nm(next)}</span></button>` : '<span class="ls n none"></span>'}</div>${arrow(next, 'r')}</div>`;
   b.innerHTML = `${top}
-    ${x.m === 'ktx' ? ticket(x) : ''}
+    ${x.m === 'ktx' ? ticket(x) : x.m === 'air' ? flightTicket(x) : ''}
     ${x.home ? `<div class="lvbox" id="live" data-st="${esc(x.to.replace(/역$/, ''))}" data-to="${esc(x.next || '')}" data-walk="${x.walk}"><div class="lh2"><b>🚶 지금 나가면 탈 수 있는 열차</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div></div>` : ''}
     ${x.m === 'sub' || x.m === 'gtx' ? routeMap(x) : ''}
     ${x.m === 'sub' || x.m === 'gtx' ? `<div class="lvbox" id="live" data-st="${esc(x.from)}" data-to="${esc(x.to)}" data-line="${esc(x.line || '')}" data-tt="${esc((x.tt || []).map(a => a.t + ' ' + a.end).join('|'))}"><div class="lh2"><b>🚇 ${esc(x.from)}역 실시간 도착</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div>
