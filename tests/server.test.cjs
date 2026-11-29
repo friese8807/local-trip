@@ -252,3 +252,16 @@ test('여러 도시 출장(부산 → 여수): 날짜별 도시·버스표 읽�
   assert.equal(bus.from, '서부산'); assert.equal(bus.to, '여수'); assert.deepEqual(bus.tags, ['13번 좌석']);
   assert.equal(t.days['2026-10-16'].find(x => x.k === 'meet').place, '여수');
 });
+
+test('비행기 출장(김포 → 제주 당일): 비행기표를 읽어 출장을 만들고 회의를 넣음 (9/9 제주 사례)', () => {
+  const E = gas.event, cals = { 업무할일: [
+    E('[출장] 제주', '2026-09-09', '00:00', '00:00', { all: 1, endD: '2026-09-10' }),
+    E('✈️ 김포→제주 에어부산 BX8013 (가는 편) @ 51F', '2026-09-09', '07:10', '08:30', { loc: '김포국제공항 (GMP)' }),
+    E('✈️ 제주→김포 티웨이항공 TW732 (오는 편) @ 22A', '2026-09-09', '19:55', '21:10')],
+    서의성: [E('[사업] 업무분장회의 @ 가나소프트(제주)', '2026-09-09', '13:30', '15:00')] };
+  const t = gas({ now: '2026-09-09T06:00', cals }).load_().trip;
+  assert.equal(t.dest.city, '제주'); assert.equal(t.from, '2026-09-09'); assert.equal(t.to, '2026-09-09');
+  const f = t.days['2026-09-09'].filter(x => x.m === 'air');
+  assert.equal(f.length, 2); assert.equal(f[0].from, '김포'); assert.equal(f[0].to, '제주'); assert.equal(f[0].line, '에어부산 BX8013'); assert.equal(f[0].seat, '51F');
+  assert.ok(t.days['2026-09-09'].some(x => x.k === 'meet'));
+});

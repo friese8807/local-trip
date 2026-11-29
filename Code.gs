@@ -24,6 +24,7 @@ var DEF = {
   ALARM_MIN: '30',
 };
 /* 수도권 쪽 역 — 여기서 떠나면 '가는 기차', 여기로 오면 '오는 기차' */
+var HOME_AIR = ['김포', '인천'];   // 수도권 공항 (비행기 출장: 김포→제주)
 var HOME_ST = ['동탄', '수서', '광명', '서울', '용산', '평택지제', '행신', '영등포', '수원', '청량리', '상봉'];
 /* 도착역 → 도시 (도시 이름으로 회의·동행자를 찾는다) */
 var CITY = {
@@ -32,10 +33,11 @@ var CITY = {
   '마산': ['창원', '경상남도 창원시'], '광주송정': ['광주', '광주광역시'], '목포': ['목포', '전라남도 목포시'], '여수엑스포': ['여수', '전라남도 여수시'],
   '익산': ['군산', '전북특별자치도 군산시'], '강릉': ['강릉', '강원특별자치도 강릉시'], '동대구': ['대구', '대구광역시'], '신경주': ['경주', '경상북도 경주시'],
   '김천구미': ['김천', '경상북도 김천시'], '진주': ['진주', '경상남도 진주시'], '순천': ['순천', '전라남도 순천시'], '정읍': ['정읍', '전북특별자치도 정읍시'],
+  '제주': ['제주', '제주특별자치도'], '제주공항': ['제주', '제주특별자치도'], '서귀포': ['제주', '제주특별자치도'],
   '전주': ['전주', '전북특별자치도 전주시'], '천안아산': ['천안', '충청남도 천안시'], '서대전': ['대전', '대전광역시'], '구포': ['부산', '부산광역시'],
 };
 /* 도시 → 회의·출장 글에서 같이 찾을 이름 (예: 세종이면 정부세종청사) */
-var CITY_WORDS = { '부산': ['부산', '영도'], '세종': ['세종'], '대전': ['대전'], '군산': ['군산', '새만금'], '목포': ['목포'], '여수': ['여수'] };
+var CITY_WORDS = { '부산': ['부산', '영도'], '세종': ['세종'], '대전': ['대전'], '군산': ['군산', '새만금'], '목포': ['목포'], '여수': ['여수'], '제주': ['제주', '서귀포'] };
 
 function cfg_(k) { var v = PropertiesService.getScriptProperties().getProperty(k); return v === null || v === '' ? DEF[k] : v; }
 
@@ -349,6 +351,17 @@ function parseBus_(x) {
   return { k: 'move', m: 'bus', s: hm_(x.start), e: hm_(x.end), from: stNm_(m[1]).replace(/\(.*$/, ''), to: stNm_(m[2].replace(/(고속|시외)?버스.*$/, '')), line: (/시외/.test(ti) ? '시외버스' : '고속버스') + (co ? ' · ' + co.trim() : ''),
     tags: seat ? [seat + '번 좌석'] : [] };
 }
+/* 비행기표: '✈️ 김포→제주 에어부산 BX8013 (가는 편) @ 51F', '[항공] 김포 → 제주 (TW732)' — 공항 이름은 '국제공항'·'(GMP)' 를 뗌 (9/9 제주 사례) */
+function parseFlight_(x) {
+  var ti = arrow_(x.title); if (!/✈|\[(항공|비행기)\]|항공|\b[A-Z0-9]{2}\d{3,4}\b/.test(ti)) return null;
+  var m = ti.replace(/✈️?|^\s*\[[^\]]+\]\s*/g, '').match(/([가-힣]{2,})(?:국제)?(?:공항)?\s*→\s*([가-힣]{2,})(?:국제)?(?:공항)?\s*(.*)$/); if (!m) return null;
+  var rest = m[3], no = (rest.match(/\b([A-Z0-9]{2}\s?\d{3,4})\b/) || [])[1] || '', al = (rest.match(/([가-힣]+항공|에어[가-힣]+|진에어|제주항공|이스타항공?)/) || [])[1] || '';
+  if (!no && !/✈|항공|비행기/.test(ti)) return null;
+  var seat = (rest.match(/@\s*([0-9]{1,2}[A-K])/) || [])[1] || (String(x.desc || '').match(/좌석\s*[:：]\s*([0-9]{1,2}[A-K])/) || [])[1] || '';
+  var ap = function (s) { return s.replace(/(국제)?공항$/, ''); };
+  return { k: 'move', m: 'air', s: hm_(x.start), e: hm_(x.end), from: ap(m[1]), to: ap(m[2]), line: (al + ' ' + no).trim() || '비행기', no: no.replace(/\s/g, ''),
+    seat: seat, tags: seat ? [seat + ' 좌석'] : [] };
+}
 function parseTrain_(x) {
   // 'KTX 025 서울 - 부산'·'KTX 027 서울-부산' 처럼 하이픈으로 쓴 것도 (KTX-산천 의 하이픈은 그대로)
   var ti = arrow_(x.title).replace(/^((?:KTX|SRT|ITX|무궁화|새마을)(?:-[가-힣]+)?\s*\d{1,5})\s+([가-힣]+)\s*-\s*([가-힣]+)/, '$1 $2 → $3');
@@ -533,8 +546,8 @@ function fastOf_(a, b, c, term) {
 
 function findTrips_(ev, today) {
   var trainCal = cfg_('TRAIN_CAL');
-  var trains = ev.filter(function (x) { return x.cal === trainCal && !x.allDay; }).map(function (x) { var t = parseTrain_(x); if (t) t.date = x.date; return t; }).filter(Boolean);
-  var isHome = function (s) { return HOME_ST.some(function (h) { return s.indexOf(h) === 0; }); };
+  var trains = ev.filter(function (x) { return x.cal === trainCal && !x.allDay; }).map(function (x) { var t = parseTrain_(x) || parseFlight_(x); if (t) t.date = x.date; return t; }).filter(Boolean);
+  var isHome = function (s) { return HOME_ST.concat(HOME_AIR).some(function (h) { return s.indexOf(h) === 0; }); };
   var trips = [], used = {};
   trains.forEach(function (t, i) {
     if (used[i] || !isHome(t.from) || isHome(t.to)) return;
@@ -547,7 +560,7 @@ function findTrips_(ev, today) {
     used[i] = 1; if (back >= 0) used[back] = 1;
     var to = back >= 0 ? trains[back].date : t.date;
     var cityInfo = CITY[t.to] || [t.to, ''];
-    trips.push({ id: 't' + t.date.replace(/-/g, ''), from: t.date, to: to, backD: back >= 0 ? to : '', dest: { city: cityInfo[0], region: cityInfo[1], station: t.to } });
+    trips.push({ id: 't' + t.date.replace(/-/g, ''), from: t.date, to: to, backD: back >= 0 ? to : '', dest: { city: cityInfo[0], region: cityInfo[1], station: t.m === 'air' ? t.to + '공항' : t.to } });
   });
   // 휴가&출장 캘린더의 내 출장 기간, 업무할일의 '[출장] 도시' 종일 일정 → 기차 출장의 기간을 늘리거나, 기차가 없으면 출장을 새로 만든다
   // 돌아오는 기차가 있는 출장은 그날로 끝 — 기간이 그 뒤까지 적혀 있으면 남은 날은 따로 출장으로
@@ -570,8 +583,8 @@ function findTrips_(ev, today) {
 
 /* 기관·글 → [도시, 지역, 역] (휴가&출장 글에는 '해양수산부(별관)'처럼 도시가 없을 때가 많다) */
 var ORG_CITY = [[/해양수산부|해수부|국립해양조사원|해양조사원|해양과학기술원|KIOST|해양환경공단|부산/, '부산'], [/세종|행정안전부|행안부|국토교통부|국토부/, '세종'],
-  [/대전/, '대전'], [/목포/, '목포'], [/여수/, '여수'], [/군산|새만금/, '군산'], [/울산/, '울산'], [/포항/, '포항'], [/광주/, '광주'], [/강릉/, '강릉'], [/창원|마산/, '창원'], [/대구/, '대구']];
-var CITY_ST = { 부산: '부산', 세종: '오송', 대전: '대전', 목포: '목포', 여수: '여수엑스포', 군산: '익산', 울산: '울산', 포항: '포항', 광주: '광주송정', 강릉: '강릉', 창원: '창원중앙', 대구: '동대구' };
+  [/대전/, '대전'], [/목포/, '목포'], [/여수/, '여수'], [/군산|새만금/, '군산'], [/울산/, '울산'], [/포항/, '포항'], [/광주/, '광주'], [/강릉/, '강릉'], [/창원|마산/, '창원'], [/대구/, '대구'], [/제주|서귀포/, '제주']];
+var CITY_ST = { 부산: '부산', 세종: '오송', 대전: '대전', 목포: '목포', 여수: '여수엑스포', 군산: '익산', 울산: '울산', 포항: '포항', 광주: '광주송정', 강릉: '강릉', 창원: '창원중앙', 대구: '동대구', 제주: '제주공항' };
 function cityOf_(txt) {
   for (var i = 0; i < ORG_CITY.length; i++) if (ORG_CITY[i][0].test(txt || '')) { var c = ORG_CITY[i][1], st = CITY_ST[c]; return [c, (CITY[st] || [c, ''])[1], st]; }
   return null;
@@ -659,7 +672,7 @@ function fillTrip_(tr, ev, trainCal) {
     if (x.cal === absCal) { if (x.date >= addDays_(tr.from, -14) && x.date <= tr.to) absPeople_(x, tr, me, same); return; }
     if (x.date < tr.from || x.date > tr.to) return;
     if (x.cal === trainCal && !x.allDay) {
-      var t = parseTrain_(x) || parseBus_(x), subs = t ? [] : parseSubway_(x);
+      var t = parseTrain_(x) || parseBus_(x) || parseFlight_(x), subs = t ? [] : parseSubway_(x);
       if (t) { tr.days[x.date].push(t); tr.cal.push({ title: x.title, when: mdw_(x.date) + ' ' + t.s, has: true }); }
       if (subs.length) { subs.forEach(function (s) { tr.days[x.date].push(s); }); tr.cal.push({ title: x.title, when: mdw_(x.date) + ' ' + subs[0].s, has: true });
         if (!tr.origin && x.date === tr.from) tr.origin = subs[0].from; }
