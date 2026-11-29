@@ -78,7 +78,7 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 | `ping` | 토큰 없이 살아 있는지 |
 | `load` | 출장 전부: `{today, trip(지금·다음 출장), trips, history, monthly, at}` |
 | `widget` | 위젯용 짧은 자료 (1분 캐시, `fresh: true` 면 캐시 건너뜀 — 위젯 ↻ 버튼): `focus`(지금 할 일 — 곧 탈 지하철+실시간 노선 띠 `rt`(역 7개)·`live`(`liveAround_`: `{x, lbl, exp, mine, at}`, `LINE_ST_`·`trainLbl_` 는 앱 `LINE_ST`·`mins` 와 같게) · 곧 탈 기차 · 타는 중 기차 · 다음 회의, `focus_`), `train`(다음 기차), `list`(오늘 일정), `after` |
-| `arrival` | 지하철 실시간 도착 (서울 열린데이터 `SEOUL_SUBWAY_KEY`, 15초 캐시). 열차 이름에 가는 쪽 역이 없으면 `DIR_HINT_`(앱 `DIR_HINT` 와 같게)로 방향 짐작. **http 전용이라 클라우드 작업 공간에서는 직접 못 부름** |
+| `arrival` | 지하철 실시간 도착 (서울 열린데이터 `SEOUL_SUBWAY_KEY`, 15초 캐시). 열차 이름에 가는 쪽 역이 없으면 `DIR_HINT_`(앱 `DIR_HINT` 와 같게)로 방향 짐작. **http 전용이라 클라우드 작업 공간에서는 직접 못 부름**. 이 역이 종점인 열차(동탄에서 '동탄행')와 이 역을 이미 떠난 열차(arvlCd 2)는 뺌 — 시발역에서 실시간에 탈 열차가 없으면 앱은 시간표 다음 열차(`ttNext`, `data-tt`)로 안내 |
 | (시간표) | `load`·`widget` 안에서 `ttFill_`: 오늘~모레 지하철 구간에 **TAGO 지하철 시간표**(data.go.kr 15098554, `apis.data.go.kr/1613000/SubwayInfo/GetKwrdFndSubwaySttnList`·`GetSubwaySttnAcctoSchdulList`, 키 `DATA_GO_KR_KEY` 없으면 `BUSAN_SUBWAY_KEY`) — `x.tt`(앞뒤 열차 4대), 캘린더 시각이 '경'이면 앞 구간 도착+걷기(기차 7분·지하철 3분) 뒤 첫 열차로 맞춤(`x.ttFrom`), 시간표에 없는 시각이면 `x.ttOff`. 역 ID 는 스크립트 속성 `TTID:노선:역`, 하루 시간표 6시간 캐시. 방향은 `LINE_ST_` 순서로 종점이 내릴 역 너머인 열차만. 옛 주소 `SubwayInfoService/getKwrd…`(소문자)는 폐기(코드 12) |
 | `calendar` | '업무할일'에 일정 넣기 (같은 날 같은 제목이면 건너뜀) |
 | `pushKey`·`pushSub`·`pushOff`·`pushTest`·`pushMsg` | 휴대폰 푸시 (VAPID 를 Apps Script 안에서 직접 서명) |

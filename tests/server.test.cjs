@@ -199,3 +199,14 @@ test('지하철 시간표(TAGO): 어림 시각(경)은 앞 기차 도착 뒤 탈
   assert.deepEqual(g.tt.map(x => x.t), ['14:50', '15:10', '15:30', '15:50']);
   assert.ok(!g.ttOff);
 });
+
+test('실시간 도착(시발역 동탄): 동탄행(여기서 끝나는 열차)·이미 떠난 열차는 빼고 탈 열차만', () => {
+  const arrivals = { 동탄: [
+    { trainLineNm: '수서행 - 구성방면', updnLine: '상행', arvlMsg2: '동탄 출발', arvlMsg3: '동탄', arvlCd: '2', ordkey: '00000수서0', subwayId: '1032' },
+    { trainLineNm: '동탄행 - 동탄방면', updnLine: '하행', arvlMsg2: '동탄 출발', arvlMsg3: '동탄', arvlCd: '2', ordkey: '00000동탄0', subwayId: '1032' },
+    { trainLineNm: '동탄행 - 동탄방면', updnLine: '하행', arvlMsg2: '전역 출발', arvlMsg3: '구성', arvlCd: '3', ordkey: '01001동탄0', subwayId: '1032' },
+    { trainLineNm: '수서행 - 구성방면', updnLine: '상행', arvlMsg2: '동탄 도착', arvlMsg3: '동탄', arvlCd: '1', ordkey: '00000수서0', subwayId: '1032' }] };
+  const d = gas({ now: '2026-11-29T15:15', arrivals }).handle_({ action: 'arrival', token: 'tok', station: '동탄', toward: '구성' });
+  const L = (d.data || d).list;
+  assert.equal(L.length, 1); assert.equal(L[0].msg, '동탄 도착');
+});

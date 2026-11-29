@@ -891,6 +891,9 @@ function arrival_(station, toward) {
       // 열차 위치: ordkey 3~5번째 글자 = 이 역까지 남은 정거장 수, arvlCd = 0 진입·1 도착·2 출발·3 전역출발·4 전역진입·5 전역도착·99 운행 중
       away: parseInt(String(a.ordkey || '').substr(2, 3), 10), cd: +a.arvlCd, no: String(a.btrainNo || ''),
       sid: String(a.subwayId || '') };   // 노선 번호(1009 9호선·1065 공항철도·1075 수인분당·1077 신분당·1032 GTX-A) — 환승역에서 내 노선만 고르려고
+  }).filter(function (a) {
+    // 이 역이 종점인 열차(동탄에서 '동탄행')는 탈 수 없으니 빼고, 이 역을 이미 떠난 열차(arvlCd 2 + 지금 역 = 이 역)도 뺌 — 시발역 동탄에서 엉뚱한 열차만 보였음
+    return a.line.split(/\s*-\s*/)[0].replace(/행$/, '') !== st && !(a.cd === 2 && a.at.replace(/역$/, '') === st);
   });
   // 열차 이름(○○방면)에 가는 쪽 역이 없으면 역별 방향 짐작 (앱 index.html 의 DIR_HINT 와 같게)
   if (toward && !list.some(function (a) { return a.toward; })) {

@@ -837,7 +837,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795933264';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795933359';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1459,7 +1459,7 @@ function legSheet(key) {
     ${x.m === 'ktx' ? ticket(x) : ''}
     ${x.home ? `<div class="lvbox" id="live" data-st="${esc(x.to.replace(/역$/, ''))}" data-to="${esc(x.next || '')}" data-walk="${x.walk}"><div class="lh2"><b>🚶 지금 나가면 탈 수 있는 열차</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div></div>` : ''}
     ${x.m === 'sub' || x.m === 'gtx' ? routeMap(x) : ''}
-    ${x.m === 'sub' || x.m === 'gtx' ? `<div class="lvbox" id="live" data-st="${esc(x.from)}" data-to="${esc(x.to)}" data-line="${esc(x.line || '')}"><div class="lh2"><b>🚇 ${esc(x.from)}역 실시간 도착</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div>
+    ${x.m === 'sub' || x.m === 'gtx' ? `<div class="lvbox" id="live" data-st="${esc(x.from)}" data-to="${esc(x.to)}" data-line="${esc(x.line || '')}" data-tt="${esc((x.tt || []).map(a => a.t + ' ' + a.end).join('|'))}"><div class="lh2"><b>🚇 ${esc(x.from)}역 실시간 도착</b><span id="liveAt">불러오는 중…</span></div><div id="liveList"></div>
       <a class="lv-link" href="https://search.naver.com/search.naver?query=${encodeURIComponent(x.from + '역 ' + (x.m === 'gtx' ? 'GTX-A' : x.line.replace(/^추천.*/, '')) + ' 실시간 도착')}" target="_blank" rel="noopener">네이버에서 실시간 도착 보기 ›</a></div>` : ''}
     <table class="kv">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
     ${x.sug ? `<p class="sheet-p" style="margin-top:10px">캘린더에 지하철 일정이 없어서 카카오맵 소요 시간으로 여유 있게 잡은 추천이에요. 실제 열차 시각은 카카오맵에서 확인하고 넣어 주세요.</p>
@@ -1527,6 +1527,9 @@ function liveOnRoute(list, st, line, to) {
     e.style.left = (50 + (o.off % 1 ? Math.sign(o.off) * 50 : 0)) + '%'; cell.appendChild(e); if (lift) up = true; else low.push(o.off); });
   rw.classList.toggle('up2', up);
 }
+/* 실시간에 탈 열차가 없을 때(시발역 등) 시간표의 다음 열차로 안내 */
+function ttNext(box) { const k = new Date(Date.now() + 9 * 3600e3), now = AppKit.pad(k.getUTCHours()) + ':' + AppKit.pad(k.getUTCMinutes());
+  const n = (box.dataset.tt || '').split('|').filter(Boolean).filter(a => a >= now).slice(0, 2); return n.length ? `시간표상 다음 열차 · ${n.map(a => a.replace(' ', ' ') + '행').join(', ')}` : ''; }
 /* 실시간 도착: 상세 시트가 열려 있는 동안 20초마다. 서버에 인증키가 없거나 예시 모드면 안내만 */
 let liveTm = 0;
 async function liveStart() {
@@ -1544,7 +1547,7 @@ async function liveStart() {
     const wk = +box.dataset.walk || 0, ok = wk ? (d.list || []).find(a => a.toward && a.sec >= wk * 60) : null;
     ul.innerHTML = (wk ? `<p class="sheet-p" style="margin:6px 0 2px">${ok ? `지금 나가면 <b>${Math.ceil(ok.sec / 60)}분 뒤</b> 열차(지금 ${esc(ok.at || '')})를 탈 수 있어요.` : '걸어서 ' + wk + '분 안에 오는 열차뿐이에요. 다음 열차 정보가 뜨면 알려 드려요.'}</p>` : '')
       + (document.querySelector('.rmap .rw') ? '' : posStrip(d.list || [], box.dataset.st)) + (d.list || []).map(a => `<div class="lv ${a.toward ? 'tw' : ''}"><span class="d">${esc(a.line.replace(/\s*-\s*/, ' · '))}${a.exp ? ' <i>급행</i>' : ''}${a.last ? ' <i class="lc">막차</i>' : ''}</span>
-      <b>${esc(a.msg)}${ok === a ? ' · 탈 수 있음' : ''}</b><small>${a.sec ? Math.ceil(a.sec / 60) + '분 · ' : ''}${esc(a.at)}</small></div>`).join('') || `<p class="sheet-p" style="margin:6px 0 0">${esc(d.note || d.error || '지금 들어오는 열차 정보가 없어요')}</p>`;
+      <b>${esc(a.msg)}${ok === a ? ' · 탈 수 있음' : ''}</b><small>${a.sec ? Math.ceil(a.sec / 60) + '분 · ' : ''}${esc(a.at)}</small></div>`).join('') || `<p class="sheet-p" style="margin:6px 0 0">${esc(ttNext(box) || d.note || d.error || '지금 들어오는 열차 정보가 없어요')}</p>`;
     liveOnRoute(d.list || [], box.dataset.st, box.dataset.line, box.dataset.to);
   } catch (e) { at.textContent = '받지 못했어요'; }
   if (sheet.isOpen && document.getElementById('live')) liveTm = setTimeout(liveStart, 20000);
