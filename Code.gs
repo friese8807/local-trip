@@ -615,7 +615,7 @@ function isMine_(x, own, attend, me, tr) {
   //  → 내 캘린더(OWN_CALS)가 아니면 내 이름·초대 손님·내가 만든 일정일 때만. 그 사람들은 '같은 곳 사람들'로
   if (own.indexOf(x.cal) >= 0 && attend.indexOf(x.cal) < 0) return true;
   if (attend.indexOf(x.cal) < 0) return false;   // 업무 캘린더(OWN_CALS·ATTEND_CALS)만 — 차량운행·식사·운동 기록 같은 개인 캘린더는 내가 만들었어도 넣지 않음(6/18 '[운행] 올포랜드 (130)')
-  return (x.desc + ' ' + x.title).indexOf(me) >= 0 || !!x.guestMe || !!x.mineMade;
+  return (x.desc + ' ' + x.title).indexOf(me) >= 0 || !!x.guestMe;   // 내가 만들었어도 참석자(제목·설명의 내 이름, 초대 손님)가 아니면 뺌 — 서이사님 요청
 }
 
 /** 종일 일정(여러 날 포함): 시간 일정과 같은 기준(내 캘린더 / 참석자에 내 이름 / 출장지 이름)으로 출장 날짜마다 tr.allday[날짜] 에 */

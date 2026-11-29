@@ -140,13 +140,14 @@ test('출장 신청은 하루여도 출장지 종일 일정(여러 날)의 참�
   assert.equal(p.from, '2026-12-03'); assert.equal(p.to, '2026-12-05'); assert.equal(p.src, '출장');
 });
 
-test('본부 캘린더 일정: 내 이름·초대·내가 만든 것만 출장 화면에 (장소만 출장지인 남의 일정은 빼고 사람만)', () => {
+test('본부 캘린더 일정: 내가 참석(제목·설명에 내 이름·초대)일 때만 — 내가 만들었어도 참석이 아니면 뺌', () => {
   const E = gas.event, cals = require('./fixtures.cjs')(E);
   cals['해양사업본부(공통)'].push(E('26년 사업 준공계 제출', '2026-12-10', '15:30', '16:30', { loc: '국립해양조사원(부산)', desc: '인원: 가나다 과장' }));
-  cals['해양사업본부(SI팀)'].push(E('[해빅SI] 최종보고회', '2026-12-10', '14:00', '16:00', { loc: '해양수산부 본관, 부산광역시 동구', creator: 'me@example.com' }));
+  cals['해양사업본부(SI팀)'].push(E('[해빅SI] 최종보고회', '2026-12-10', '14:00', '16:00', { loc: '해양수산부 본관, 부산광역시 동구', creator: 'me@example.com' }));   // 내가 만들었지만 참석자 없음
+  cals['해양사업본부(SI팀)'].push(E('[해빅SI] 감리 착수회의', '2026-12-10', '10:00', '11:00', { desc: '참석: 서의성' }));
   const t = gas({ now: '2026-12-01T09:00', cals }).load_().trips.find(x => x.from === '2026-12-10');
   const titles = t.days['2026-12-10'].filter(x => x.k === 'meet').map(x => x.title);
-  assert.deepEqual(titles, ['[해빅SI] 최종보고회']);
+  assert.deepEqual(titles, ['[해빅SI] 감리 착수회의']);
   assert.ok(t.mates.same.some(m => m.n === '가나다'), '그 일정의 사람은 같은 곳 사람들로');
 });
 
