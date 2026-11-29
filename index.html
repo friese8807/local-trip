@@ -338,7 +338,9 @@ button{touch-action:manipulation}
 .stb{font-size:11.5px;font-weight:800;color:#fff;background:var(--lc);border-radius:9px;padding:2px 8px}
 .stc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stc .sd{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .stc h4{margin:0 0 6px;font-size:12.5px;color:var(--muted)}.stc .sa{display:grid;padding:3px 0}.stc .sa b{font-size:15px}.stc .sa small{font-size:11px;color:var(--muted)}.stc .sa.none{font-size:12px;color:var(--muted)}
-.stc .stt{margin-top:6px;font-size:12px;color:var(--muted)}.stc .stt span{font-weight:800;color:var(--ink);margin-left:4px}
+.ttB{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}.ttB small{font-size:11px;color:var(--muted);font-weight:700}
+.ttB div{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:baseline;padding:2px 0}.ttB b{font-size:14px}.ttB span{font-size:11px;color:var(--muted)}.ttB em{font-style:normal;font-size:11px;color:var(--muted)}
+.ttB div.f b,.ttB div.f em{color:var(--accent);font-weight:800}
 .stlk{display:grid;gap:6px;margin-top:10px}.stback{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;padding:4px 0;cursor:pointer}
 .rmap .rw>div[data-s]{cursor:pointer}
 .lv.op{opacity:.45}   /* 안 타는 쪽 열차 */
@@ -845,7 +847,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795935874';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1795936271';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1568,7 +1570,12 @@ function stCols(info) {
   const S2 = stSides(info); if (!S2) return '';
   return `<div class="stc">${S2.sides.map(sd => `<div class="sd"><h4>${esc(sd.dir)} 방면</h4>
     ${sd.arr.length ? sd.arr.slice(0, 2).map(a => `<div class="sa"><b>${esc(mins(a))}</b><small>${esc(String(a.line).split(/\s*-\s*/)[0])} · 지금 ${esc(a.at)}</small></div>`).join('') : '<div class="sa none">실시간 열차 없음</div>'}
-    ${sd.tt.length ? `<div class="stt">시간표 ${sd.tt.map(t => `<span>${t[0]}</span>`).join(' ')}</div>` : ''}</div>`).join('')}</div>`;
+    ${sd.tt.length ? ttBlock(sd.tt) : ''}</div>`).join('')}</div>`;
+}
+/* 시간표 다음 열차 (B안): 시각 · 종점 · 몇 분 후, 가장 가까운 열차는 파랑 */
+function ttBlock(T) {
+  const k = new Date(Date.now() + 9 * 3600e3), now = k.getUTCHours() * 60 + k.getUTCMinutes(), left = t => Math.max(0, toMin(t) - now);
+  return `<div class="ttB"><small>시간표</small>${T.map((t, i) => `<div class="${i ? '' : 'f'}"><b>${t[0]}</b><span>${esc(t[1])}행</span><em>${left(t[0])}분 후</em></div>`).join('')}</div>`;
 }
 async function openStation(name, line, back) {
   let info;
