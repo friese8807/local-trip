@@ -1092,6 +1092,7 @@ function nbBody_(o, key) {
   if (!o || o.err) return { err: nbErrKo_(o ? o.err : '응답 없음') };
   var j = o.j, sr = j.OpenAPI_ServiceResponse || (j.response && j.response.OpenAPI_ServiceResponse);
   if (sr) { var h = sr.cmmMsgHeader || sr; return { err: nbErrKo_(h.returnAuthMsg || h.errMsg || h.returnReasonCode || '인증 오류') }; }   // 키·활용신청 오류는 JSON 이어도 이 껍데기로 옴
+  if (j.error && j.status) return { err: nbErrKo_('HTTP ' + j.status + ' ' + (j.message || j.error)) };   // 게이트웨이 오류 {error, message, status}
   var r = j.response || j;
   if (r.header && r.header.resultCode && r.header.resultCode !== '00') return { err: r.header.resultMsg || r.header.resultCode };
   if (r.msgHeader) {
@@ -1110,6 +1111,7 @@ function nbErrKo_(m) {
   if (/LIMITED_NUMBER|요청.*초과/i.test(m)) return '오늘 쓸 수 있는 횟수를 넘었어요';
   if (/DEADLINE|기간.*만료/i.test(m)) return '활용 기간이 끝났어요';
   if (/INVALID_REQUEST_PARAMETER|필수/i.test(m)) return '요청 값이 잘못됐어요: ' + m;
+  if (/HTTP 40[13]|Unauthorized|Forbidden/i.test(m)) return '키가 거절됐어요 — 활용신청이 안 됐거나 승인 직후예요 (' + m.slice(0, 60) + ')';
   return m.replace(/serviceKey=[^&\s]+/g, 'serviceKey=…');
 }
 
