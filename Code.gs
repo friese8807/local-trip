@@ -1307,6 +1307,11 @@ function nbRoute_(q) {
 }
 function near_(q) {
   var lat = +q.lat, lon = +q.lon, r = Math.max(200, Math.min(+q.r || 700, 1500));
+  if (q.st) {   // 위젯 매개변수로 고정한 역: 그 역 좌표 기준 (수도권 먼저, 없으면 다른 지역 같은 이름)
+    var nm = nbNm_(q.st), S = FAST_DATA_.S, key = S[nm] ? nm : Object.keys(S).filter(function (k) { return k.split('|').pop() === nm; })[0];
+    if (!key) return { err: "'" + q.st + "' 역을 찾지 못했어요" };
+    lat = S[key][0]; lon = S[key][1];
+  }
   if (!(lat > 33 && lat < 39 && lon > 124 && lon < 132)) return { err: '우리나라 안의 위치가 아니에요' };
   var sub = [], bus = { stops: [] }, errs = [];
   try { sub = nbSubway_(lat, lon, r); } catch (e) { errs.push('지하철: ' + e.message); }

@@ -113,6 +113,10 @@ test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 �
   assert.equal(d.bus[1].arr[0].min, 1, '곧 도착 = 1분');
   if (process.env.NB_DUMP) fs.writeFileSync(process.env.NB_DUMP, JSON.stringify(d, null, 1));
 });
+test('역 이름으로 고정 (위젯 매개변수)', () => {
+  const s = mk(), d = s.near_({ st: '마곡나루역' }); assert.equal(d.subway[0].name, '마곡나루');
+  assert.ok(s.near_({ st: '없는역' }).err);
+});
 test('2호선 순환: 내선·외선', () => {
   const s = mk(); const st = s.nbStations_(37.5547, 126.9707, 300).map(x => x.name); assert.ok(st.includes('서울'), '서울역 좌표');
 });
