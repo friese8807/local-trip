@@ -1,0 +1,147 @@
+/* 내 주변 실시간(near·route·nbdiag) — 가짜 공공데이터 응답으로 서버 코드를 끝까지 돌려 본다.
+ *   node --test tests/nearby.test.cjs
+ *   NB_DUMP=파일.json node tests/nearby.test.cjs   → near 결과를 파일로 (nearby 앱 예시 자료) */
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const test = require('node:test'), assert = require('node:assert');
+const CODE = fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8');
+
+/* 서울 지하철 실시간 (마곡나루: 9호선·공항철도, 기흥: 수인분당) */
+const SUB = {
+  마곡나루: [
+    { subwayId: '1009', trainLineNm: '개화행 - 신방화방면', updnLine: '하행', arvlMsg2: '마곡나루 진입', arvlMsg3: '마곡나루', arvlCd: '0', btrainSttus: '일반' },
+    { subwayId: '1009', trainLineNm: '개화행 - 신방화방면', updnLine: '하행', arvlMsg2: '[3]번째 전역 (증미)', arvlMsg3: '증미', arvlCd: '99', btrainSttus: '일반' },
+    { subwayId: '1009', trainLineNm: '중앙보훈병원행 - 양천향교방면', updnLine: '상행', arvlMsg2: '전역 출발', arvlMsg3: '신방화', arvlCd: '3', btrainSttus: '일반' },
+    { subwayId: '1009', trainLineNm: '중앙보훈병원행 - 양천향교방면', updnLine: '상행', arvlMsg2: '[3]번째 전역 (김포공항)', arvlMsg3: '김포공항', arvlCd: '99', btrainSttus: '급행' },
+    { subwayId: '1065', trainLineNm: '서울역행 - 디지털미디어시티방면', updnLine: '상행', arvlMsg2: '4분 20초 후 (김포공항)', arvlMsg3: '김포공항', arvlCd: '99', btrainSttus: '일반' },
+    { subwayId: '1065', trainLineNm: '서울역행 - 디지털미디어시티방면', updnLine: '상행', arvlMsg2: '[3]번째 전역 (검암)', arvlMsg3: '검암', arvlCd: '99', btrainSttus: '일반' },
+    { subwayId: '1065', trainLineNm: '인천공항2터미널행 - 김포공항방면', updnLine: '하행', arvlMsg2: '[2]번째 전역 (홍대입구)', arvlMsg3: '홍대입구', arvlCd: '99', btrainSttus: '일반' },
+    { subwayId: '1065', trainLineNm: '인천공항2터미널행 - 김포공항방면', updnLine: '하행', arvlMsg2: '[4]번째 전역 (서울)', arvlMsg3: '서울', arvlCd: '99', btrainSttus: '일반' },
+  ],
+  양천향교: [
+    { subwayId: '1009', trainLineNm: '개화행 - 마곡나루방면', updnLine: '하행', arvlMsg2: '[2]번째 전역 (증미)', arvlMsg3: '증미', arvlCd: '99' },
+    { subwayId: '1009', trainLineNm: '중앙보훈병원행 - 가양방면', updnLine: '상행', arvlMsg2: '전역 도착', arvlMsg3: '마곡나루', arvlCd: '5' },
+  ],
+  마곡: [
+    { subwayId: '1005', trainLineNm: '방화행 - 송정방면', updnLine: '상행', arvlMsg2: '[2]번째 전역 (우장산)', arvlMsg3: '우장산', arvlCd: '99' },
+    { subwayId: '1005', trainLineNm: '하남검단산행 - 발산방면', updnLine: '하행', arvlMsg2: '마곡 도착', arvlMsg3: '마곡', arvlCd: '1' },
+    { subwayId: '1005', trainLineNm: '마천행 - 발산방면', updnLine: '하행', arvlMsg2: '[3]번째 전역 (개화산)', arvlMsg3: '개화산', arvlCd: '99' },
+  ],
+  기흥: [
+    { subwayId: '1075', trainLineNm: '왕십리행 - 신갈방면', updnLine: '상행', arvlMsg2: '[2]번째 전역 (청명)', arvlMsg3: '청명', arvlCd: '99' },
+    { subwayId: '1075', trainLineNm: '인천행 - 상갈방면', updnLine: '하행', arvlMsg2: '3분 후 (신갈)', arvlMsg3: '신갈', arvlCd: '99' },
+  ],
+};
+const seoulBus = {
+  byPos: [{ arsId: '16187', stationId: '115000001', stationNm: '마곡나루역', dist: '92', gpsX: '126.8275', gpsY: '37.5664' },
+    { arsId: '16188', stationId: '115000002', stationNm: '마곡나루역', dist: '140', gpsX: '126.8270', gpsY: '37.5672' },
+    { arsId: '16412', stationId: '115000003', stationNm: '마곡엠밸리7단지', dist: '330', gpsX: '126.8300', gpsY: '37.5650' }],
+  uid: {
+    16187: [{ rtNm: '6642', busRouteId: 'R6642', routeType: '4', arrmsg1: '2분10초후[1번째 전]', arrmsg2: '13분5초후[6번째 전]', staOrd: '23', nxtStn: '발산역', adirection: '양천차고지', busType1: '1' },
+      { rtNm: '601', busRouteId: 'R601', routeType: '3', arrmsg1: '6분후[3번째 전]', arrmsg2: '18분후[9번째 전]', staOrd: '12', nxtStn: '발산역', adirection: '혜화동' },
+      { rtNm: '강서05-1', busRouteId: 'R05', routeType: '2', arrmsg1: '9분후[4번째 전]', arrmsg2: '운행종료', staOrd: '7', nxtStn: '발산역' },
+      { rtNm: '6712', busRouteId: 'R6712', routeType: '4', arrmsg1: '출발대기', arrmsg2: '출발대기', staOrd: '5', nxtStn: '발산역' }],
+    16188: [{ rtNm: '6642', busRouteId: 'R6642', routeType: '4', arrmsg1: '곧 도착', arrmsg2: '16분후[7번째 전]', staOrd: '40', nxtStn: '공항시장역' }],
+    16412: [{ rtNm: '6712', busRouteId: 'R6712', routeType: '4', arrmsg1: '4분후[2번째 전]', arrmsg2: '12분후[5번째 전]', staOrd: '9', nxtStn: '가양역' }],
+  },
+  route: { R6642: ['개화역', '방화동', '공항시장', '신방화역', '마곡역', '서울식물원', '마곡엠밸리', '마곡나루역', '양천향교역', '가양역'].map((n, i) => ({ seq: String(i + 1 + 15), stationNm: n, arsId: n === '마곡나루역' ? '16187' : '1' + i })) },
+  pos: { R6642: [{ sectOrd: '22', plainNo: '서울74사1234', busType: '1' }, { sectOrd: '17', plainNo: '서울74사5678', busType: '0' }] },
+};
+const gg = {
+  around: [{ stationId: '228000710', stationName: '기흥역', mobileNo: ' 57211', distance: '80', x: '127.1158', y: '37.2750', regionName: '용인' }],
+  arrival: { 228000710: [{ routeId: '200000115', routeName: 5005, routeTypeCd: 11, predictTime1: 4, locationNo1: 2, lowPlate1: 0, crowded1: 3, remainSeatCnt1: 12, predictTime2: 21, locationNo2: 9, staOrder: 14, routeDestName: '서울역' },
+    { routeId: '241', routeName: '10', routeTypeCd: 13, predictTime1: '', locationNo1: '', staOrder: 3 }] },
+  route: { 200000115: Array.from({ length: 20 }, (_, i) => ({ stationSeq: i + 1, stationName: i === 13 ? '기흥역' : '정류장' + (i + 1), stationId: i === 13 ? '228000710' : 'x' + i })) },
+  loc: { 200000115: [{ stationSeq: 12, plateNo: '경기70바1234', lowPlate: 0, crowded: 2 }] },
+};
+const tago = {
+  near: [{ citycode: 21, nodeid: 'BSB1', nodenm: '서면역', nodeno: '05711', gpslati: 35.1578, gpslong: 129.0598 }],
+  arr: { BSB1: [{ routeid: 'BS10', routeno: '10', routetp: '일반버스', arrprevstationcnt: 3, arrtime: 300, vehicletp: '저상버스' },
+    { routeid: 'BS10', routeno: '10', routetp: '일반버스', arrprevstationcnt: 8, arrtime: 900 }] },
+};
+
+function mk({ subOn = true, busKey = true, unreg = [] } = {}) {
+  const props = { APP_TOKEN: 'tok', ...(subOn ? { SEOUL_SUBWAY_KEY: 'k' } : {}), ...(busKey ? { DATA_GO_KR_KEY: 'k' } : {}) };
+  const res = (o) => ({ getContentText: () => typeof o === 'string' ? o : JSON.stringify(o), getResponseCode: () => 200 });
+  const xmlErr = '<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>';
+  const seoul = list => ({ msgHeader: { headerCd: list.length ? '0' : '4', headerMsg: 'ok' }, msgBody: { itemList: list } });
+  const ggw = (k, list) => ({ response: { msgHeader: { resultCode: list.length ? 0 : 4 }, msgBody: { [k]: list } } });
+  const tg = list => ({ response: { header: { resultCode: '00' }, body: { items: list.length ? { item: list } : '' } } });
+  const fetch = url => {
+    const u = new URL(url), q = u.searchParams, p = u.pathname;
+    if (unreg.some(x => p.includes(x))) return res(xmlErr);
+    if (/swopenapi/.test(url)) return res({ errorMessage: { code: 'INFO-000' }, realtimeArrivalList: SUB[decodeURIComponent(p.split('/').pop())] || [] });
+    if (/getStationByPos/.test(p)) return res(seoul(seoulBus.byPos));
+    if (/getStationByUid/.test(p)) return res(seoul(seoulBus.uid[q.get('arsId')] || []));
+    if (/getStaionByRoute/.test(p)) return res(seoul(seoulBus.route[q.get('busRouteId')] || []));
+    if (/getBusPosByRtid/.test(p)) return res(seoul(seoulBus.pos[q.get('busRouteId')] || []));
+    if (/getBusStationAroundListv2/.test(p)) return res(ggw('busStationAroundList', gg.around));
+    if (/getBusArrivalListv2/.test(p)) return res(ggw('busArrivalList', gg.arrival[q.get('stationId')] || []));
+    if (/getBusRouteStationListv2/.test(p)) return res(ggw('busRouteStationList', gg.route[q.get('routeId')] || []));
+    if (/getBusLocationListv2/.test(p)) return res(ggw('busLocationList', gg.loc[q.get('routeId')] || []));
+    if (/getCrdntPrxmtSttnList/.test(p)) return res(tg(tago.near));
+    if (/getSttnAcctoArvlPrearngeInfoList/.test(p)) return res(tg(tago.arr[q.get('nodeId')] || []));
+    if (/getRouteAcctoThrghSttnList/.test(p)) return res(tg([{ nodeord: 1, nodenm: '서면역', nodeid: 'BSB1' }]));
+    if (/getRouteAcctoBusLcList/.test(p)) return res(tg([]));
+    if (/SubwayInfo/.test(p)) return res(tg([]));
+    return res(xmlErr);
+  };
+  const sandbox = {
+    Utilities: { formatDate: () => '08:12:30', base64EncodeWebSafe: b => Buffer.from(b).toString('base64url'), computeDigest: (a, s) => [...crypto.createHash('md5').update(s).digest()], DigestAlgorithm: { MD5: 'md5' } },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
+    CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
+    UrlFetchApp: { fetch, fetchAll: reqs => reqs.map(r => fetch(r.url)) },
+    CalendarApp: {}, Logger: { log() {} }, ScriptApp: {}, ContentService: {}, HtmlService: {},
+  };
+  const names = Object.keys(sandbox);
+  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_ };')(...names.map(k => sandbox[k]));
+}
+
+test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 버스 도착', () => {
+  const s = mk(), d = s.near_({ lat: 37.5668, lon: 126.8273, r: 1000 });
+  assert.equal(d.err, undefined);
+  const mg = d.subway.find(x => x.name === '마곡나루'); assert.ok(mg, '마곡나루가 있어야');
+  const l9 = mg.lines.find(l => l.n === '9호선'); assert.deepEqual(l9.st, ['김포공항', '공항시장', '신방화', '마곡나루', '양천향교', '가양', '증미']);
+  assert.deepEqual(l9.ends, ['개화', '중앙보훈병원']);
+  assert.ok(l9.tr.some(t => t.x === 0 && t.lbl === '진입'), '진입 열차는 가운데');
+  assert.ok(l9.tr.some(t => t.x === -0.5 && t.goR), '전역 출발은 반 칸 앞, 오른쪽으로');
+  assert.ok(l9.tr.some(t => t.exp), '급행 표시');
+  assert.equal(l9.dirs[0].dir, '개화'); assert.equal(l9.dirs[0].arr[0].lbl, '진입');
+  const ap = mg.lines.find(l => l.n === '공항철도'); assert.equal(ap.dirs[0].arr[0].lbl, '4분');
+  assert.equal(d.src, 'seoul'); assert.equal(d.bus[0].ars, '16187'); assert.equal(d.bus[0].dir, '발산역 방면');
+  const b = d.bus[0].arr[0]; assert.equal(b.no, '6642'); assert.equal(b.min, 2); assert.equal(b.left, 1); assert.equal(b.next, 13); assert.equal(b.type, '지선'); assert.ok(b.low);
+  assert.ok(d.bus[0].arr[d.bus[0].arr.length - 1].off, '출발대기는 맨 아래');
+  assert.equal(d.bus[1].arr[0].min, 1, '곧 도착 = 1분');
+  if (process.env.NB_DUMP) fs.writeFileSync(process.env.NB_DUMP, JSON.stringify(d, null, 1));
+});
+test('2호선 순환: 내선·외선', () => {
+  const s = mk(); const st = s.nbStations_(37.5547, 126.9707, 300).map(x => x.name); assert.ok(st.includes('서울'), '서울역 좌표');
+});
+test('기흥 근처: 경기 버스 (좌석·혼잡·도착 정보 없음)', () => {
+  const s = mk(), d = s.near_({ lat: 37.2752, lon: 127.1159, r: 700 });
+  assert.equal(d.src, 'gg'); const a = d.bus[0].arr[0];
+  assert.deepEqual([a.no, a.min, a.left, a.next, a.type, a.crowd, a.seat], ['5005', 4, 2, 21, '직행', '혼잡', 12]);
+  assert.ok(d.bus[0].arr[1].off); assert.equal(d.bus[0].dir, undefined);
+  const g = d.subway.find(x => x.name === '기흥'); assert.equal(g.lines[0].n, '수인분당선');
+  const R = s.nbRoute_({ src: 'gg', rid: '200000115', stop: '228000710', ord: 14 });
+  assert.equal(R.stops[R.me], '기흥역'); assert.equal(R.buses[0].at, R.me - 2);
+});
+test('부산: TAGO 버스, 지하철은 시간표', () => {
+  const s = mk(), d = s.near_({ lat: 35.1578, lon: 129.0598, r: 500 });
+  assert.equal(d.src, 'tago'); assert.equal(d.bus[0].arr[0].min, 5); assert.equal(d.bus[0].arr[0].next, 15);
+  const sm = d.subway.find(x => x.name === '서면'); assert.ok(sm && sm.lines.every(l => l.tt));
+});
+test('서울 노선 상세: 내 정류장·버스 자리', () => {
+  const s = mk(), R = s.nbRoute_({ src: 'seoul', rid: 'R6642', stop: '16187', ord: 23 });
+  assert.equal(R.stops[R.me], '마곡나루역'); assert.deepEqual(R.buses.map(b => R.stops[b.at]), ['마곡엠밸리', '방화동']);
+});
+test('활용신청 안 된 API 는 점검에 이름이 나온다', () => {
+  const s = mk({ unreg: ['buspos', 'buslocationservice'] }), D = s.nbDiag_();
+  const bad = D.filter(x => !x.ok).map(x => x.name);
+  assert.ok(bad.includes('서울 버스 · 버스위치')); assert.ok(bad.includes('경기 버스 · 버스위치'));
+  assert.ok(D.find(x => x.name === '서울 버스 · 도착정보').ok);
+});
+test('키가 없으면 오류 대신 안내', () => {
+  const s = mk({ subOn: false, busKey: false }), d = s.near_({ lat: 37.5668, lon: 126.8273 });
+  assert.ok(d.subway[0].nokey); assert.ok(Array.isArray(d.bus));
+  assert.equal(s.handle_({ action: 'near', token: 'x' }).code, 'auth');
+});

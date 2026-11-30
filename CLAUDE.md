@@ -108,6 +108,15 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
    `with`: 내 줄의 `(동행: …)` 또는 남의 줄의 `서의성 이사 신청서 동행`. `src`: 출장 / 동행(내 줄에만 있는 사람) / 일정(출장지 회의·종일 일정 참석자, 괄호 안 이름 포함).
    항목: `{n, team, rank, place, from, to, purpose, with, src}`. `load` 의 `history` 는 지금·다가오는 출장 모두 + 지난 출장.
 
+### 내 주변 실시간 앱 (`near`·`route`·`nbdiag`, Code.gs 끝 '내 주변 실시간' 묶음)
+
+별도 앱 https://friese8807.github.io/nearby/ 이 **이 서버·같은 연결 암호**를 쓴다(키를 다시 넣지 않게). 테스트: `tests/nearby.test.cjs`(가짜 서울·경기·TAGO 응답).
+- `near {lat, lon, r}`: 지하철 = `FAST_DATA_.S` 좌표로 가까운 역 4곳 → 서울 실시간 도착(`nbSeoulArr_`, 전 노선) → 노선마다 `nbLine_`: 기준역 양쪽 3역 `st`·열차 자리 `tr {x, lbl, exp, goR}`·방면별 `dirs`(노선 순서표 `NB_LINES_`, 2호선은 순환·내선/외선). 수도권 밖(부산 등)은 TAGO 시간표(`nbTT_`, `tt: true`).
+  버스 = 위치로 고름: 서울 안 → 서울시(ws.bus.go.kr 정류소 getStationByPos·도착 getStationByUid), 경기 → 경기도 v2(apis.data.go.kr/6410000), 그 밖 → TAGO. 정류장 6곳, 노선별 `{no, type, min, left, next, pos[], low, crowd, seat, off}`.
+- `route {src, rid, stop, ord, name, city}`: 노선 정류장 + 지금 버스 자리 (내 정류장 앞 12·뒤 4개만).
+- `nbdiag`: 지역마다 정류소→도착→노선→버스위치를 실제로 불러 ✓/✗ — 공공데이터 활용신청이 빠진 API 를 찾을 때. 앱 설정의 '공공데이터 연결 점검'.
+- 키: `SEOUL_SUBWAY_KEY`(지하철 실시간), `DATA_GO_KR_KEY`(버스·시간표 — 서울 버스도 data.go.kr 키). 공공데이터 오류는 XML 로 와서 `nbFetch_` 가 이유 글을 꺼낸다.
+
 ### 빠른환승 칸 (`parseSubway_` → `fastFill_`)
 
 지하철 구간에 칸이 없으면 ① **내 칸 정보**(`learnFast_`: 업무할일의 지하철 일정 제목·설명에서 모은 `출발>도착` → 칸·노선·걸리는 시간·환승 도보,
