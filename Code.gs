@@ -1348,6 +1348,32 @@ function nbDiag_() {
     if (R.stops) add(z[0] + ' · 버스위치', !R.err, R.err || R.buses.length + '대');
   });
   var tt = ttApi_('GetKwrdFndSubwaySttnList', { subwayStationName: '서면' }); add('TAGO 지하철 시간표', !!(tt && tt.length), tt ? tt.length + '곳' : '응답 없음');
+  nbProbe_().forEach(function (x) { out.push(x); });
+  return out;
+}
+/* 새로 신청한 API 를 한 번씩 불러 실제 응답 칸 이름을 본다 (기능을 만들기 전 확인용 — 결과 화면을 Claude 에게 보내면 됨) */
+function nbProbe_() {
+  var k = nbKey_(), P = PropertiesService.getScriptProperties(), d = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd');
+  var T = [
+    ['열차정보 · 도시 코드', nbQ_('https://apis.data.go.kr/1613000/TrainInfo/GetCtyCodeList?serviceKey=' + k, { _type: 'json' })],
+    ['열차정보 · 서울→부산 오늘', nbQ_('https://apis.data.go.kr/1613000/TrainInfo/GetStrtpntAlocFndTrainInfo?serviceKey=' + k, { depPlaceId: 'NAT010000', arrPlaceId: 'NAT014445', depPlandTime: d, numOfRows: 3, pageNo: 1, _type: 'json' })],
+    ['초정밀버스 · 노선(type)', nbQ_('https://apis.data.go.kr/B551982/rte/mst_info?serviceKey=' + k, { pageNo: 1, numOfRows: 2, type: 'json' })],
+    ['초정밀버스 · 위치(type)', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 2, type: 'json' })],
+    ['초정밀버스 · 위치(_type)', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 2, _type: 'json' })],
+    ['주차장 표준데이터', nbQ_('http://api.data.go.kr/openapi/tn_pubr_prkplce_info_api?serviceKey=' + k, { pageNo: 1, numOfRows: 2, type: 'json' })],
+  ];
+  var bike = P.getProperty('SEOUL_BIKE_KEY');
+  if (bike) T.push(['따릉이 대여소', 'http://openapi.seoul.go.kr:8088/' + encodeURIComponent(bike) + '/json/bikeList/1/2/']);
+  var R = nbFetch_(T.map(function (t) { return t[1]; }), 0);
+  var out = T.map(function (t, i) {
+    var o = R[i]; if (!o || o.err) return { name: '확인 · ' + t[0], ok: false, msg: nbErrKo_(o ? o.err : '응답 없음') };
+    var j = o.j, sr = j.OpenAPI_ServiceResponse; if (sr) return { name: '확인 · ' + t[0], ok: false, msg: nbErrKo_((sr.cmmMsgHeader || sr).returnAuthMsg || '인증 오류') };
+    var s = JSON.stringify(j), code = (s.match(/"(?:resultCode|CODE)"\s*:\s*"?([\w-]+)/) || [])[1] || '', msg = (s.match(/"(?:resultMsg|MESSAGE)"\s*:\s*"([^"]*)/) || [])[1] || '';
+    var item = (s.match(/"(?:item|row)"\s*:\s*\[?\s*(\{[^{}]*\})/) || [])[1] || '';
+    var keys = item ? Object.keys(JSON.parse(item)).join(',') : '';
+    return { name: '확인 · ' + t[0], ok: !!item, msg: (code ? code + ' ' : '') + msg + (keys ? ' · 칸: ' + keys : ' · ' + s.slice(0, 120)) };
+  });
+  if (!bike) out.push({ name: '확인 · 따릉이 대여소', ok: false, msg: '스크립트 속성 SEOUL_BIKE_KEY 없음' });
   return out;
 }
 
