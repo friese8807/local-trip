@@ -1089,8 +1089,10 @@ function nbHash_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDige
 function nbArr_(x) { return x == null || x === '' ? [] : [].concat(x); }
 /* 공공데이터 JSON 껍데기 세 가지: TAGO {response:{header,body:{items:{item}}}} · 경기 v2 {response:{msgHeader,msgBody}} · 서울 {msgHeader,msgBody:{itemList}} */
 function nbBody_(o, key) {
-  if (!o || o.err) return { err: o ? o.err : '응답 없음' };
-  var j = o.j, r = j.response || j;
+  if (!o || o.err) return { err: nbErrKo_(o ? o.err : '응답 없음') };
+  var j = o.j, sr = j.OpenAPI_ServiceResponse || (j.response && j.response.OpenAPI_ServiceResponse);
+  if (sr) { var h = sr.cmmMsgHeader || sr; return { err: nbErrKo_(h.returnAuthMsg || h.errMsg || h.returnReasonCode || '인증 오류') }; }   // 키·활용신청 오류는 JSON 이어도 이 껍데기로 옴
+  var r = j.response || j;
   if (r.header && r.header.resultCode && r.header.resultCode !== '00') return { err: r.header.resultMsg || r.header.resultCode };
   if (r.msgHeader) {
     var cd = String(r.msgHeader.resultCode != null ? r.msgHeader.resultCode : r.msgHeader.headerCd);
@@ -1099,7 +1101,16 @@ function nbBody_(o, key) {
     var b = r.msgBody || {}; return { list: nbArr_(key ? b[key] : b.itemList) };
   }
   if (r.body) return { list: nbArr_((r.body.items || {}).item) };
-  return { err: '알 수 없는 응답' };
+  return { err: '알 수 없는 응답 (' + Object.keys(j).slice(0, 3).join(',') + ')' };
+}
+/* 공공데이터 오류 글을 쉬운 말로 */
+function nbErrKo_(m) {
+  m = String(m || '');
+  if (/NOT_REGISTERED|등록되지 않은|unregistered/i.test(m)) return '활용신청이 안 된 API예요 (승인 직후면 1시간쯤 뒤 됨)';
+  if (/LIMITED_NUMBER|요청.*초과/i.test(m)) return '오늘 쓸 수 있는 횟수를 넘었어요';
+  if (/DEADLINE|기간.*만료/i.test(m)) return '활용 기간이 끝났어요';
+  if (/INVALID_REQUEST_PARAMETER|필수/i.test(m)) return '요청 값이 잘못됐어요: ' + m;
+  return m.replace(/serviceKey=[^&\s]+/g, 'serviceKey=…');
 }
 
 /* ── 지하철 ── */
@@ -1260,7 +1271,7 @@ function nbBus_(lat, lon, r) {
   var F = { seoul: [nbStopsSeoul_, nbArrSeoul_], gg: [nbStopsGG_, nbArrGG_], tago: [nbStopsTago_, nbArrTago_] }, errs = [];
   for (var i = 0; i < order.length; i++) {
     var S = F[order[i]][0](lat, lon, r);
-    if (S.err) { errs.push(order[i] + ': ' + S.err); continue; }
+    if (S.err) { errs.push({ seoul: '서울 정류소정보', gg: '경기도 정류소 조회', tago: 'TAGO 버스정류소정보' }[order[i]] + ' — ' + S.err); continue; }
     if (!S.list.length) continue;
     var stops = S.list.sort(function (a, b) { return a.dist - b.dist; }).slice(0, 6);
     F[order[i]][1](stops);

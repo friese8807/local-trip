@@ -59,7 +59,7 @@ const tago = {
     { routeid: 'BS10', routeno: '10', routetp: '일반버스', arrprevstationcnt: 8, arrtime: 900 }] },
 };
 
-function mk({ subOn = true, busKey = true, unreg = [] } = {}) {
+function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false } = {}) {
   const props = { APP_TOKEN: 'tok', ...(subOn ? { SEOUL_SUBWAY_KEY: 'k' } : {}), ...(busKey ? { DATA_GO_KR_KEY: 'k' } : {}) };
   const res = (o) => ({ getContentText: () => typeof o === 'string' ? o : JSON.stringify(o), getResponseCode: () => 200 });
   const xmlErr = '<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>';
@@ -68,7 +68,7 @@ function mk({ subOn = true, busKey = true, unreg = [] } = {}) {
   const tg = list => ({ response: { header: { resultCode: '00' }, body: { items: list.length ? { item: list } : '' } } });
   const fetch = url => {
     const u = new URL(url), q = u.searchParams, p = u.pathname;
-    if (unreg.some(x => p.includes(x))) return res(xmlErr);
+    if (unreg.some(x => p.includes(x))) return res(jsonErr ? { OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: 'SERVICE ERROR', returnAuthMsg: 'SERVICE_KEY_IS_NOT_REGISTERED_ERROR', returnReasonCode: '30' } } } : xmlErr);
     if (/swopenapi/.test(url)) return res({ errorMessage: { code: 'INFO-000' }, realtimeArrivalList: SUB[decodeURIComponent(p.split('/').pop())] || [] });
     if (/getStationByPos/.test(p)) return res(seoul(seoulBus.byPos));
     if (/getStationByUid/.test(p)) return res(seoul(seoulBus.uid[q.get('arsId')] || []));
@@ -143,6 +143,10 @@ test('활용신청 안 된 API 는 점검에 이름이 나온다', () => {
   const bad = D.filter(x => !x.ok).map(x => x.name);
   assert.ok(bad.includes('서울 버스 · 버스위치')); assert.ok(bad.includes('경기 버스 · 버스위치'));
   assert.ok(D.find(x => x.name === '서울 버스 · 도착정보').ok);
+});
+test('인증 오류 JSON(OpenAPI_ServiceResponse)도 이유를 알려 준다', () => {
+  const s = mk({ unreg: ['getStationByPos', 'getBusStationAroundListv2', 'getCrdntPrxmtSttnList'], jsonErr: true }), d = s.near_({ lat: 37.5668, lon: 126.8273 });
+  assert.match(d.err, /활용신청이 안 된 API/); assert.doesNotMatch(d.err, /알 수 없는/);
 });
 test('키가 없으면 오류 대신 안내', () => {
   const s = mk({ subOn: false, busKey: false }), d = s.near_({ lat: 37.5668, lon: 126.8273 });
