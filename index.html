@@ -873,7 +873,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1795954009';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1796011856';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -964,10 +964,9 @@ const DEMO = {
     project: 'SI-26-377-C 2026년도 해양수산정보 공동활용체계 구축',
     days: {
       '2026-12-03': [
-        { k: 'move', m: 'sub', s: '07:30', e: '07:34', from: '기흥', to: '구성', line: '수인분당선', tags: ['빠른환승 2-1'], approx: true },
+        { k: 'move', m: 'sub', s: '07:30', e: '07:34', from: '기흥', to: '구성', line: '수인분당선', tags: ['빠른환승 2-1'] },
         { k: 'move', m: 'gtx', s: '07:43', e: '07:50', from: '구성', to: '동탄', line: 'GTX-A', tags: ['빠른하차 2-2, 7-2'], walk: 5 },
         { k: 'move', m: 'ktx', s: '08:22', e: '10:52', from: '동탄', to: '부산', line: 'KTX-산천 313', tags: ['3호차 3C'], car: '3', seat: '3C', no: '313', walk: 5 },
-        { k: 'move', m: 'walk', s: '11:00', e: '11:15', from: '부산역', to: '해양수산부', line: '도보', tags: ['약 15분'] },
         { k: 'meet', s: '13:00', e: '14:00', title: '[해빅SI] 감리 최종보고 회의', place: '해양수산부(부산)' },
         { k: 'move', m: 'taxi', s: '14:10', e: '14:35', from: '해양수산부', to: '국립해양조사원', line: '택시', tags: ['약 25분'] },
         { k: 'meet', s: '15:30', e: '16:30', title: '[해양예보방송] 최종보고회', place: '국립해양조사원 2층 예보과' },
@@ -975,8 +974,8 @@ const DEMO = {
       '2026-12-04': [],
       '2026-12-05': [
         { k: 'move', m: 'ktx', s: '08:00', e: '10:22', from: '부산', to: '동탄', line: 'KTX-산천 370', tags: ['5호차 8C', '순방향'], car: '5', seat: '8C', no: '370' },
-        { k: 'move', m: 'gtx', s: '10:40', e: '10:47', from: '동탄', to: '구성', line: 'GTX-A', tags: ['시각 확인 필요'], approx: true, walk: 5 },
-        { k: 'move', m: 'sub', s: '11:02', e: '11:06', from: '구성', to: '기흥', line: '수인분당선', approx: true, walk: 5 },
+        { k: 'move', m: 'gtx', s: '10:33', e: '10:40', from: '동탄', to: '구성', line: 'GTX-A', walk: 5 },
+        { k: 'move', m: 'sub', s: '10:47', e: '10:51', from: '구성', to: '기흥', line: '수인분당선', walk: 5 },
       ],
     },
   },
@@ -1031,27 +1030,53 @@ const ST_PT = { 동탄: '37.19994276094583,127.0957376046916', 수서: '37.48549
   광명: '37.416196233927124,126.88468123606266', 용산: '37.5300763645794,126.964824061815' };
 const kakaoRoute = (sn, sp, en, ep) => `https://m.map.kakao.com/scheme/route?sn=${encodeURIComponent(sn)}&en=${encodeURIComponent(en)}&sp=${sp}&ep=${ep}&by=PUBLICTRANSIT`;
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-/* 기차만 있고 지하철 일정이 없으면 추천 구간을 끼워 넣는다: 가는 날은 기차 25분 전 도착, 오는 날은 내리고 10분 뒤 출발 (5분 단위) */
+/* 기차만 있고 지하철 일정이 없으면 추천 구간을 끼워 넣는다 — 서버가 준 열차 시간표(load 의 sugTT)가 있으면 정확한 열차 시각으로:
+   가는 날은 기차 20분 전까지 닿는 마지막 열차(갈아타는 역도 그 열차에 맞춰 거꾸로), 오는 날은 내리고 7분 뒤 첫 열차부터 이어서.
+   시간표가 없으면 예전처럼 대략(가는 날 기차 25분 전 도착, 오는 날 내리고 10분 뒤, 5분 단위) */
 function withSug(t, day, items) {
   const o = HOME_RT[originOf(t)]; if (!o) return items;
-  const out = items.slice(), home = Object.keys(o.to);
+  const out = items.slice(), home = Object.keys(o.to), TT = S.data?.sugTT?.[day] || {};
+  const tl = (a, b) => (TT[a + '>' + b] || []).map(toMin);
+  const lastBy = (a, b, lim) => tl(a, b).filter(m => m <= lim).pop(), firstFrom = (a, b, min) => tl(a, b).find(m => m >= min);
+  const mk = (l, link) => ({ k: 'move', m: /GTX/.test(l.line) ? 'gtx' : 'sub', sug: true, link, ...l, approx: !!l.approx, tags: l.tags.filter(Boolean), s: hhmm(l.s), e: hhmm(l.e) });
   const k1 = items.find(x => x.m === 'ktx' && home.includes(x.from));
   if (k1 && !items.some(x => (x.m === 'sub' || x.m === 'gtx') && toMin(x.s) < toMin(k1.s))) {
-    const d = o.to[k1.from], leave = Math.floor((toMin(k1.s) - 25 - d) / 5) * 5, v = o.via?.[k1.from];
-    const link = kakaoRoute(o.st, o.xy, k1.from + '역', ST_PT[k1.from] || ''), tg = '기차 ' + (toMin(k1.s) - leave - d) + '분 전 도착';
-    const legs = v ? [{ s: leave, e: leave + v.a[0], from: o.name, to: v.st, line: v.a[1], tags: [fastTag(o.name, v.st), '갈아타기 ' + v.walk + '분'] },
-        { s: v.bMin ? leave + d - v.bMin : leave + v.a[0] + v.walk, e: leave + d, from: v.st, to: k1.from, line: v.b, tags: [fastTag(v.st, k1.from), tg] }]
-      : [{ s: leave, e: leave + d, from: o.name, to: k1.from, line: '카카오맵 기준 약 ' + d + '분', tags: [tg] }];
-    out.splice(out.indexOf(k1), 0, ...legs.map(l => ({ k: 'move', m: /GTX/.test(l.line) ? 'gtx' : 'sub', sug: true, approx: true, link, ...l, tags: l.tags.filter(Boolean), s: hhmm(l.s), e: hhmm(l.e) })));
+    const d = o.to[k1.from], v = o.via?.[k1.from], ks = toMin(k1.s);
+    const link = kakaoRoute(o.st, o.xy, k1.from + '역', ST_PT[k1.from] || ''), tg = arr => '기차 ' + (ks - arr) + '분 전 도착';
+    let legs;
+    if (v) {
+      const a0 = v.a[0], b2 = v.bMin || d - a0 - v.walk, s2 = lastBy(v.st, k1.from, ks - 20 - b2);
+      if (s2 != null) {
+        const s1 = lastBy(o.name, v.st, s2 - a0 - v.walk), x1 = s1 ?? s2 - a0 - v.walk;
+        legs = [{ s: x1, e: x1 + a0, from: o.name, to: v.st, line: v.a[1], approx: s1 == null, tags: [fastTag(o.name, v.st), '갈아타기 ' + v.walk + '분'] },
+          { s: s2, e: s2 + b2, from: v.st, to: k1.from, line: v.b, tags: [fastTag(v.st, k1.from), tg(s2 + b2)] }];
+      } else {
+        const leave = Math.floor((ks - 25 - d) / 5) * 5;
+        legs = [{ s: leave, e: leave + a0, from: o.name, to: v.st, line: v.a[1], approx: true, tags: [fastTag(o.name, v.st), '갈아타기 ' + v.walk + '분'] },
+          { s: leave + d - b2, e: leave + d, from: v.st, to: k1.from, line: v.b, approx: true, tags: [fastTag(v.st, k1.from), tg(leave + d)] }];
+      }
+    } else {
+      const s1 = lastBy(o.name, k1.from, ks - 20 - d), leave = s1 ?? Math.floor((ks - 25 - d) / 5) * 5;
+      legs = [{ s: leave, e: leave + d, from: o.name, to: k1.from, line: '카카오맵 기준 약 ' + d + '분', approx: s1 == null, tags: [tg(leave + d)] }];
+    }
+    out.splice(out.indexOf(k1), 0, ...legs.map(l => mk(l, link)));
   }
   const k2 = items.slice().reverse().find(x => x.m === 'ktx' && home.includes(x.to));
   if (k2 && !items.some(x => (x.m === 'sub' || x.m === 'gtx') && toMin(x.s) > toMin(k2.s))) {
-    const d = o.to[k2.to], leave = Math.ceil((toMin(k2.e) + 10) / 5) * 5, v = o.via?.[k2.to];
-    const link = kakaoRoute(k2.to + '역', ST_PT[k2.to] || '', o.st, o.xy), tg = '내리고 ' + (leave - toMin(k2.e)) + '분 뒤';
-    const legs = v ? [{ s: leave, e: v.bMin ? leave + v.bMin : leave + d - v.a[0] - v.walk, from: k2.to, to: v.st, line: v.b, tags: [fastTag(k2.to, v.st), tg] },
-        { s: leave + d - v.a[0], e: leave + d, from: v.st, to: o.name, line: v.a[1], tags: [fastTag(v.st, o.name), '갈아타기 ' + v.walk + '분'] }]
-      : [{ s: leave, e: leave + d, from: k2.to, to: o.name, line: '카카오맵 기준 약 ' + d + '분', tags: [tg] }];
-    out.splice(out.indexOf(k2) + 1, 0, ...legs.map(l => ({ k: 'move', m: /GTX/.test(l.line) ? 'gtx' : 'sub', sug: true, approx: true, link, ...l, tags: l.tags.filter(Boolean), s: hhmm(l.s), e: hhmm(l.e) })));
+    const d = o.to[k2.to], v = o.via?.[k2.to], ke = toMin(k2.e);
+    const link = kakaoRoute(k2.to + '역', ST_PT[k2.to] || '', o.st, o.xy), tg = s => '내리고 ' + (s - ke) + '분 뒤';
+    const rough = Math.ceil((ke + 10) / 5) * 5;
+    let legs;
+    if (v) {
+      const a0 = v.a[0], b1 = v.bMin || d - a0 - v.walk, s1 = firstFrom(k2.to, v.st, ke + 7), x1 = s1 ?? rough;
+      const s2 = firstFrom(v.st, o.name, x1 + b1 + v.walk), x2 = s2 ?? x1 + b1 + v.walk;
+      legs = [{ s: x1, e: x1 + b1, from: k2.to, to: v.st, line: v.b, approx: s1 == null, tags: [fastTag(k2.to, v.st), tg(x1)] },
+        { s: x2, e: x2 + a0, from: v.st, to: o.name, line: v.a[1], approx: s1 == null || s2 == null, tags: [fastTag(v.st, o.name), '갈아타기 ' + v.walk + '분'] }];
+    } else {
+      const s1 = firstFrom(k2.to, o.name, ke + 7), x1 = s1 ?? rough;
+      legs = [{ s: x1, e: x1 + d, from: k2.to, to: o.name, line: '카카오맵 기준 약 ' + d + '분', approx: s1 == null, tags: [tg(x1)] }];
+    }
+    out.splice(out.indexOf(k2) + 1, 0, ...legs.map(l => mk(l, link)));
   }
   /* 집 → 기흥역 걸어서 10분: 그날 첫 이동이 기흥역에서 타는 지하철이면 10분 앞에 '집에서 출발'을 넣는다 */
   const w = HOME_WALK[o.name], f = out.find(x => x.k === 'move');

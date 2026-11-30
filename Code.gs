@@ -128,7 +128,7 @@ function load_() {
     var m = monthShift_(today.slice(0, 7), -i);
     months.push({ ym: m, m: (+m.slice(5)) + '월', n: trips.filter(function (t) { return t.from.slice(0, 7) === m; }).length });
   }
-  return { today: today, trip: next, trips: trips.slice(-40), history: history, monthly: months, fast: mine, at: new Date().toISOString() };
+  return { today: today, trip: next, trips: trips.slice(-40), history: history, monthly: months, fast: mine, sugTT: (function () { try { return sugTT_(trips, today); } catch (e) { return null; } })(), at: new Date().toISOString() };
 }
 
 
@@ -194,6 +194,23 @@ function ttFill_(trips, today) {
       });
     });
   });
+}
+
+
+var SUG_LEGS_ = [['기흥', '구성', '수인분당선'], ['구성', '동탄', 'GTX-A'], ['양천향교', '마곡나루', '9호선'], ['마곡나루', '서울', '공항철도']];
+/** 앱 추천 동선(집 → 역, 역 → 집)용 시간표: {날짜: {'A>B': ['HH:MM', …]}} — 출장 첫날은 가는 쪽, 마지막 날은 오는 쪽 */
+function sugTT_(trips, today) {
+  if (!ttKey_()) return null;
+  var last = addDays_(today, 2), out = {};
+  trips.forEach(function (tr) { if (tr.to < today || tr.from > last) return;
+    [[tr.from, 0], [tr.to, 1]].forEach(function (p) { var d = p[0]; if (d < today || d > last) return;
+      var o = out[d] = out[d] || {};
+      SUG_LEGS_.forEach(function (l) { var a = p[1] ? l[1] : l[0], b = p[1] ? l[0] : l[1];
+        if (o[a + '>' + b]) return;
+        var T = ttLeg_({ from: a, to: b, line: l[2] }, d); if (T && T.length) o[a + '>' + b] = T.map(function (t) { return t[0]; }); });
+    });
+  });
+  return out;
 }
 
 
