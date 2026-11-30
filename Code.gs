@@ -62,7 +62,7 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 function handle_(req) {
   try {
     var tok = PropertiesService.getScriptProperties().getProperty('APP_TOKEN');
-    if (req.action === 'ping') return { ok: true, data: { ready: !!tok } };
+    if (req.action === 'ping') return { ok: true, data: req.tt ? { ready: !!tok, tt: ttCheck_() } : { ready: !!tok } };
     if (!tok) return { ok: false, code: 'setup', message: '서버 준비가 아직 안 됐어요. 편집기에서 setup 을 한 번 실행해 주세요.' };
     if (String(req.token || '') !== tok) return { ok: false, code: 'auth', message: '연결 암호가 맞지 않아요. 설정에서 다시 연결해 주세요.' };
     var pr = pushRoute_(req, 'me', ''); if (pr) return { ok: true, data: pr };
@@ -137,6 +137,20 @@ function load_() {
  * 키: 스크립트 속성 DATA_GO_KR_KEY (공공데이터포털 개인 인증키, 'TAGO 지하철정보' 활용신청 — 자동승인). 없으면 BUSAN_SUBWAY_KEY 를 씀(같은 개인 키).
  * 역 ID 는 스크립트 속성에 영구 저장, 하루 시간표는 6시간 캐시. 서이사님: "GTX-A 15:10 출발인데 시간표 가지고 오는 거 아니야?" */
 function ttKey_() { var P = PropertiesService.getScriptProperties(); return P.getProperty('DATA_GO_KR_KEY') || P.getProperty('BUSAN_SUBWAY_KEY') || ''; }
+/** 시간표 키 점검 (ping 에 tt:1): 키가 있는지, 기흥역 검색이 되는지만 — 키 값은 돌려주지 않음, 5분 캐시 */
+function ttCheck_() {
+  var c = CacheService.getScriptCache(), h = c.get('ttcheck'); if (h) return JSON.parse(h);
+  var P = PropertiesService.getScriptProperties(), key = ttKey_(), out = { key: P.getProperty('DATA_GO_KR_KEY') ? 'DATA_GO_KR_KEY' : P.getProperty('BUSAN_SUBWAY_KEY') ? 'BUSAN_SUBWAY_KEY' : '' };
+  if (key) try {
+    var r = UrlFetchApp.fetch('https://apis.data.go.kr/1613000/SubwayInfo/GetKwrdFndSubwaySttnList?serviceKey=' + (key.indexOf('%') >= 0 ? key : encodeURIComponent(key)) + '&_type=json&pageNo=1&numOfRows=20&subwayStationName=' + encodeURIComponent('기흥'), { muteHttpExceptions: true });
+    var txt = r.getContentText(); out.http = r.getResponseCode();
+    try { var j = JSON.parse(txt), hd = (j.response || {}).header || {}, it = (((j.response || {}).body || {}).items || {}).item;
+      out.code = hd.resultCode; out.msg = hd.resultMsg; out.n = it ? [].concat(it).length : 0;
+    } catch (e) { out.msg = String(txt).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120); }
+  } catch (e) { out.err = String(e).slice(0, 120); }
+  try { c.put('ttcheck', JSON.stringify(out), 300); } catch (e) {}
+  return out;
+}
 function ttApi_(op, q) {
   var key = ttKey_(); if (!key) return null;
   var url = 'https://apis.data.go.kr/1613000/SubwayInfo/' + op + '?serviceKey=' + (key.indexOf('%') >= 0 ? key : encodeURIComponent(key)) + '&_type=json&pageNo=1&numOfRows=999';
