@@ -873,7 +873,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1796011856';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1796027984';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1503,6 +1503,7 @@ function renderSet(sc) {
       <div class="fld"><label for="tok">연결 암호</label><input id="tok" placeholder="setup 실행 기록의 20자리" autocapitalize="off" autocomplete="off"></div>
       <button class="btn" type="button" id="connect">연결하기</button></div>`
     : `<div class="card" style="margin-top:12px"><h2>서버 연결됨</h2><p>구글 캘린더('${esc(LS.get('calName', '업무할일'))}' 기차표 · 업무 일정 · 휴가&출장)에서 출장을 찾아요.${S.lastOk ? ' ' + AppKit.hhmm(S.lastOk) + ' 갱신.' : ''}</p>
+      <button class="btn ghost" type="button" data-do="nbopen">내 주변 실시간 앱 연결하기</button>
       <button class="btn ghost" type="button" id="disconnect">연결 끊기</button></div>`}
     <div class="card">
       <div class="sw"><span><b>출발지</b><span>'자동'이면 캘린더의 첫 지하철·기차를 보고 정해요</span></span>${sel('origin', [['auto', '자동'], ['기흥', '기흥 집'], ['마곡', '마곡']], LS.get('origin', 'auto'))}</div>
@@ -1829,6 +1830,11 @@ document.addEventListener('click', async e => {
     await refresh(); if (S.data) { AppKit.toast('서버를 연결했어요'); tabs.go('plan'); } return; }
   if (el.id === 'disconnect') { if (!AppKit.sure(el, '정말 끊을까요?')) return; LS.del('srv'); LS.del('tok'); LS.del('data'); S.data = null; S.sig = ''; S.demo = true; S.tripId = ''; await refresh(); AppKit.toast('연결을 끊었어요. 예시로 보여 드려요'); return tabs.go('set'); }
   const act = el.dataset.do;
+  if (act === 'nbopen') {   // 같은 서버를 쓰는 '내 주변 실시간' 앱에 연결 정보를 넘김: 링크를 복사하고 연다(앱 설정의 서버 주소 칸에 붙여 넣어도 됨)
+    const link = 'https://friese8807.github.io/nearby/#setup=' + btoa(unescape(encodeURIComponent(JSON.stringify({ url: SRV(), token: TOK() })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    try { await navigator.clipboard.writeText(link); AppKit.toast('연결 링크를 복사했어요'); } catch (x) {}
+    window.open(link, '_blank'); return;
+  }
   if (act === 'wgcopy') {   // 로더에 이 폰의 서버 주소·연결 암호를 채워서 복사
     try { const t = WG_LOADER || await (await fetch('widget-loader.txt?t=' + Date.now(), { cache: 'no-store' })).text();   // 미리 받아 둔 것 (아이폰은 누른 직후에만 복사가 됨)
       const code = t.replace('__SRV__', SRV()).replace('__TOK__', TOK());
