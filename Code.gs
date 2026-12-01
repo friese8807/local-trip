@@ -75,6 +75,8 @@ function handle_(req) {
     if (req.action === 'near') return { ok: true, data: near_(req) };
     if (req.action === 'route') return { ok: true, data: nbRoute_(req) };
     if (req.action === 'stlist') return { ok: true, data: nbStList_() };
+    if (req.action === 'place') return { ok: true, data: nbPlace_(req.q) };
+    if (req.action === 'path') return { ok: true, data: nbPath_(req) };
     if (req.action === 'xfer') return { ok: true, data: nbXfer_(String(req.st || '')) };
     if (req.action === 'nbdiag') return { ok: true, data: nbDiag_() };
     return { ok: false, code: 'bad', message: '모르는 요청이에요' };
@@ -1406,6 +1408,52 @@ function nbStList_() {
     out.push([nm, reg].concat(S[k].slice(2).map(function (i) { return nbLineName_(LN[i]); }))); });
   return out;
 }
+/* ── 목적지 길 안내 (서울특별시_대중교통환승경로 조회 서비스, data.go.kr 15000414 — ws.bus.go.kr/api/rest/pathinfo, 같은 공공데이터 키) ──
+ *  place {q}: 역(FAST_DATA_) + 서울시 장소 검색(getLocationInfo) → [{name, lat, lon, kind}]
+ *  path {lat, lon, x, y, name}: 지하철+버스 경로(getPathInfoByBusNSubList) 3개, 경로마다 첫 탈것의 실시간 도착 */
+var NB_PATH_ = 'http://ws.bus.go.kr/api/rest/pathinfo/';
+function nbPlace_(q) {
+  q = String(q || '').trim(); if (!q) return { list: [] };
+  var nm = nbNm_(q), out = [], S = FAST_DATA_.S;
+  Object.keys(S).forEach(function (k) { var n = k.split('|').pop(); if (n.indexOf(nm) >= 0 && out.length < 6) out.push({ name: n + '역', lat: S[k][0], lon: S[k][1], kind: 'st', reg: k.indexOf('|') > 0 ? k.split('|')[0] : '수도권' }); });
+  var b = nbBody_(nbFetch_([nbQ_(NB_PATH_ + 'getLocationInfo?serviceKey=' + nbKey_(), { stSrch: q, resultType: 'json' })], 3600)[0]);
+  if (!b.err) b.list.slice(0, 15).forEach(function (x) { var la = +x.gpsY, lo = +x.gpsX; if (la && lo && !out.some(function (o) { return o.name === x.poiNm; })) out.push({ name: String(x.poiNm), lat: la, lon: lo, kind: 'poi' }); });
+  return { list: out, err: b.err && !out.length ? b.err : undefined };
+}
+var NB_SUBNM_ = /호선|선$|철도|GTX|경전철|신분당|분당|중앙|경춘|경강|서해|우이|신림|김포|에버라인|의정부/;
+function nbPath_(q) {
+  var b = nbBody_(nbFetch_([nbQ_(NB_PATH_ + 'getPathInfoByBusNSubList?serviceKey=' + nbKey_(), { startX: q.lon, startY: q.lat, endX: q.x, endY: q.y, resultType: 'json' })], 60)[0]);
+  if (b.err) return { err: b.err, paths: [] };
+  var paths = b.list.slice(0, 3).map(function (it) {
+    var legs = nbArr_(it.pathList).map(function (l) {
+      var no = String(l.routeNm || ''), sub = NB_SUBNM_.test(no) && !/^\d+$/.test(no);
+      return { kind: sub ? 'sub' : 'bus', no: no, rid: String(l.routeId || ''), from: String(l.fname || ''), to: String(l.tname || ''), fid: String(l.fid || ''),
+        fx: +l.fx, fy: +l.fy, tx: +l.tx, ty: +l.ty };
+    });
+    return { time: +it.time || 0, dist: +it.distance || 0, legs: legs };
+  });
+  paths.forEach(function (p) { var l = p.legs[0]; if (!l) return; try { p.live = l.kind === 'sub' ? nbLiveSub_(l) : nbLiveBus_(l); } catch (e) {} });
+  return { paths: paths, at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss') };
+}
+/* 첫 지하철: 탈 역 실시간 도착 중 그 노선·가는 쪽(내릴 역 방향) 열차 */
+function nbLiveSub_(l) {
+  var st = nbNm_(l.from), to = nbNm_(l.to), A = nbSeoulArr_(st);
+  var L = NB_LINES_.filter(function (L) { return L.st.indexOf(st) >= 0 && L.st.indexOf(to) >= 0 && (l.no.indexOf(L.n.replace(/선$/, '')) >= 0 || L.n.indexOf(l.no.replace(/선$/, '')) >= 0); })[0]
+    || NB_LINES_.filter(function (L) { return L.st.indexOf(st) >= 0 && L.st.indexOf(to) >= 0; })[0];
+  if (!L) return { list: A.list.slice(0, 2).map(nbTrain_), at: A.at };
+  var bi = L.st.indexOf(st), ti = L.st.indexOf(to), dn = ti > bi ? 1 : -1;
+  var mine = A.list.filter(function (a) { if (a.sid && a.sid !== L.sid) return false; var t = L.st.indexOf(nbNm_(a.line.split(/\s*-\s*/)[0].replace(/행$/, '').replace(/\s*\(.*$/, '')));
+    return L.loop ? (a.updn === (dn > 0 ? '내선' : '외선')) : t >= 0 ? (t - bi) * dn >= (ti - bi) * dn : true; });
+  return { list: mine.slice(0, 2).map(nbTrain_), at: A.at, line: L.n };
+}
+/* 첫 버스: 탈 정류장(좌표로 찾음)의 그 노선 도착 */
+function nbLiveBus_(l) {
+  var S = nbStopsSeoul_(l.fy, l.fx, 120); if (S.err || !S.list.length) return null;
+  var st = S.list.filter(function (x) { return nbNm_(x.name) === nbNm_(l.from); })[0] || S.list.sort(function (a, b) { return a.dist - b.dist; })[0];
+  var one = [st]; nbArrSeoul_(one);
+  var a = (one[0].arr || []).filter(function (x) { return x.no === l.no || x.rid === l.rid; })[0];
+  return a ? { bus: { no: a.no, type: a.type, min: a.min, left: a.left, next: a.next, off: a.off, low: a.low }, stop: st.name, ars: st.ars, at: one[0].at } : { stop: st.name, none: true };
+}
 function near_(q) {
   var lat = +q.lat, lon = +q.lon, r = Math.max(200, Math.min(+q.r || 700, 1500));
   if (q.st) {   // 위젯 매개변수로 고정한 역: 그 역 좌표 기준 (수도권 먼저, 없으면 다른 지역 같은 이름)
@@ -1449,6 +1497,8 @@ function nbDiag_() {
 function nbProbe_() {
   var k = nbKey_(), P = PropertiesService.getScriptProperties(), d = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd');
   var T = [
+    ['길 안내 · 장소 검색', nbQ_('http://ws.bus.go.kr/api/rest/pathinfo/getLocationInfo?serviceKey=' + k, { stSrch: '서울역', resultType: 'json' })],
+    ['길 안내 · 마곡나루→서울역', nbQ_('http://ws.bus.go.kr/api/rest/pathinfo/getPathInfoByBusNSubList?serviceKey=' + k, { startX: 126.8273, startY: 37.5668, endX: 126.9707, endY: 37.5547, resultType: 'json' })],
     ['주차장 표준데이터', nbQ_('http://api.data.go.kr/openapi/tn_pubr_prkplce_info_api?serviceKey=' + k, { pageNo: 1, numOfRows: 2, type: 'json' })],
   ];
   var bike = P.getProperty('SEOUL_BIKE_KEY');
@@ -1458,7 +1508,7 @@ function nbProbe_() {
     var o = R[i]; if (!o || o.err) return { name: '확인 · ' + t[0], ok: false, msg: nbErrKo_(o ? o.err : '응답 없음') };
     var j = o.j, sr = j.OpenAPI_ServiceResponse; if (sr) return { name: '확인 · ' + t[0], ok: false, msg: nbErrKo_((sr.cmmMsgHeader || sr).returnAuthMsg || '인증 오류') };
     var s = JSON.stringify(j), code = (s.match(/"(?:resultCode|CODE)"\s*:\s*"?([\w-]+)/) || [])[1] || '', msg = (s.match(/"(?:resultMsg|MESSAGE)"\s*:\s*"([^"]*)/) || [])[1] || '';
-    var item = (s.match(/"(?:item|row)"\s*:\s*\[?\s*(\{[^{}]*\})/) || [])[1] || '';
+    var item = (s.match(/"(?:pathList|item|row|itemList)"\s*:\s*\[?\s*(\{[^{}]*\})/) || [])[1] || '';   // 서울 길 안내는 itemList·pathList
     var keys = item ? Object.keys(JSON.parse(item)).join(',') : '';
     return { name: '확인 · ' + t[0], ok: !!item, msg: (code ? code + ' ' : '') + msg + (keys ? ' · 칸: ' + keys : ' · ' + s.slice(0, 120)) };
   });

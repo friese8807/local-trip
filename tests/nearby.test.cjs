@@ -71,6 +71,10 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     const u = new URL(url), q = u.searchParams, p = u.pathname;
     if (unreg.some(x => p.includes(x))) return res(jsonErr ? { OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: 'SERVICE ERROR', returnAuthMsg: 'SERVICE_KEY_IS_NOT_REGISTERED_ERROR', returnReasonCode: '30' } } } : xmlErr);
     if (/swopenapi/.test(url)) return res({ errorMessage: { code: 'INFO-000' }, realtimeArrivalList: SUB[decodeURIComponent(p.split('/').pop())] || [] });
+    if (/getLocationInfo/.test(p)) return res(seoul([{ poiId: '1', poiNm: '해양수산부', gpsX: '129.04', gpsY: '35.11' }, { poiId: '2', poiNm: '서울역', gpsX: '126.9707', gpsY: '37.5547' }]));
+    if (/getPathInfoByBusNSubList/.test(p)) return res(seoul([{ distance: '13000', time: '42', pathList: [
+      { fid: '1', fname: '마곡나루', fx: '126.8273', fy: '37.5668', routeId: 'A', routeNm: '공항철도', tid: '2', tname: '서울역', tx: '126.97', ty: '37.55' }] },
+      { distance: '14000', time: '55', pathList: [{ fid: '115000001', fname: '마곡나루역', fx: '126.8275', fy: '37.5664', routeId: 'R601', routeNm: '601', tname: '서울역', tx: '126.97', ty: '37.55' }] }]));
     if (/getStationByPos/.test(p)) return res(seoul(seoulBus.byPos));
     if (/getStationByUid/.test(p)) return res(seoul(seoulBus.uid[q.get('arsId')] || []));
     if (/getStaionByRoute/.test(p)) return res(seoul(seoulBus.route[q.get('busRouteId')] || []));
@@ -107,7 +111,7 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     CalendarApp: {}, Logger: { log() {} }, ScriptApp: { newTrigger: () => ({ timeBased: () => ({ everyHours: () => ({ create() {} }) }) }) }, ContentService: {}, HtmlService: {},
   };
   const names = Object.keys(sandbox);
-  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_, nbStList_ };')(...names.map(k => sandbox[k]));
+  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_, nbStList_, nbPlace_, nbPath_ };')(...names.map(k => sandbox[k]));
 }
 
 test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 버스 도착', () => {
@@ -145,6 +149,12 @@ test('역 이름 목록 (검색)', () => {
   const s = mk(), L = s.nbStList_(); assert.ok(L.length > 500); const m = L.find(x => x[0] === '마곡나루' && x[1] === '수도권'); assert.ok(m && m.includes('9호선') && m.includes('공항철도'));
   assert.ok(L.some(x => x[0] === '서면' && x[1] === '부산'));
   assert.equal(s.near_({ st: '서면', reg: '부산' }).subway[0].name, '서면');
+});
+test('목적지 검색·길 안내: 장소, 경로, 첫 탈것 실시간', () => {
+  const s = mk(), P = s.nbPlace_('서울'); assert.ok(P.list.some(x => x.kind === 'st' && x.name === '서울역')); assert.ok(P.list.some(x => x.kind === 'poi'));
+  const R = s.nbPath_({ lat: 37.5668, lon: 126.8273, x: 126.9707, y: 37.5547 });
+  assert.equal(R.paths.length, 2); assert.equal(R.paths[0].legs[0].kind, 'sub'); assert.equal(R.paths[1].legs[0].kind, 'bus');
+  assert.equal(R.paths[0].live.list[0].lbl, '4분', '서울역 방면 공항철도'); assert.equal(R.paths[1].live.bus.no, '601');
 });
 test('2호선 순환: 내선·외선', () => {
   const s = mk(); const st = s.nbStations_(37.5547, 126.9707, 300).map(x => x.name); assert.ok(st.includes('서울'), '서울역 좌표');
