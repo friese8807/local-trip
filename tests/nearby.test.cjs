@@ -77,6 +77,7 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
       { distance: '14000', time: '55', pathList: [{ fid: '115000001', fname: '마곡나루역', fx: '126.8275', fy: '37.5664', routeId: 'R601', routeNm: '601', tname: '서울역', tx: '126.97', ty: '37.55' }] }]));
     if (/getStationByPos/.test(p)) return res(seoul(seoulBus.byPos));
     if (/getStationByUid/.test(p)) return res(seoul(seoulBus.uid[q.get('arsId')] || []));
+    if (/getRoutePath/.test(p)) return res(seoul(Array.from({ length: 50 }, (_, i) => ({ no: i, gpsY: String(37.5664 - i * 0.0003), gpsX: String(126.8275 + i * 0.003) }))));
     if (/getStaionByRoute/.test(p)) return res(seoul(seoulBus.route[q.get('busRouteId')] || []));
     if (/getBusPosByRtid/.test(p)) return res(seoul(seoulBus.pos[q.get('busRouteId')] || []));
     if (/getBusStationAroundListv2/.test(p)) return res(ggw('busStationAroundList', gg.around));
@@ -206,4 +207,9 @@ test('즐겨찾기: 멀리 있는 역·정류장도 모두 (기흥에 있어도 
 test('길 안내: 바로 근처면 서울시 길 찾기를 부르지 않고 걸어서', () => {
   const s = mk(), R = s.nbPath_({ lat: 37.2752, lon: 127.1159, x: 127.1162, y: 37.2755 });
   assert.ok(R.here); assert.ok(R.dist < 100); assert.equal(R.paths.length, 0);
+});
+test('길 안내 지도 선: 지하철은 노선의 역을 따라, 버스는 도로 모양을 따라', () => {
+  const s = mk(), R = s.nbPath_({ lat: 37.5668, lon: 126.8273, x: 126.9707, y: 37.5547 });
+  const sub = R.paths[0].legs[0].pts; assert.ok(sub.length >= 4, '마곡나루→서울 공항철도 역들'); assert.deepEqual(sub[0].map(Math.round), [38, 127]);
+  const bus = R.paths[1].legs[0].pts; assert.ok(bus && bus.length > 10, '601 도로 모양'); assert.ok(Math.abs(bus[0][1] - 126.8275) < 0.004);
 });

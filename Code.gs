@@ -1439,7 +1439,33 @@ function nbPath_(q) {
     return { time: +it.time || 0, dist: +it.distance || 0, legs: legs };
   });
   paths.forEach(function (p) { var l = p.legs[0]; if (!l) return; try { p.live = l.kind === 'sub' ? nbLiveSub_(l) : nbLiveBus_(l); } catch (e) {} });
+  paths.forEach(function (p) { p.legs.forEach(function (l) { try { var g = nbLegPts_(l); if (g) l.pts = g; } catch (e) {} }); });   // 지도 선: 노선을 따라
   return { paths: paths, at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss') };
+}
+/* 길 안내 지도 선 (서이사님: '지하철 라인, 도로 라인에 따라'): 지하철 = 노선 순서표(NB_LINES_)의 역 좌표를 차례로,
+ *  서울 버스 = 노선 도로 모양(busRouteInfo/getRoutePath)에서 타는 곳~내리는 곳만. 못 찾으면 null(앱은 곧은 선) */
+function nbLegPts_(l) {
+  if (l.kind === 'sub') {
+    var a = nbNm_(l.from), b = nbNm_(l.to), S = FAST_DATA_.S, best = null;
+    NB_LINES_.forEach(function (L) {
+      var i = L.st.indexOf(a), j = L.st.indexOf(b); if (i < 0 || j < 0) return;
+      var seg = i <= j ? L.st.slice(i, j + 1) : L.st.slice(j, i + 1).reverse();
+      if (L.loop) { var n = L.st.length, k = Math.abs(j - i); if (n - k < k) { seg = []; var dn = j > i ? -1 : 1; for (var x = i; ; x = (x + dn + n) % n) { seg.push(L.st[x]); if (x === j) break; } } }
+      var mine = l.no.indexOf(L.n.replace(/선$/, '')) >= 0 || L.n.indexOf(l.no.replace(/선$/, '')) >= 0;
+      if (!best || (mine && !best.mine) || (mine === best.mine && seg.length < best.seg.length)) best = { seg: seg, mine: mine };
+    });
+    if (!best) return null;
+    var pts = best.seg.map(function (n) { var v = S[n]; return v ? [v[0], v[1]] : null; }).filter(Boolean);
+    return pts.length >= 2 ? pts : null;
+  }
+  if (!l.rid || !(l.fy > 0)) return null;
+  var r = nbBody_(nbFetch_([nbQ_('http://ws.bus.go.kr/api/rest/busRouteInfo/getRoutePath?serviceKey=' + nbKey_(), { busRouteId: l.rid, resultType: 'json' })], 21600)[0]);
+  if (r.err || !r.list.length) return null;
+  var P = r.list.map(function (x) { return [+x.gpsY, +x.gpsX]; }).filter(function (q) { return q[0] > 30; });
+  var near = function (la, lo, from) { var bi = -1, bd = 1e9; for (var i = from; i < P.length; i++) { var d = nbDist_(la, lo, P[i][0], P[i][1]); if (d < bd) { bd = d; bi = i; } } return bd < 400 ? bi : -1; };
+  var fi = near(l.fy, l.fx, 0); if (fi < 0) return null; var ti = near(l.ty, l.tx, fi + 1); if (ti < 0) return null;
+  var seg = P.slice(fi, ti + 1), step = Math.ceil(seg.length / 200), out = seg.filter(function (q, i) { return i % step === 0 || i === seg.length - 1; });
+  return out.map(function (q) { return [Math.round(q[0] * 1e5) / 1e5, Math.round(q[1] * 1e5) / 1e5]; });
 }
 /* 첫 지하철: 탈 역 실시간 도착 중 그 노선·가는 쪽(내릴 역 방향) 열차 */
 function nbLiveSub_(l) {
