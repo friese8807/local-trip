@@ -1410,7 +1410,7 @@ function nbStList_() {
 }
 /* ── 목적지 길 안내 (서울특별시_대중교통환승경로 조회 서비스, data.go.kr 15000414 — ws.bus.go.kr/api/rest/pathinfo, 같은 공공데이터 키) ──
  *  place {q}: 역(FAST_DATA_) + 서울시 장소 검색(getLocationInfo) → [{name, lat, lon, kind}]
- *  path {lat, lon, x, y, name}: 지하철+버스 경로(getPathInfoByBusNSubList) 3개, 경로마다 첫 탈것의 실시간 도착 */
+ *  path {lat, lon, x, y, name}: 지하철+버스 경로(getPathInfoByBusNSub) 3개, 경로마다 첫 탈것의 실시간 도착 */
 var NB_PATH_ = 'http://ws.bus.go.kr/api/rest/pathinfo/';
 function nbPlace_(q) {
   q = String(q || '').trim(); if (!q) return { list: [] };
@@ -1422,7 +1422,7 @@ function nbPlace_(q) {
 }
 var NB_SUBNM_ = /호선|선$|철도|GTX|경전철|신분당|분당|중앙|경춘|경강|서해|우이|신림|김포|에버라인|의정부/;
 function nbPath_(q) {
-  var b = nbBody_(nbFetch_([nbQ_(NB_PATH_ + 'getPathInfoByBusNSubList?serviceKey=' + nbKey_(), { startX: q.lon, startY: q.lat, endX: q.x, endY: q.y, resultType: 'json' })], 60)[0]);
+  var b = nbBody_(nbFetch_([nbQ_(NB_PATH_ + 'getPathInfoByBusNSub?serviceKey=' + nbKey_(), { startX: q.lon, startY: q.lat, endX: q.x, endY: q.y, resultType: 'json' })], 60)[0]);
   if (b.err) return { err: b.err, paths: [] };
   var paths = b.list.slice(0, 3).map(function (it) {
     var legs = nbArr_(it.pathList).map(function (l) {
@@ -1498,7 +1498,7 @@ function nbProbe_() {
   var k = nbKey_(), P = PropertiesService.getScriptProperties(), d = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd');
   var T = [
     ['길 안내 · 장소 검색', nbQ_('http://ws.bus.go.kr/api/rest/pathinfo/getLocationInfo?serviceKey=' + k, { stSrch: '서울역', resultType: 'json' })],
-    ['길 안내 · 마곡나루→서울역', nbQ_('http://ws.bus.go.kr/api/rest/pathinfo/getPathInfoByBusNSubList?serviceKey=' + k, { startX: 126.8273, startY: 37.5668, endX: 126.9707, endY: 37.5547, resultType: 'json' })],
+    ['길 안내 · 마곡나루→서울역', nbQ_('http://ws.bus.go.kr/api/rest/pathinfo/getPathInfoByBusNSub?serviceKey=' + k, { startX: 126.8273, startY: 37.5668, endX: 126.9707, endY: 37.5547, resultType: 'json' })],
     ['주차장 표준데이터', nbQ_('http://api.data.go.kr/openapi/tn_pubr_prkplce_info_api?serviceKey=' + k, { pageNo: 1, numOfRows: 2, type: 'json' })],
   ];
   var bike = P.getProperty('SEOUL_BIKE_KEY');

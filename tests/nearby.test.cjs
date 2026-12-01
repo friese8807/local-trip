@@ -72,7 +72,7 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     if (unreg.some(x => p.includes(x))) return res(jsonErr ? { OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: 'SERVICE ERROR', returnAuthMsg: 'SERVICE_KEY_IS_NOT_REGISTERED_ERROR', returnReasonCode: '30' } } } : xmlErr);
     if (/swopenapi/.test(url)) return res({ errorMessage: { code: 'INFO-000' }, realtimeArrivalList: SUB[decodeURIComponent(p.split('/').pop())] || [] });
     if (/getLocationInfo/.test(p)) return res(seoul([{ poiId: '1', poiNm: '해양수산부', gpsX: '129.04', gpsY: '35.11' }, { poiId: '2', poiNm: '서울역', gpsX: '126.9707', gpsY: '37.5547' }]));
-    if (/getPathInfoByBusNSubList/.test(p)) return res(seoul([{ distance: '13000', time: '42', pathList: [
+    if (/getPathInfoByBusNSub/.test(p)) return res(seoul([{ distance: '13000', time: '42', pathList: [
       { fid: '1', fname: '마곡나루', fx: '126.8273', fy: '37.5668', routeId: 'A', routeNm: '공항철도', tid: '2', tname: '서울역', tx: '126.97', ty: '37.55' }] },
       { distance: '14000', time: '55', pathList: [{ fid: '115000001', fname: '마곡나루역', fx: '126.8275', fy: '37.5664', routeId: 'R601', routeNm: '601', tname: '서울역', tx: '126.97', ty: '37.55' }] }]));
     if (/getStationByPos/.test(p)) return res(seoul(seoulBus.byPos));
