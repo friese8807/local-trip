@@ -1417,7 +1417,7 @@ function nbPlace_(q) {
   var nm = nbNm_(q), out = [], S = FAST_DATA_.S;
   Object.keys(S).forEach(function (k) { var n = k.split('|').pop(); if (n.indexOf(nm) >= 0 && out.length < 6) out.push({ name: n + '역', lat: S[k][0], lon: S[k][1], kind: 'st', reg: k.indexOf('|') > 0 ? k.split('|')[0] : '수도권' }); });
   var b = nbBody_(nbFetch_([nbQ_(NB_PATH_ + 'getLocationInfo?serviceKey=' + nbKey_(), { stSrch: q, resultType: 'json' })], 3600)[0]);
-  if (!b.err) b.list.slice(0, 15).forEach(function (x) { var la = +x.gpsY, lo = +x.gpsX; if (la && lo && !out.some(function (o) { return o.name === x.poiNm; })) out.push({ name: String(x.poiNm), lat: la, lon: lo, kind: 'poi' }); });
+  if (!b.err) b.list.slice(0, 15).forEach(function (x) { var la = +x.gpsY, lo = +x.gpsX; if (la && lo && !out.some(function (o) { return o.name === x.poiNm; })) out.push({ name: String(x.poiNm), lat: la, lon: lo, kind: 'poi', addr: String(x.addr || '') }); });
   return { list: out, err: b.err && !out.length ? b.err : undefined };
 }
 var NB_SUBNM_ = /호선|선$|철도|GTX|경전철|신분당|분당|중앙|경춘|경강|서해|우이|신림|김포|에버라인|의정부/;
