@@ -1110,6 +1110,7 @@ function nbErrKo_(m) {
   m = String(m || '');
   if (/NOT_REGISTERED|등록되지 않은|unregistered/i.test(m)) return '활용신청이 안 된 API예요 (승인 직후면 1시간쯤 뒤 됨)';
   if (/LIMITED_NUMBER|요청.*초과/i.test(m)) return '오늘 쓸 수 있는 횟수를 넘었어요';
+  if (/가용한 세션|세션이 존재하지/.test(m)) return '제공 기관 서버가 붐벼요 — 잠시 뒤 저절로 돼요 (' + m.slice(0, 40) + ')';
   if (/DEADLINE|기간.*만료/i.test(m)) return '활용 기간이 끝났어요';
   if (/INVALID_REQUEST_PARAMETER|필수/i.test(m)) return '요청 값이 잘못됐어요: ' + m;
   if (/HTTP 40[13]|Unauthorized|Forbidden/i.test(m)) return '키가 거절됐어요 — 활용신청이 안 됐거나 승인 직후예요 (' + m.slice(0, 60) + ')';
@@ -1436,11 +1437,6 @@ function nbDiag_() {
 function nbProbe_() {
   var k = nbKey_(), P = PropertiesService.getScriptProperties(), d = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd');
   var T = [
-    ['초정밀버스 · 함평 위치', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 3, type: 'json', stdgCd: '4686000000' })],
-    ['초정밀버스 · 용인 위치', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 3, type: 'json', stdgCd: '4146000000' })],
-    ['초정밀버스 · 부산 위치', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 3, type: 'json', stdgCd: '2600000000' })],
-    ['초정밀버스 · 서울 강서 위치', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 3, type: 'json', stdgCd: '1150000000' })],
-    ['초정밀버스 · 용인 노선', nbQ_('https://apis.data.go.kr/B551982/rte/mst_info?serviceKey=' + k, { pageNo: 1, numOfRows: 3, type: 'json', stdgCd: '4146000000' })],
     ['주차장 표준데이터', nbQ_('http://api.data.go.kr/openapi/tn_pubr_prkplce_info_api?serviceKey=' + k, { pageNo: 1, numOfRows: 2, type: 'json' })],
   ];
   var bike = P.getProperty('SEOUL_BIKE_KEY');
