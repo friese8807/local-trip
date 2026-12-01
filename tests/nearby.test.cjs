@@ -103,7 +103,7 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     CalendarApp: {}, Logger: { log() {} }, ScriptApp: { newTrigger: () => ({ timeBased: () => ({ everyHours: () => ({ create() {} }) }) }) }, ContentService: {}, HtmlService: {},
   };
   const names = Object.keys(sandbox);
-  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbRail_, nbPark_, nbBike_ };')(...names.map(k => sandbox[k]));
+  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_ };')(...names.map(k => sandbox[k]));
 }
 
 test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 버스 도착', () => {
@@ -127,11 +127,8 @@ test('역 이름으로 고정 (위젯 매개변수)', () => {
   const s = mk(), d = s.near_({ st: '마곡나루역' }); assert.equal(d.subway[0].name, '마곡나루');
   assert.ok(s.near_({ st: '없는역' }).err);
 });
-test('근처 기차역 다음 열차 · 주차장 · 따릉이', () => {
+test('주차장 · 따릉이', () => {
   const s = mk({ bike: true }), d = s.near_({ lat: 37.5668, lon: 126.8273, r: 700 });
-  assert.equal(d.rail, undefined, '마곡나루는 기차역 3km 밖');
-  const R = s.nbRail_(37.5547, 126.9707); assert.equal(R.name, '서울'); assert.deepEqual(R.to.map(t => t.to), ['부산', '동대구', '대전']);
-  assert.deepEqual(R.to[0].list.map(x => x.s), ['08:30', '09:10'], '지난 열차는 빼고'); assert.equal(R.to[0].list[0].min, 18); assert.equal(R.to[0].list[0].dur, 155);
   assert.equal(d.park.list.length, 1); assert.equal(d.park.list[0].name, '마곡나루역 공영주차장'); assert.equal(d.park.list[0].bc, 1000);
   assert.equal(d.bike.list.length, 1); assert.deepEqual([d.bike.list[0].name, d.bike.list[0].bikes], ['마곡나루역 2번출구', 7]);
   assert.equal(s.near_({ lat: 37.5668, lon: 126.8273, w: 1 }).park, undefined, '위젯은 지하철·버스만');

@@ -1318,37 +1318,6 @@ function nbRoute_(q) {
     buses: bus.map(function (b) { var i = st.findIndex(function (s) { return s.seq === b.seq; }); return i < from || i >= to ? null : { at: i - from, plate: b.plate, low: b.low, crowd: b.crowd }; }).filter(Boolean),
     err: berr };
 }
-/* ── 근처 기차역 다음 열차 (TAGO 열차정보: 출발역·도착역을 둘 다 넣어야 해서 '자주 가는 곳'으로) ── */
-var NB_RAIL_ = { 서울: [37.5547, 126.9707], 용산: [37.5299, 126.9648], 광명: [37.4162, 126.8848], 수서: [37.4876, 127.1016], 동탄: [37.2002, 127.0955], 평택지제: [36.9908, 127.0857],
-  수원: [37.2659, 127.0001], 영등포: [37.5159, 126.9071], 청량리: [37.5803, 127.0469], 행신: [37.6125, 126.8344], 천안아산: [36.7945, 127.1046], 오송: [36.6203, 127.3274],
-  대전: [36.3324, 127.4342], 김천구미: [36.1137, 128.1808], 동대구: [35.8794, 128.6283], 신경주: [35.7983, 129.1386], 울산: [35.5516, 129.1385], 부산: [35.1151, 129.0422],
-  구포: [35.2054, 128.9965], 광주송정: [35.1376, 126.7909], 익산: [35.9403, 126.9461], 전주: [35.8497, 127.1617], 강릉: [37.7643, 128.8993], 포항: [36.0718, 129.3428],
-  창원중앙: [35.2378, 128.6919], 마산: [35.2537, 128.5917], 여수엑스포: [34.7527, 127.7476], 목포: [34.7914, 126.3868], 진주: [35.1693, 128.1256] };
-/* 역 이름 → TAGO 역 ID (도시별 목록을 한 번 받아 스크립트 속성에 기억) */
-function nbRailIds_() {
-  var P = PropertiesService.getScriptProperties(), h = P.getProperty('NB_RAIL_IDS'); if (h) return JSON.parse(h);
-  var k = nbKey_(), c = nbBody_(nbFetch_([nbQ_('https://apis.data.go.kr/1613000/TrainInfo/GetCtyCodeList?serviceKey=' + k, { _type: 'json' })], 0)[0]); if (c.err) return null;
-  var R = nbFetch_(c.list.map(function (x) { return nbQ_('https://apis.data.go.kr/1613000/TrainInfo/GetCtyAcctoTrainSttnList?serviceKey=' + k, { cityCode: x.citycode, numOfRows: 300, pageNo: 1, _type: 'json' }); }), 0), m = {};
-  R.forEach(function (o) { (nbBody_(o).list || []).forEach(function (s) { m[String(s.nodename).replace(/역$/, '')] = s.nodeid; }); });
-  if (Object.keys(m).length > 50) P.setProperty('NB_RAIL_IDS', JSON.stringify(m));
-  return m;
-}
-function nbRail_(lat, lon) {
-  var near = Object.keys(NB_RAIL_).map(function (n) { return { n: n, d: nbDist_(lat, lon, NB_RAIL_[n][0], NB_RAIL_[n][1]) }; }).sort(function (a, b) { return a.d - b.d; })[0];
-  if (!near || near.d > 3000) return null;
-  var ids = nbRailIds_(); if (!ids || !ids[near.n]) return { name: near.n, dist: near.d, err: '역 번호를 찾지 못했어요' };
-  var cap = NB_RAIL_[near.n][0] > 36.9, to = (cap ? ['부산', '동대구', '대전'] : ['서울', '수서', '동탄']).filter(function (n) { return n !== near.n && ids[n]; });
-  var now = new Date(), ymd = Utilities.formatDate(now, TZ, 'yyyyMMdd'), hm = +Utilities.formatDate(now, TZ, 'HHmm'), k = nbKey_();
-  var R = nbFetch_(to.map(function (t) { return nbQ_('https://apis.data.go.kr/1613000/TrainInfo/GetStrtpntAlocFndTrainInfo?serviceKey=' + k, { depPlaceId: ids[near.n], arrPlaceId: ids[t], depPlandTime: ymd, numOfRows: 200, pageNo: 1, _type: 'json' }); }), 300);
-  var hhmm = function (s) { s = String(s); return s.slice(8, 10) + ':' + s.slice(10, 12); };
-  return { name: near.n, dist: near.d, to: to.map(function (t, i) {
-    var b = nbBody_(R[i]); if (b.err) return { to: t, err: b.err, list: [] };
-    return { to: t, list: b.list.filter(function (x) { return +String(x.depplandtime).slice(8, 12) >= hm; }).sort(function (p, q) { return String(p.depplandtime) < String(q.depplandtime) ? -1 : 1; }).slice(0, 3)
-      .map(function (x) { var dm = +String(x.depplandtime).slice(8, 10) * 60 + +String(x.depplandtime).slice(10, 12), am = +String(x.arrplandtime).slice(8, 10) * 60 + +String(x.arrplandtime).slice(10, 12);
-        return { no: String(x.trainno), g: String(x.traingradename || ''), s: hhmm(x.depplandtime), e: hhmm(x.arrplandtime), min: dm - (Math.floor(hm / 100) * 60 + hm % 100), dur: am - dm, won: +x.adultcharge || 0 }; }) };
-  }) };
-}
-
 /* ── 주변 주차장 (전국주차장정보표준데이터: 위치로 찾는 기능이 없어 6시간마다 전부 받아 2km 칸으로 나눠 캐시) ── */
 var NB_PK_CELL_ = 50;   // 1/50도 ≈ 2km
 function nbPkKey_(lat, lon) { return 'pk:' + Math.floor(lat * NB_PK_CELL_) + ':' + Math.floor(lon * NB_PK_CELL_); }
@@ -1416,14 +1385,13 @@ function near_(q) {
   var sub = [], bus = { stops: [] }, errs = [];
   try { sub = nbSubway_(lat, lon, r); } catch (e) { errs.push('지하철: ' + e.message); }
   try { bus = nbBus_(lat, lon, r); if (bus.err) errs.push('버스: ' + bus.err); } catch (e) { errs.push('버스: ' + e.message); }
-  var rail = null, park = null, bike = null;
+  var park = null, bike = null;
   if (!q.w) {   // 위젯(w)은 시간 안에 끝나야 해서 지하철·버스만
-    try { rail = nbRail_(lat, lon); } catch (e) { errs.push('기차: ' + e.message); }
     try { park = nbPark_(lat, lon, r); } catch (e) { errs.push('주차장: ' + e.message); }
     try { bike = nbBike_(lat, lon, r); } catch (e) { errs.push('따릉이: ' + e.message); }
   }
   var top = sub[0] ? sub[0].name + '역 근처' : bus.stops[0] ? bus.stops[0].name + ' 근처' : '';
-  return { at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), place: top, src: bus.src, subway: sub, bus: bus.stops, rail: rail || undefined, park: park || undefined, bike: bike || undefined, err: errs.join(' · ') || undefined };
+  return { at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), place: top, src: bus.src, subway: sub, bus: bus.stops, park: park || undefined, bike: bike || undefined, err: errs.join(' · ') || undefined };
 }
 /* 공공데이터 API 점검: 지역마다 정류소 → 도착 → 노선 → 버스 위치를 실제로 한 번씩 불러 보고, 활용신청이 빠진 것을 이름으로 알려 준다 */
 function nbDiag_() {
@@ -1448,8 +1416,6 @@ function nbDiag_() {
 function nbProbe_() {
   var k = nbKey_(), P = PropertiesService.getScriptProperties(), d = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd');
   var T = [
-    ['열차정보 · 도시 코드', nbQ_('https://apis.data.go.kr/1613000/TrainInfo/GetCtyCodeList?serviceKey=' + k, { _type: 'json' })],
-    ['열차정보 · 서울→부산 오늘', nbQ_('https://apis.data.go.kr/1613000/TrainInfo/GetStrtpntAlocFndTrainInfo?serviceKey=' + k, { depPlaceId: 'NAT010000', arrPlaceId: 'NAT014445', depPlandTime: d, numOfRows: 3, pageNo: 1, _type: 'json' })],
     ['초정밀버스 · 노선(type)', nbQ_('https://apis.data.go.kr/B551982/rte/mst_info?serviceKey=' + k, { pageNo: 1, numOfRows: 2, type: 'json' })],
     ['초정밀버스 · 위치(type)', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 2, type: 'json' })],
     ['초정밀버스 · 위치(_type)', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 2, _type: 'json' })],
