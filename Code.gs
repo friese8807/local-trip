@@ -1124,7 +1124,7 @@ function nbStations_(lat, lon, r) {
     var v = S[k], d = nbDist_(lat, lon, v[0], v[1]); if (d > r) return;
     var name = k.split('|').pop(), reg = k.indexOf('|') > 0 ? k.split('|')[0] : '수도권';
     if (seen[reg + name]) return; seen[reg + name] = 1;
-    out.push({ name: name, region: reg, dist: d, lines: v.slice(2).map(function (i) { return nbLineName_(LN[i]); }) });
+    out.push({ name: name, region: reg, dist: d, lat: v[0], lon: v[1], lines: v.slice(2).map(function (i) { return nbLineName_(LN[i]); }) });
   });
   return out.sort(function (a, b) { return a.dist - b.dist; }).slice(0, 4);
 }
@@ -1159,7 +1159,8 @@ function nbLine_(st, name, arr, W) {
     var off = ai - bi; if (L.loop) { off = ((off % N) + N) % N; if (off > N / 2) off -= N; }
     if ((a.cd === 2 || a.cd === 3) && off) off -= (off > 0 ? .5 : -.5);
     var goR = right(a); if (off && (off < 0) !== goR) return null;   // 이 역을 이미 지난 열차(방향과 자리가 안 맞음)는 그리지 않음
-    return { x: Math.max(-W - .3, Math.min(W + .3, off)), lbl: trainLbl_(a.msg), exp: a.exp, goR: goR };
+    var ll = FAST_DATA_.S[a.at];   // 지도용: 열차가 지금 있는 역 좌표
+    return { x: Math.max(-W - .3, Math.min(W + .3, off)), lbl: trainLbl_(a.msg), exp: a.exp, goR: goR, at: a.at, lat: ll ? ll[0] : undefined, lon: ll ? ll[1] : undefined };
   }).filter(Boolean).sort(function (p, q) { return Math.abs(p.x) - Math.abs(q.x); }).slice(0, 8);
   out.dirs = [0, 1].map(function (s) { return { dir: out.ends[s], arr: arr.filter(function (a) { return right(a) === !!s; }).slice(0, 3).map(nbTrain_) }; });
   return out;
@@ -1185,7 +1186,7 @@ function nbTT_(st, name) {
 }
 function nbSubway_(lat, lon, r) {
   return nbStations_(lat, lon, Math.max(r, 400)).map(function (s) {
-    if (s.region !== '수도권') return { name: s.name, dist: s.dist, region: s.region, lines: s.lines.map(function (n) { return nbTT_(s.name, n); }) };
+    if (s.region !== '수도권') return { name: s.name, dist: s.dist, region: s.region, lat: s.lat, lon: s.lon, lines: s.lines.map(function (n) { return nbTT_(s.name, n); }) };
     var A = nbSeoulArr_(s.name), by = {};
     A.list.forEach(function (a) { (by[a.sid] = by[a.sid] || []).push(a); });
     var names = s.lines.slice();
@@ -1193,7 +1194,7 @@ function nbSubway_(lat, lon, r) {
     var known = function (n) { return NB_LINES_.some(function (L) { return L.n === n; }) ? 0 : 1; };
     names.sort(function (a, b) { return known(a) - known(b); });   // 실시간·노선 띠가 있는 노선 먼저 (기흥: 수인분당 → 에버라인)
     var lines = names.map(function (n) { var sid = (NB_LINES_.filter(function (L) { return L.n === n; })[0] || {}).sid; return nbLine_(s.name, n, by[sid] || [], 3); });
-    return { name: s.name, dist: s.dist, region: s.region, lines: lines, nokey: A.nokey || undefined, err: A.err };
+    return { name: s.name, dist: s.dist, region: s.region, lat: s.lat, lon: s.lon, lines: lines, nokey: A.nokey || undefined, err: A.err };
   });
 }
 
@@ -1213,7 +1214,7 @@ function nbSeoulMsg_(m, sec) {
 function nbStopsSeoul_(lat, lon, r) {
   var b = nbBody_(nbFetch_([nbQ_('http://ws.bus.go.kr/api/rest/stationinfo/getStationByPos?serviceKey=' + nbKey_(), { tmX: lon, tmY: lat, radius: Math.min(r, 1000), resultType: 'json' })], 300)[0]);
   if (b.err) return b;
-  return { list: b.list.map(function (s) { return { src: 'seoul', id: String(s.arsId), sid: String(s.stationId), name: s.stationNm, ars: String(s.arsId), dist: Math.round(+s.dist || nbDist_(lat, lon, +s.gpsY, +s.gpsX)) }; }) };
+  return { list: b.list.map(function (s) { return { src: 'seoul', id: String(s.arsId), sid: String(s.stationId), name: s.stationNm, ars: String(s.arsId), dist: Math.round(+s.dist || nbDist_(lat, lon, +s.gpsY, +s.gpsX)), lat: +s.gpsY, lon: +s.gpsX }; }) };
 }
 function nbArrSeoul_(stops) {
   var R = nbFetch_(stops.map(function (s) { return nbQ_('http://ws.bus.go.kr/api/rest/stationinfo/getStationByUid?serviceKey=' + nbKey_(), { arsId: s.ars, resultType: 'json' }); }), 20);
@@ -1233,7 +1234,7 @@ function nbArrSeoul_(stops) {
 function nbStopsGG_(lat, lon, r) {
   var b = nbBody_(nbFetch_([nbQ_('https://apis.data.go.kr/6410000/busstationservice/v2/getBusStationAroundListv2?serviceKey=' + nbKey_(), { x: lon, y: lat, format: 'json' })], 300)[0], 'busStationAroundList');
   if (b.err) return b;
-  return { list: b.list.map(function (s) { return { src: 'gg', id: String(s.stationId), name: s.stationName, ars: String(s.mobileNo || '').trim(), dist: +s.distance || nbDist_(lat, lon, +s.y, +s.x), region: s.regionName }; })
+  return { list: b.list.map(function (s) { return { src: 'gg', id: String(s.stationId), name: s.stationName, ars: String(s.mobileNo || '').trim(), dist: +s.distance || nbDist_(lat, lon, +s.y, +s.x), region: s.regionName, lat: +s.y, lon: +s.x }; })
     .filter(function (s) { return s.dist <= r; }) };
 }
 var NB_CROWD_ = { 1: '', 2: '', 3: '혼잡', 4: '매우 혼잡' };
@@ -1254,7 +1255,7 @@ function nbArrGG_(stops) {
 function nbStopsTago_(lat, lon, r) {
   var b = nbBody_(nbFetch_([nbQ_('https://apis.data.go.kr/1613000/BusSttnInfoInqireService/getCrdntPrxmtSttnList?serviceKey=' + nbKey_(), { gpsLati: lat, gpsLong: lon, numOfRows: 30, pageNo: 1, _type: 'json' })], 300)[0]);
   if (b.err) return b;
-  return { list: b.list.map(function (s) { return { src: 'tago', id: String(s.nodeid), city: String(s.citycode), name: s.nodenm, ars: String(s.nodeno || ''), dist: nbDist_(lat, lon, +s.gpslati, +s.gpslong) }; }).filter(function (s) { return s.dist <= r; }) };
+  return { list: b.list.map(function (s) { return { src: 'tago', id: String(s.nodeid), city: String(s.citycode), name: s.nodenm, ars: String(s.nodeno || ''), dist: nbDist_(lat, lon, +s.gpslati, +s.gpslong), lat: +s.gpslati, lon: +s.gpslong }; }).filter(function (s) { return s.dist <= r; }) };
 }
 function nbArrTago_(stops) {
   var R = nbFetch_(stops.map(function (s) { return nbQ_('https://apis.data.go.kr/1613000/ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=' + nbKey_(), { cityCode: s.city, nodeId: s.id, numOfRows: 80, pageNo: 1, _type: 'json' }); }), 20);
@@ -1372,7 +1373,7 @@ function nbBike_(lat, lon, r) {
     got = put;
   }
   keys.forEach(function (kk) { if (got[kk]) all = all.concat(JSON.parse(got[kk])); });
-  return { list: all.map(function (x) { return { name: x[0], dist: nbDist_(lat, lon, x[1], x[2]), bikes: x[3], racks: x[4] }; })
+  return { list: all.map(function (x) { return { name: x[0], dist: nbDist_(lat, lon, x[1], x[2]), bikes: x[3], racks: x[4], lat: x[1], lon: x[2] }; })
     .filter(function (x) { return x.dist <= r; }).sort(function (p, q) { return p.dist - q.dist; }).slice(0, 5) };
 }
 
@@ -1412,7 +1413,7 @@ function near_(q) {
     try { bike = nbBike_(lat, lon, r); } catch (e) { errs.push('따릉이: ' + e.message); }
   }
   var top = sub[0] ? sub[0].name + '역 근처' : bus.stops[0] ? bus.stops[0].name + ' 근처' : '';
-  return { at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), place: top, src: bus.src, subway: sub, bus: bus.stops, park: park || undefined, bike: bike || undefined, err: errs.join(' · ') || undefined };
+  return { at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), me: { lat: lat, lon: lon }, place: top, src: bus.src, subway: sub, bus: bus.stops, park: park || undefined, bike: bike || undefined, err: errs.join(' · ') || undefined };
 }
 /* 공공데이터 API 점검: 지역마다 정류소 → 도착 → 노선 → 버스 위치를 실제로 한 번씩 불러 보고, 활용신청이 빠진 것을 이름으로 알려 준다 */
 function nbDiag_() {
