@@ -117,6 +117,7 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 - 지도: 앱 '내 주변' 위 지도 카드(B안). 카카오맵(서이사님 요청) — 키는 스크립트 속성 `KAKAO_JS_KEY`(near 의 `kakao` 로 내려줌, 도메인 friese8807.github.io 등록 필요), 없으면 오픈스트리트맵(Leaflet). near 에 좌표(`me`·역·열차 `tr.lat/lon`·정류장·따릉이) 포함.
 - 검색·길 안내: `stlist`(역 이름 목록, 앱 머리말 돋보기 B안), `place {q}`(역 + 서울시 장소 검색), `path {lat, lon, x, y}`(서울특별시_대중교통환승경로 조회 15000414 `getPathInfoByBusNSubList`, 경로 3개 + 첫 탈것 실시간 `nbLiveSub_`·`nbLiveBus_`). 역·정류장 `at` = 갱신 시각(지하철은 서울시 recptnDt).
 - `xfer {st}`: 역 갈아타는 길(`nbXfer_`, odcloud 15130556 — `cond[역명::LIKE]` 로만 찾아짐, 환승이동순서가 1로 돌아가면 다른 경로, 엘리베이터 길만, 6시간 캐시).
+- `favs {items, lat, lon}`(`nbFavs_`): 즐겨찾기 중 **지금 근처에 없는** 역·정류장만 따로 받음(서이사님: '즐겨찾기 하면 다 나와야'). 역은 이름(+지역)으로, 정류장은 앱이 별을 누를 때 적어 둔 `favMeta`(src·id·ars·city·좌표)로 — 정보 없는 옛 즐겨찾기 정류장은 근처에 한 번 가면 채워짐. 앱 시트·지도는 `allSubs()`·`allStops()`(근처 + 즐겨찾기)에서 찾음.
 - `route {src, rid, stop, ord, name, city}`: 노선 정류장 + 지금 버스 자리 (내 정류장 앞 12·뒤 4개만).
 - `nbdiag`: 지역마다 정류소→도착→노선→버스위치를 실제로 불러 ✓/✗ — 공공데이터 활용신청이 빠진 API 를 찾을 때. 앱 설정의 '공공데이터 연결 점검'.
 - 키: `SEOUL_SUBWAY_KEY`(지하철 실시간), `DATA_GO_KR_KEY`(버스·시간표 — 서울 버스도 data.go.kr 키). 공공데이터 오류는 XML 로 와서 `nbFetch_` 가 이유 글을 꺼낸다.

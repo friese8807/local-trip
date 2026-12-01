@@ -111,7 +111,7 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     CalendarApp: {}, Logger: { log() {} }, ScriptApp: { newTrigger: () => ({ timeBased: () => ({ everyHours: () => ({ create() {} }) }) }) }, ContentService: {}, HtmlService: {},
   };
   const names = Object.keys(sandbox);
-  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_, nbStList_, nbPlace_, nbPath_ };')(...names.map(k => sandbox[k]));
+  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_, nbStList_, nbPlace_, nbPath_, nbFavs_ };')(...names.map(k => sandbox[k]));
 }
 
 test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 버스 도착', () => {
@@ -191,4 +191,15 @@ test('키가 없으면 오류 대신 안내', () => {
   const s = mk({ subOn: false, busKey: false }), d = s.near_({ lat: 37.5668, lon: 126.8273 });
   assert.ok(d.subway[0].nokey); assert.ok(Array.isArray(d.bus));
   assert.equal(s.handle_({ action: 'near', token: 'x' }).code, 'auth');
+});
+test('즐겨찾기: 멀리 있는 역·정류장도 모두 (기흥에 있어도 마곡나루·부산 서면·마곡 정류장)', () => {
+  const s = mk(), d = s.nbFavs_({ lat: 37.2752, lon: 127.1159, items: [
+    { k: 'st', n: '마곡나루' }, { k: 'st', n: '서면', reg: '부산' }, { k: 'st', n: '없는역' },
+    { k: 'bs', src: 'seoul', id: '16187', ars: '16187', name: '마곡나루역', lat: 37.5664, lon: 126.8275 },
+    { k: 'bs', src: 'gg', id: '228000710', name: '기흥역', lat: 37.2752, lon: 127.1159 }] });
+  assert.deepEqual(d.subway.map(x => x.name), ['마곡나루', '서면']);
+  assert.ok(d.subway[0].lines.length && d.subway[0].dist > 30000); assert.ok(d.subway[1].lines.every(l => l.tt));
+  assert.deepEqual(d.bus.map(b => b.name), ['마곡나루역', '기흥역']);
+  assert.ok(d.bus[0].arr.length && d.bus[1].arr.length); assert.equal(d.bus[1].dist, 0);
+  assert.match(d.err, /없는역/);
 });

@@ -73,6 +73,7 @@ function handle_(req) {
     if (req.action === 'calendar') return { ok: true, data: addEvents_(req.events || []) };
     // 내 주변 실시간 앱 (friese8807.github.io/nearby)
     if (req.action === 'near') return { ok: true, data: near_(req) };
+    if (req.action === 'favs') return { ok: true, data: nbFavs_(req) };
     if (req.action === 'route') return { ok: true, data: nbRoute_(req) };
     if (req.action === 'stlist') return { ok: true, data: nbStList_() };
     if (req.action === 'place') return { ok: true, data: nbPlace_(req.q) };
@@ -1190,7 +1191,9 @@ function nbTT_(st, name) {
   return out;
 }
 function nbSubway_(lat, lon, r) {
-  return nbStations_(lat, lon, Math.max(r, 400)).map(function (s) {
+  return nbStations_(lat, lon, Math.max(r, 400)).map(nbStation1_);
+}
+function nbStation1_(s) {
     if (s.region !== '수도권') return { name: s.name, dist: s.dist, region: s.region, lat: s.lat, lon: s.lon, lines: s.lines.map(function (n) { return nbTT_(s.name, n); }) };
     var A = nbSeoulArr_(s.name), by = {};
     A.list.forEach(function (a) { (by[a.sid] = by[a.sid] || []).push(a); });
@@ -1201,7 +1204,6 @@ function nbSubway_(lat, lon, r) {
     var lines = names.map(function (n) { var sid = (NB_LINES_.filter(function (L) { return L.n === n; })[0] || {}).sid; return nbLine_(s.name, n, by[sid] || [], 3); });
     var rts = A.list.map(function (a) { return a.rt; }).filter(Boolean).sort();
     return { name: s.name, dist: s.dist, region: s.region, lat: s.lat, lon: s.lon, at: rts.length ? rts[rts.length - 1] : A.at, lines: lines, nokey: A.nokey || undefined, err: A.err };
-  });
 }
 
 /* ── 버스 ── */
@@ -1455,6 +1457,31 @@ function nbLiveBus_(l) {
   var one = [st]; nbArrSeoul_(one);
   var a = (one[0].arr || []).filter(function (x) { return x.no === l.no || x.rid === l.rid; })[0];
   return a ? { bus: { no: a.no, type: a.type, min: a.min, left: a.left, next: a.next, off: a.off, low: a.low }, stop: st.name, ars: st.ars, at: one[0].at } : { stop: st.name, none: true };
+}
+/* 즐겨찾기: 지금 근처가 아니어도 고른 역·정류장을 모두 (서이사님: '즐겨찾기 하면 다 나와야') — 앱이 근처에 없는 것만 보냄
+ *  items: [{k:'st', n, reg} | {k:'bs', src, id, ars, city, name, lat, lon, dir}], lat/lon: 지금 위치(거리 표시) */
+function nbFavs_(q) {
+  var me = +q.lat && +q.lon ? [+q.lat, +q.lon] : null, sub = [], bus = [], errs = [];
+  var dist = function (la, lo) { return me && la ? Math.round(nbDist_(me[0], me[1], la, lo)) : null; };
+  (q.items || []).slice(0, 12).forEach(function (it) {
+    if (it.k !== 'st') return;
+    var nm = nbNm_(it.n), S = FAST_DATA_.S, LN = FAST_DATA_.L;
+    var key = it.reg && it.reg !== '수도권' && S[it.reg + '|' + nm] ? it.reg + '|' + nm : S[nm] ? nm : Object.keys(S).filter(function (k) { return k.split('|').pop() === nm; })[0];
+    if (!key) { errs.push("'" + it.n + "' 역을 찾지 못했어요"); return; }
+    var v = S[key];
+    try { sub.push(nbStation1_({ name: nm, region: key.indexOf('|') > 0 ? key.split('|')[0] : '수도권', dist: dist(v[0], v[1]), lat: v[0], lon: v[1], lines: v.slice(2).map(function (i) { return nbLineName_(LN[i]); }) })); }
+    catch (e) { errs.push(it.n + ': ' + e.message); }
+  });
+  var F = { seoul: nbArrSeoul_, gg: nbArrGG_, tago: nbArrTago_ }, by = {};
+  (q.items || []).slice(0, 12).forEach(function (it) {
+    if (it.k !== 'bs' || !F[it.src] || !it.id) return;
+    (by[it.src] = by[it.src] || []).push({ src: it.src, id: String(it.id), sid: it.sid, name: String(it.name || it.id), ars: String(it.ars || ''), city: it.city, lat: +it.lat || undefined, lon: +it.lon || undefined, dir: it.dir || undefined, dist: dist(+it.lat, +it.lon) });
+  });
+  Object.keys(by).forEach(function (src) {
+    try { F[src](by[src]); } catch (e) { errs.push('버스: ' + e.message); return; }
+    by[src].forEach(function (s) { s.arr.sort(function (p, q) { return (p.off ? 1 : 0) - (q.off ? 1 : 0) || (p.min || 999) - (q.min || 999); }); bus.push(s); });
+  });
+  return { at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), subway: sub, bus: bus, err: errs.join(' · ') || undefined };
 }
 function near_(q) {
   var lat = +q.lat, lon = +q.lon, r = Math.max(200, Math.min(+q.r || 700, 1500));
