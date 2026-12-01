@@ -107,7 +107,7 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     CalendarApp: {}, Logger: { log() {} }, ScriptApp: { newTrigger: () => ({ timeBased: () => ({ everyHours: () => ({ create() {} }) }) }) }, ContentService: {}, HtmlService: {},
   };
   const names = Object.keys(sandbox);
-  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_ };')(...names.map(k => sandbox[k]));
+  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_, nbStList_ };')(...names.map(k => sandbox[k]));
 }
 
 test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 버스 도착', () => {
@@ -140,6 +140,11 @@ test('주차장 · 따릉이', () => {
 test('역 갈아타는 길: 순서가 1로 돌아가면 다른 경로, 이름이 같은 역만', () => {
   const s = mk(), X = s.nbXfer_('기흥역');
   assert.equal(X.list.length, 2); assert.equal(X.list[0].steps.length, 3); assert.equal(X.list[0].from, '에버라인 → 분당선 신갈 방면'); assert.equal(X.list[1].to, '에버라인');
+});
+test('역 이름 목록 (검색)', () => {
+  const s = mk(), L = s.nbStList_(); assert.ok(L.length > 500); const m = L.find(x => x[0] === '마곡나루' && x[1] === '수도권'); assert.ok(m && m.includes('9호선') && m.includes('공항철도'));
+  assert.ok(L.some(x => x[0] === '서면' && x[1] === '부산'));
+  assert.equal(s.near_({ st: '서면', reg: '부산' }).subway[0].name, '서면');
 });
 test('2호선 순환: 내선·외선', () => {
   const s = mk(); const st = s.nbStations_(37.5547, 126.9707, 300).map(x => x.name); assert.ok(st.includes('서울'), '서울역 좌표');

@@ -74,6 +74,7 @@ function handle_(req) {
     // 내 주변 실시간 앱 (friese8807.github.io/nearby)
     if (req.action === 'near') return { ok: true, data: near_(req) };
     if (req.action === 'route') return { ok: true, data: nbRoute_(req) };
+    if (req.action === 'stlist') return { ok: true, data: nbStList_() };
     if (req.action === 'xfer') return { ok: true, data: nbXfer_(String(req.st || '')) };
     if (req.action === 'nbdiag') return { ok: true, data: nbDiag_() };
     return { ok: false, code: 'bad', message: '모르는 요청이에요' };
@@ -1396,10 +1397,17 @@ function nbXfer_(st) {
   try { c.put(ck, JSON.stringify(out), 21600); } catch (e) {}
   return out;
 }
+/* 역 이름 검색용 목록: [이름, 지역, 노선…] (FAST_DATA_ 의 역 전부) */
+function nbStList_() {
+  var S = FAST_DATA_.S, LN = FAST_DATA_.L, seen = {}, out = [];
+  Object.keys(S).forEach(function (k) { var nm = k.split('|').pop(), reg = k.indexOf('|') > 0 ? k.split('|')[0] : '수도권'; if (seen[reg + nm]) return; seen[reg + nm] = 1;
+    out.push([nm, reg].concat(S[k].slice(2).map(function (i) { return nbLineName_(LN[i]); }))); });
+  return out;
+}
 function near_(q) {
   var lat = +q.lat, lon = +q.lon, r = Math.max(200, Math.min(+q.r || 700, 1500));
   if (q.st) {   // 위젯 매개변수로 고정한 역: 그 역 좌표 기준 (수도권 먼저, 없으면 다른 지역 같은 이름)
-    var nm = nbNm_(q.st), S = FAST_DATA_.S, key = S[nm] ? nm : Object.keys(S).filter(function (k) { return k.split('|').pop() === nm; })[0];
+    var nm = nbNm_(q.st), S = FAST_DATA_.S, key = q.reg && q.reg !== '수도권' && S[q.reg + '|' + nm] ? q.reg + '|' + nm : S[nm] ? nm : Object.keys(S).filter(function (k) { return k.split('|').pop() === nm; })[0];   // 검색에서 고른 지역 먼저 (부산 '시청' 등)
     if (!key) return { err: "'" + q.st + "' 역을 찾지 못했어요" };
     lat = S[key][0]; lon = S[key][1];
   }
