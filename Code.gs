@@ -1101,7 +1101,7 @@ function nbBody_(o, key) {
     if (cd !== '0' && cd !== '0.0') return { err: r.msgHeader.resultMessage || r.msgHeader.headerMsg || ('코드 ' + cd) };
     var b = r.msgBody || {}; return { list: nbArr_(key ? b[key] : b.itemList) };
   }
-  if (r.body) return { list: nbArr_((r.body.items || {}).item) };
+  if (r.body) { var it = r.body.items; return { list: Array.isArray(it) ? it : nbArr_((it || {}).item) }; }   // 표준데이터 API 는 items 가 바로 목록
   return { err: '알 수 없는 응답 (' + Object.keys(j).slice(0, 3).join(',') + ')' };
 }
 /* 공공데이터 오류 글을 쉬운 말로 */
@@ -1318,6 +1318,93 @@ function nbRoute_(q) {
     buses: bus.map(function (b) { var i = st.findIndex(function (s) { return s.seq === b.seq; }); return i < from || i >= to ? null : { at: i - from, plate: b.plate, low: b.low, crowd: b.crowd }; }).filter(Boolean),
     err: berr };
 }
+/* ── 근처 기차역 다음 열차 (TAGO 열차정보: 출발역·도착역을 둘 다 넣어야 해서 '자주 가는 곳'으로) ── */
+var NB_RAIL_ = { 서울: [37.5547, 126.9707], 용산: [37.5299, 126.9648], 광명: [37.4162, 126.8848], 수서: [37.4876, 127.1016], 동탄: [37.2002, 127.0955], 평택지제: [36.9908, 127.0857],
+  수원: [37.2659, 127.0001], 영등포: [37.5159, 126.9071], 청량리: [37.5803, 127.0469], 행신: [37.6125, 126.8344], 천안아산: [36.7945, 127.1046], 오송: [36.6203, 127.3274],
+  대전: [36.3324, 127.4342], 김천구미: [36.1137, 128.1808], 동대구: [35.8794, 128.6283], 신경주: [35.7983, 129.1386], 울산: [35.5516, 129.1385], 부산: [35.1151, 129.0422],
+  구포: [35.2054, 128.9965], 광주송정: [35.1376, 126.7909], 익산: [35.9403, 126.9461], 전주: [35.8497, 127.1617], 강릉: [37.7643, 128.8993], 포항: [36.0718, 129.3428],
+  창원중앙: [35.2378, 128.6919], 마산: [35.2537, 128.5917], 여수엑스포: [34.7527, 127.7476], 목포: [34.7914, 126.3868], 진주: [35.1693, 128.1256] };
+/* 역 이름 → TAGO 역 ID (도시별 목록을 한 번 받아 스크립트 속성에 기억) */
+function nbRailIds_() {
+  var P = PropertiesService.getScriptProperties(), h = P.getProperty('NB_RAIL_IDS'); if (h) return JSON.parse(h);
+  var k = nbKey_(), c = nbBody_(nbFetch_([nbQ_('https://apis.data.go.kr/1613000/TrainInfo/GetCtyCodeList?serviceKey=' + k, { _type: 'json' })], 0)[0]); if (c.err) return null;
+  var R = nbFetch_(c.list.map(function (x) { return nbQ_('https://apis.data.go.kr/1613000/TrainInfo/GetCtyAcctoTrainSttnList?serviceKey=' + k, { cityCode: x.citycode, numOfRows: 300, pageNo: 1, _type: 'json' }); }), 0), m = {};
+  R.forEach(function (o) { (nbBody_(o).list || []).forEach(function (s) { m[String(s.nodename).replace(/역$/, '')] = s.nodeid; }); });
+  if (Object.keys(m).length > 50) P.setProperty('NB_RAIL_IDS', JSON.stringify(m));
+  return m;
+}
+function nbRail_(lat, lon) {
+  var near = Object.keys(NB_RAIL_).map(function (n) { return { n: n, d: nbDist_(lat, lon, NB_RAIL_[n][0], NB_RAIL_[n][1]) }; }).sort(function (a, b) { return a.d - b.d; })[0];
+  if (!near || near.d > 3000) return null;
+  var ids = nbRailIds_(); if (!ids || !ids[near.n]) return { name: near.n, dist: near.d, err: '역 번호를 찾지 못했어요' };
+  var cap = NB_RAIL_[near.n][0] > 36.9, to = (cap ? ['부산', '동대구', '대전'] : ['서울', '수서', '동탄']).filter(function (n) { return n !== near.n && ids[n]; });
+  var now = new Date(), ymd = Utilities.formatDate(now, TZ, 'yyyyMMdd'), hm = +Utilities.formatDate(now, TZ, 'HHmm'), k = nbKey_();
+  var R = nbFetch_(to.map(function (t) { return nbQ_('https://apis.data.go.kr/1613000/TrainInfo/GetStrtpntAlocFndTrainInfo?serviceKey=' + k, { depPlaceId: ids[near.n], arrPlaceId: ids[t], depPlandTime: ymd, numOfRows: 200, pageNo: 1, _type: 'json' }); }), 300);
+  var hhmm = function (s) { s = String(s); return s.slice(8, 10) + ':' + s.slice(10, 12); };
+  return { name: near.n, dist: near.d, to: to.map(function (t, i) {
+    var b = nbBody_(R[i]); if (b.err) return { to: t, err: b.err, list: [] };
+    return { to: t, list: b.list.filter(function (x) { return +String(x.depplandtime).slice(8, 12) >= hm; }).sort(function (p, q) { return String(p.depplandtime) < String(q.depplandtime) ? -1 : 1; }).slice(0, 3)
+      .map(function (x) { var dm = +String(x.depplandtime).slice(8, 10) * 60 + +String(x.depplandtime).slice(10, 12), am = +String(x.arrplandtime).slice(8, 10) * 60 + +String(x.arrplandtime).slice(10, 12);
+        return { no: String(x.trainno), g: String(x.traingradename || ''), s: hhmm(x.depplandtime), e: hhmm(x.arrplandtime), min: dm - (Math.floor(hm / 100) * 60 + hm % 100), dur: am - dm, won: +x.adultcharge || 0 }; }) };
+  }) };
+}
+
+/* ── 주변 주차장 (전국주차장정보표준데이터: 위치로 찾는 기능이 없어 6시간마다 전부 받아 2km 칸으로 나눠 캐시) ── */
+var NB_PK_CELL_ = 50;   // 1/50도 ≈ 2km
+function nbPkKey_(lat, lon) { return 'pk:' + Math.floor(lat * NB_PK_CELL_) + ':' + Math.floor(lon * NB_PK_CELL_); }
+function nbParkBuild() {   // 트리거로도 돈다 (6시간마다)
+  var k = nbKey_(), base = 'http://api.data.go.kr/openapi/tn_pubr_prkplce_info_api?serviceKey=' + k;
+  var first = nbFetch_([nbQ_(base, { pageNo: 1, numOfRows: 1000, type: 'json' })], 0)[0], b = nbBody_(first); if (b.err) return { err: b.err };
+  var total = +(((first.j.response || first.j).body || {}).totalCount || 0), pages = Math.min(40, Math.ceil(total / 1000)), rows = b.list.slice();
+  for (var p = 2; p <= pages; p += 8) {
+    var urls = []; for (var q = p; q < Math.min(pages + 1, p + 8); q++) urls.push(nbQ_(base, { pageNo: q, numOfRows: 1000, type: 'json' }));
+    nbFetch_(urls, 0).forEach(function (o) { rows = rows.concat(nbBody_(o).list || []); });
+  }
+  var cells = {};
+  rows.forEach(function (x) { var la = +x.latitude, lo = +x.longitude; if (!(la > 33 && la < 39 && lo > 124 && lo < 132)) return;
+    (cells[nbPkKey_(la, lo)] = cells[nbPkKey_(la, lo)] || []).push([x.prkplceNm, +la.toFixed(5), +lo.toFixed(5), x.prkplceSe, x.parkingchrgeInfo, +x.basicTime || 0, +x.basicCharge || 0, +x.addUnitTime || 0, +x.addUnitCharge || 0,
+      x.weekdayOperOpenHhmm, x.weekdayOperColseHhmm, x.satOperOperOpenHhmm, x.satOperCloseHhmm, x.holidayOperOpenHhmm, x.holidayCloseOpenHhmm, +x.prkcmprt || 0, x.rdnmadr || x.lnmadr || '', x.phoneNumber || '']); });
+  var c = CacheService.getScriptCache(), keys = Object.keys(cells), batch = {};
+  keys.forEach(function (kk, i) { batch[kk] = JSON.stringify(cells[kk]); if (Object.keys(batch).length >= 200 || i === keys.length - 1) { try { c.putAll(batch, 21600); } catch (e) {} batch = {}; } });
+  c.put('pk:built', String(rows.length), 21600);
+  var P = PropertiesService.getScriptProperties();
+  if (!P.getProperty('NB_PK_TRIGGER')) { try { ScriptApp.newTrigger('nbParkBuild').timeBased().everyHours(6).create(); P.setProperty('NB_PK_TRIGGER', '1'); } catch (e) {} }
+  return { rows: rows.length, cells: keys.length };
+}
+function nbPark_(lat, lon, r) {
+  var c = CacheService.getScriptCache();
+  if (!c.get('pk:built')) { var L = LockService.getScriptLock(); if (L.tryLock(1000)) { try { if (!c.get('pk:built')) nbParkBuild(); } finally { L.releaseLock(); } } else return { building: true, list: [] }; }
+  var a = Math.floor(lat * NB_PK_CELL_), b = Math.floor(lon * NB_PK_CELL_), keys = [];
+  for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) keys.push('pk:' + (a + i) + ':' + (b + j));
+  var got = c.getAll(keys), all = [];
+  keys.forEach(function (kk) { if (got[kk]) all = all.concat(JSON.parse(got[kk])); });
+  var wd = +Utilities.formatDate(new Date(), TZ, 'u');   // 1 월 … 7 일
+  return { list: all.map(function (x) { return { name: x[0], dist: nbDist_(lat, lon, x[1], x[2]), se: x[3], fee: x[4], bt: x[5], bc: x[6], at: x[7], ac: x[8],
+      open: wd === 7 ? [x[13], x[14]] : wd === 6 ? [x[11], x[12]] : [x[9], x[10]], cap: x[15], addr: x[16], tel: x[17], lat: x[1], lon: x[2] }; })
+    .filter(function (x) { return x.dist <= Math.max(r, 1000); }).sort(function (p, q) { return p.dist - q.dist; }).slice(0, 6) };
+}
+
+/* ── 따릉이 (서울 열린데이터 bikeList, 키 SEOUL_BIKE_KEY) — 받은 목록을 2km 칸으로 1분 캐시 ── */
+function nbBike_(lat, lon, r) {
+  var key = PropertiesService.getScriptProperties().getProperty('SEOUL_BIKE_KEY'); if (!key || !nbIn_(NB_SEOUL_, lat, lon)) return null;
+  var c = CacheService.getScriptCache(), a = Math.floor(lat * NB_PK_CELL_), b = Math.floor(lon * NB_PK_CELL_), keys = [];
+  for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) keys.push('bk:' + (a + i) + ':' + (b + j));
+  var got = c.getAll(keys.concat(['bk:at'])), all = [];
+  if (!got['bk:at']) {
+    var base = 'http://openapi.seoul.go.kr:8088/' + encodeURIComponent(key) + '/json/bikeList/';
+    var R = nbFetch_([1, 1001, 2001, 3001].map(function (s) { return base + s + '/' + (s + 999) + '/'; }), 0), rows = [], err = '';
+    R.forEach(function (o) { if (!o || o.err) { err = o ? o.err : '응답 없음'; return; } var x = o.j.rentBikeStatus; if (x && x.row) rows = rows.concat(x.row); else if (o.j.CODE || (o.j.RESULT || {}).CODE) err = (o.j.MESSAGE || (o.j.RESULT || {}).MESSAGE || ''); });
+    if (!rows.length) return { err: err || '따릉이 자료가 없어요', list: [] };
+    var cells = {}; rows.forEach(function (x) { var la = +x.stationLatitude, lo = +x.stationLongitude, kk = 'bk:' + Math.floor(la * NB_PK_CELL_) + ':' + Math.floor(lo * NB_PK_CELL_);
+      (cells[kk] = cells[kk] || []).push([String(x.stationName).replace(/^\d+\.\s*/, ''), la, lo, +x.parkingBikeTotCnt || 0, +x.rackTotCnt || 0]); });
+    var put = { 'bk:at': '1' }; Object.keys(cells).forEach(function (kk) { put[kk] = JSON.stringify(cells[kk]); }); try { c.putAll(put, 60); } catch (e) {}
+    got = put;
+  }
+  keys.forEach(function (kk) { if (got[kk]) all = all.concat(JSON.parse(got[kk])); });
+  return { list: all.map(function (x) { return { name: x[0], dist: nbDist_(lat, lon, x[1], x[2]), bikes: x[3], racks: x[4] }; })
+    .filter(function (x) { return x.dist <= r; }).sort(function (p, q) { return p.dist - q.dist; }).slice(0, 5) };
+}
+
 function near_(q) {
   var lat = +q.lat, lon = +q.lon, r = Math.max(200, Math.min(+q.r || 700, 1500));
   if (q.st) {   // 위젯 매개변수로 고정한 역: 그 역 좌표 기준 (수도권 먼저, 없으면 다른 지역 같은 이름)
@@ -1329,8 +1416,14 @@ function near_(q) {
   var sub = [], bus = { stops: [] }, errs = [];
   try { sub = nbSubway_(lat, lon, r); } catch (e) { errs.push('지하철: ' + e.message); }
   try { bus = nbBus_(lat, lon, r); if (bus.err) errs.push('버스: ' + bus.err); } catch (e) { errs.push('버스: ' + e.message); }
+  var rail = null, park = null, bike = null;
+  if (!q.w) {   // 위젯(w)은 시간 안에 끝나야 해서 지하철·버스만
+    try { rail = nbRail_(lat, lon); } catch (e) { errs.push('기차: ' + e.message); }
+    try { park = nbPark_(lat, lon, r); } catch (e) { errs.push('주차장: ' + e.message); }
+    try { bike = nbBike_(lat, lon, r); } catch (e) { errs.push('따릉이: ' + e.message); }
+  }
   var top = sub[0] ? sub[0].name + '역 근처' : bus.stops[0] ? bus.stops[0].name + ' 근처' : '';
-  return { at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), place: top, src: bus.src, subway: sub, bus: bus.stops, err: errs.join(' · ') || undefined };
+  return { at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), place: top, src: bus.src, subway: sub, bus: bus.stops, rail: rail || undefined, park: park || undefined, bike: bike || undefined, err: errs.join(' · ') || undefined };
 }
 /* 공공데이터 API 점검: 지역마다 정류소 → 도착 → 노선 → 버스 위치를 실제로 한 번씩 불러 보고, 활용신청이 빠진 것을 이름으로 알려 준다 */
 function nbDiag_() {

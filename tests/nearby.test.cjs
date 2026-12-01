@@ -59,8 +59,9 @@ const tago = {
     { routeid: 'BS10', routeno: '10', routetp: '일반버스', arrprevstationcnt: 8, arrtime: 900 }] },
 };
 
-function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false } = {}) {
-  const props = { APP_TOKEN: 'tok', ...(subOn ? { SEOUL_SUBWAY_KEY: 'k' } : {}), ...(busKey ? { DATA_GO_KR_KEY: 'k' } : {}) };
+function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = false } = {}) {
+  const CACHE = {};
+  const props = { APP_TOKEN: 'tok', ...(subOn ? { SEOUL_SUBWAY_KEY: 'k' } : {}), ...(busKey ? { DATA_GO_KR_KEY: 'k' } : {}), ...(bike ? { SEOUL_BIKE_KEY: 'b' } : {}) };
   const res = (o) => ({ getContentText: () => typeof o === 'string' ? o : JSON.stringify(o), getResponseCode: () => 200 });
   const xmlErr = '<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>';
   const seoul = list => ({ msgHeader: { headerCd: list.length ? '0' : '4', headerMsg: 'ok' }, msgBody: { itemList: list } });
@@ -83,17 +84,26 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false } = {}) {
     if (/getRouteAcctoThrghSttnList/.test(p)) return res(tg([{ nodeord: 1, nodenm: '서면역', nodeid: 'BSB1' }]));
     if (/getRouteAcctoBusLcList/.test(p)) return res(tg([]));
     if (/SubwayInfo/.test(p)) return res(tg([]));
+    if (/GetCtyCodeList/.test(p)) return res(tg([{ citycode: 11, cityname: '서울' }, { citycode: 26, cityname: '부산' }]));
+    if (/GetCtyAcctoTrainSttnList/.test(p)) return res(tg(q.get('cityCode') === '11' ? Array.from({ length: 30 }, (_, i) => ({ nodeid: 'S' + i, nodename: ['서울', '용산', '광명'][i] || '역' + i })) : Array.from({ length: 30 }, (_, i) => ({ nodeid: 'B' + i, nodename: ['부산', '동대구', '대전'][i] || '부' + i }))));
+    if (/GetStrtpntAlocFndTrainInfo/.test(p)) return res(tg([{ trainno: '001', traingradename: 'KTX', depplandtime: 20261201053000, arrplandtime: 20261201081000, adultcharge: 59800 },
+      { trainno: '021', traingradename: 'KTX', depplandtime: 20261201083000, arrplandtime: 20261201110500, adultcharge: 59800 }, { trainno: '101', traingradename: 'ITX-새마을', depplandtime: 20261201091000, arrplandtime: 20261201140000, adultcharge: 42600 }]));
+    if (/tn_pubr_prkplce_info_api/.test(p)) return res({ response: { header: { resultCode: '00' }, body: { totalCount: 2, items: [
+      { prkplceNm: '마곡나루역 공영주차장', prkplceSe: '공영', latitude: '37.5672', longitude: '126.8280', parkingchrgeInfo: '유료', basicTime: '30', basicCharge: '1000', addUnitTime: '10', addUnitCharge: '300', weekdayOperOpenHhmm: '00:00', weekdayOperColseHhmm: '23:59', prkcmprt: '120', rdnmadr: '서울 강서구 마곡동' },
+      { prkplceNm: '먼 주차장', prkplceSe: '민영', latitude: '37.6', longitude: '126.9', parkingchrgeInfo: '무료' }] } } });
+    if (/bikeList/.test(url)) return res(/\/1\/1000\//.test(url) ? { rentBikeStatus: { list_total_count: 2, RESULT: { CODE: 'INFO-000' }, row: [{ stationName: '102. 마곡나루역 2번출구', stationLatitude: '37.5665', stationLongitude: '126.8270', parkingBikeTotCnt: '7', rackTotCnt: '15' }, { stationName: '999. 먼 곳', stationLatitude: '37.6', stationLongitude: '127.0', parkingBikeTotCnt: '3', rackTotCnt: '10' }] } } : { CODE: 'INFO-200', MESSAGE: '해당하는 데이터가 없습니다.' });
     return res(xmlErr);
   };
   const sandbox = {
-    Utilities: { formatDate: () => '08:12:30', base64EncodeWebSafe: b => Buffer.from(b).toString('base64url'), computeDigest: (a, s) => [...crypto.createHash('md5').update(s).digest()], DigestAlgorithm: { MD5: 'md5' } },
+    Utilities: { formatDate: (d, tz, f) => ({ 'HH:mm:ss': '08:12:30', yyyyMMdd: '20261201', HHmm: '0812', u: '2', 'yyyy-MM-dd': '2026-12-01' })[f] ?? '08:12:30', base64EncodeWebSafe: b => Buffer.from(b).toString('base64url'), computeDigest: (a, s) => [...crypto.createHash('md5').update(s).digest()], DigestAlgorithm: { MD5: 'md5' } },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
-    CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
+    CacheService: { getScriptCache: () => ({ get: k => (/^(pk|bk):/.test(k) ? CACHE[k] ?? null : null), put: (k, v) => { CACHE[k] = v; }, getAll: ks => Object.fromEntries(ks.filter(k => CACHE[k]).map(k => [k, CACHE[k]])), putAll: o => Object.assign(CACHE, o) }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     UrlFetchApp: { fetch, fetchAll: reqs => reqs.map(r => fetch(r.url)) },
-    CalendarApp: {}, Logger: { log() {} }, ScriptApp: {}, ContentService: {}, HtmlService: {},
+    CalendarApp: {}, Logger: { log() {} }, ScriptApp: { newTrigger: () => ({ timeBased: () => ({ everyHours: () => ({ create() {} }) }) }) }, ContentService: {}, HtmlService: {},
   };
   const names = Object.keys(sandbox);
-  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_ };')(...names.map(k => sandbox[k]));
+  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbRail_, nbPark_, nbBike_ };')(...names.map(k => sandbox[k]));
 }
 
 test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 버스 도착', () => {
@@ -116,6 +126,15 @@ test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 �
 test('역 이름으로 고정 (위젯 매개변수)', () => {
   const s = mk(), d = s.near_({ st: '마곡나루역' }); assert.equal(d.subway[0].name, '마곡나루');
   assert.ok(s.near_({ st: '없는역' }).err);
+});
+test('근처 기차역 다음 열차 · 주차장 · 따릉이', () => {
+  const s = mk({ bike: true }), d = s.near_({ lat: 37.5668, lon: 126.8273, r: 700 });
+  assert.equal(d.rail, undefined, '마곡나루는 기차역 3km 밖');
+  const R = s.nbRail_(37.5547, 126.9707); assert.equal(R.name, '서울'); assert.deepEqual(R.to.map(t => t.to), ['부산', '동대구', '대전']);
+  assert.deepEqual(R.to[0].list.map(x => x.s), ['08:30', '09:10'], '지난 열차는 빼고'); assert.equal(R.to[0].list[0].min, 18); assert.equal(R.to[0].list[0].dur, 155);
+  assert.equal(d.park.list.length, 1); assert.equal(d.park.list[0].name, '마곡나루역 공영주차장'); assert.equal(d.park.list[0].bc, 1000);
+  assert.equal(d.bike.list.length, 1); assert.deepEqual([d.bike.list[0].name, d.bike.list[0].bikes], ['마곡나루역 2번출구', 7]);
+  assert.equal(s.near_({ lat: 37.5668, lon: 126.8273, w: 1 }).park, undefined, '위젯은 지하철·버스만');
 });
 test('2호선 순환: 내선·외선', () => {
   const s = mk(); const st = s.nbStations_(37.5547, 126.9707, 300).map(x => x.name); assert.ok(st.includes('서울'), '서울역 좌표');
