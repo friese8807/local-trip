@@ -1413,7 +1413,8 @@ function near_(q) {
     try { bike = nbBike_(lat, lon, r); } catch (e) { errs.push('따릉이: ' + e.message); }
   }
   var top = sub[0] ? sub[0].name + '역 근처' : bus.stops[0] ? bus.stops[0].name + ' 근처' : '';
-  return { at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), me: { lat: lat, lon: lon }, place: top, src: bus.src, subway: sub, bus: bus.stops, park: park || undefined, bike: bike || undefined, err: errs.join(' · ') || undefined };
+  var kk = PropertiesService.getScriptProperties().getProperty('KAKAO_JS_KEY');   // 카카오맵 JavaScript 키(도메인 제한 키라 앱에 줘도 됨) — 저장소에는 넣지 않음
+  return { at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), me: { lat: lat, lon: lon }, kakao: kk || undefined, place: top, src: bus.src, subway: sub, bus: bus.stops, park: park || undefined, bike: bike || undefined, err: errs.join(' · ') || undefined };
 }
 /* 공공데이터 API 점검: 지역마다 정류소 → 도착 → 노선 → 버스 위치를 실제로 한 번씩 불러 보고, 활용신청이 빠진 것을 이름으로 알려 준다 */
 function nbDiag_() {
