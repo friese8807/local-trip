@@ -1081,6 +1081,7 @@ function nbFetch_(urls, ttl) {
           var m = t.match(/<(returnAuthMsg|errMsg|resultMsg|headerMsg)>([^<]*)</); o = { err: ((m ? m[2] : t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)) || '응답 없음') + ' (' + r.getResponseCode() + ')' };   // 응답 번호를 같이 (초정밀버스 'HTTP 에러' 원인 찾기)
         }
       }
+      o.t = Utilities.formatDate(new Date(), TZ, 'HH:mm:ss');   // 받은 시각 (캐시에서 꺼내도 그대로 — 화면의 '○○ 기준')
       out[i] = o;
       if (ttl && o.j) try { c.put('nb:' + nbHash_(urls[i]), JSON.stringify(o), ttl); } catch (e) {}
     });
@@ -1135,13 +1136,13 @@ function nbSeoulArr_(st) {
   var c = CacheService.getScriptCache(), ck = 'arr:' + st, h = c.get(ck), j;
   if (h) j = JSON.parse(h);
   else {
-    try { j = JSON.parse(UrlFetchApp.fetch('http://swopenapi.seoul.go.kr/api/subway/' + encodeURIComponent(key) + '/json/realtimeStationArrival/0/40/' + encodeURIComponent(st), { muteHttpExceptions: true }).getContentText()); }
+    try { j = JSON.parse(UrlFetchApp.fetch('http://swopenapi.seoul.go.kr/api/subway/' + encodeURIComponent(key) + '/json/realtimeStationArrival/0/40/' + encodeURIComponent(st), { muteHttpExceptions: true }).getContentText()); j.__t = Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'); }
     catch (e) { return { err: '지하철 실시간을 받지 못했어요', list: [] }; }
     try { c.put(ck, JSON.stringify(j), 15); } catch (e) {}
   }
-  return { list: (j.realtimeArrivalList || []).map(function (a) {
+  return { at: j.__t || '', list: (j.realtimeArrivalList || []).map(function (a) {
     return { sid: String(a.subwayId || ''), line: String(a.trainLineNm || ''), updn: String(a.updnLine || ''), msg: String(a.arvlMsg2 || ''), at: nbNm_(a.arvlMsg3),
-      cd: +a.arvlCd, exp: /급행|특급/.test(a.btrainSttus || ''), last: a.lstcarAt === '1', sec: +a.barvlDt || 0 };
+      cd: +a.arvlCd, exp: /급행|특급/.test(a.btrainSttus || ''), last: a.lstcarAt === '1', sec: +a.barvlDt || 0, rt: String(a.recptnDt || '').slice(11, 19) };   // rt: 서울시가 자료를 받은 시각
   }).filter(function (a) { return a.line.split(/\s*-\s*/)[0].replace(/행$/, '') !== st && !(a.cd === 2 && a.at === st); }) };
 }
 /* 한 노선: 기준역 양쪽 W역 띠 + 열차 자리(x: 기준역에서 몇 칸, goR: 오른쪽으로 가는 열차) + 방면별 목록 */
@@ -1195,7 +1196,8 @@ function nbSubway_(lat, lon, r) {
     var known = function (n) { return NB_LINES_.some(function (L) { return L.n === n; }) ? 0 : 1; };
     names.sort(function (a, b) { return known(a) - known(b); });   // 실시간·노선 띠가 있는 노선 먼저 (기흥: 수인분당 → 에버라인)
     var lines = names.map(function (n) { var sid = (NB_LINES_.filter(function (L) { return L.n === n; })[0] || {}).sid; return nbLine_(s.name, n, by[sid] || [], 3); });
-    return { name: s.name, dist: s.dist, region: s.region, lat: s.lat, lon: s.lon, lines: lines, nokey: A.nokey || undefined, err: A.err };
+    var rts = A.list.map(function (a) { return a.rt; }).filter(Boolean).sort();
+    return { name: s.name, dist: s.dist, region: s.region, lat: s.lat, lon: s.lon, at: rts.length ? rts[rts.length - 1] : A.at, lines: lines, nokey: A.nokey || undefined, err: A.err };
   });
 }
 
@@ -1220,7 +1222,7 @@ function nbStopsSeoul_(lat, lon, r) {
 function nbArrSeoul_(stops) {
   var R = nbFetch_(stops.map(function (s) { return nbQ_('http://ws.bus.go.kr/api/rest/stationinfo/getStationByUid?serviceKey=' + nbKey_(), { arsId: s.ars, resultType: 'json' }); }), 20);
   stops.forEach(function (s, i) {
-    var b = nbBody_(R[i]); if (b.err) { s.err = b.err; s.arr = []; return; }
+    s.at = (R[i] || {}).t || ''; var b = nbBody_(R[i]); if (b.err) { s.err = b.err; s.arr = []; return; }
     if (b.list[0] && b.list[0].nxtStn) s.dir = b.list[0].nxtStn + ' 방면';
     s.arr = b.list.map(function (a) {
       var p1 = nbSeoulMsg_(a.arrmsg1, +a.traTime1), p2 = nbSeoulMsg_(a.arrmsg2, +a.traTime2);
@@ -1242,7 +1244,7 @@ var NB_CROWD_ = { 1: '', 2: '', 3: '혼잡', 4: '매우 혼잡' };
 function nbArrGG_(stops) {
   var R = nbFetch_(stops.map(function (s) { return nbQ_('https://apis.data.go.kr/6410000/busarrivalservice/v2/getBusArrivalListv2?serviceKey=' + nbKey_(), { stationId: s.id, format: 'json' }); }), 20);
   stops.forEach(function (s, i) {
-    var b = nbBody_(R[i], 'busArrivalList'); if (b.err) { s.err = b.err; s.arr = []; return; }
+    s.at = (R[i] || {}).t || ''; var b = nbBody_(R[i], 'busArrivalList'); if (b.err) { s.err = b.err; s.arr = []; return; }
     s.arr = b.list.map(function (a) {
       var o = { no: String(a.routeName), type: NB_GG_TP_[a.routeTypeCd] || '일반', rid: String(a.routeId), ord: +a.staOrder || 0, to: a.routeDestName || '', low: +a.lowPlate1 === 1, crowd: NB_CROWD_[a.crowded1] || '', seat: a.remainSeatCnt1 > 0 ? +a.remainSeatCnt1 : undefined };
       if (a.predictTime1 === '' || a.predictTime1 == null) return Object.assign(o, { off: '도착 정보 없음', pos: [] });
@@ -1261,7 +1263,7 @@ function nbStopsTago_(lat, lon, r) {
 function nbArrTago_(stops) {
   var R = nbFetch_(stops.map(function (s) { return nbQ_('https://apis.data.go.kr/1613000/ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=' + nbKey_(), { cityCode: s.city, nodeId: s.id, numOfRows: 80, pageNo: 1, _type: 'json' }); }), 20);
   stops.forEach(function (s, i) {
-    var b = nbBody_(R[i]); if (b.err) { s.err = b.err; s.arr = []; return; }
+    s.at = (R[i] || {}).t || ''; var b = nbBody_(R[i]); if (b.err) { s.err = b.err; s.arr = []; return; }
     var by = {}; b.list.forEach(function (a) { (by[a.routeid] = by[a.routeid] || []).push(a); });
     s.arr = Object.keys(by).map(function (rid) {
       var L = by[rid].sort(function (p, q) { return +p.arrtime - +q.arrtime; }), a = L[0];
