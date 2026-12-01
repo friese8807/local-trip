@@ -1076,7 +1076,7 @@ function nbFetch_(urls, ttl) {
       else {
         var t = String(r.getContentText() || '');
         try { o = { j: JSON.parse(t) }; } catch (e) {
-          var m = t.match(/<(returnAuthMsg|errMsg|resultMsg|headerMsg)>([^<]*)</); o = { err: (m ? m[2] : t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)) || ('응답 ' + r.getResponseCode()) };
+          var m = t.match(/<(returnAuthMsg|errMsg|resultMsg|headerMsg)>([^<]*)</); o = { err: ((m ? m[2] : t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)) || '응답 없음') + ' (' + r.getResponseCode() + ')' };   // 응답 번호를 같이 (초정밀버스 'HTTP 에러' 원인 찾기)
         }
       }
       out[i] = o;
@@ -1416,9 +1416,11 @@ function nbDiag_() {
 function nbProbe_() {
   var k = nbKey_(), P = PropertiesService.getScriptProperties(), d = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd');
   var T = [
-    ['초정밀버스 · 노선(type)', nbQ_('https://apis.data.go.kr/B551982/rte/mst_info?serviceKey=' + k, { pageNo: 1, numOfRows: 2, type: 'json' })],
-    ['초정밀버스 · 위치(type)', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 2, type: 'json' })],
-    ['초정밀버스 · 위치(_type)', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 2, _type: 'json' })],
+    ['초정밀버스 · 함평 위치', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 3, type: 'json', stdgCd: '4686000000' })],
+    ['초정밀버스 · 용인 위치', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 3, type: 'json', stdgCd: '4146000000' })],
+    ['초정밀버스 · 부산 위치', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 3, type: 'json', stdgCd: '2600000000' })],
+    ['초정밀버스 · 서울 강서 위치', nbQ_('https://apis.data.go.kr/B551982/rte/rtm_loc_info?serviceKey=' + k, { pageNo: 1, numOfRows: 3, type: 'json', stdgCd: '1150000000' })],
+    ['초정밀버스 · 용인 노선', nbQ_('https://apis.data.go.kr/B551982/rte/mst_info?serviceKey=' + k, { pageNo: 1, numOfRows: 3, type: 'json', stdgCd: '4146000000' })],
     ['주차장 표준데이터', nbQ_('http://api.data.go.kr/openapi/tn_pubr_prkplce_info_api?serviceKey=' + k, { pageNo: 1, numOfRows: 2, type: 'json' })],
   ];
   var bike = P.getProperty('SEOUL_BIKE_KEY');
