@@ -324,7 +324,8 @@ function liveAround_(list, st, line, to, W) {
     return { x: Math.max(-W, Math.min(W, off)), lbl: trainLbl_(a.msg), exp: !!a.exp, mine: off < 0 || (off === 0 && (a.toward || !anyTw)), at: a.at };
   }).filter(Boolean).sort(function (p, q) { return Math.abs(p.x) - Math.abs(q.x); });
   var sts = []; for (var k = -W; k <= W; k++) sts.push(L.st[rev ? bi - k : bi + k] || '');
-  return { st: sts, tr: tr };
+  var last = L.st.length - 1;
+  return { st: sts, tr: tr, ends: rev ? [L.st[last], L.st[0]] : [L.st[0], L.st[last]] };   // ends: 왼쪽·오른쪽 끝 방면 (위젯 X안 방면 줄)
 }
 function focus_(day, hm, at) {
   var ride = day.filter(function (x) { return x.m === 'ktx' && x.s <= hm && hm < x.e; })[0];
@@ -337,7 +338,7 @@ function focus_(day, hm, at) {
     var a = arrival_(nx.from, nx.to);
     if (a && a.list) {
       var R = liveAround_(a.list, nx.from, nx.line, nx.to, 3);
-      if (R && R.tr.length) { f.rt = R.st; f.live = R.tr; }
+      if (R && R.tr.length) { f.rt = R.st; f.live = R.tr; f.ends = R.ends; }
       f.liveAt = a.at ? a.at.slice(0, 5) : '';
     } else if (a && a.nokey) f.nokey = true;
     return f;

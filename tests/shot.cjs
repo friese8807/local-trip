@@ -35,7 +35,12 @@ const out = arg('out', fs.mkdtempSync(path.join(os.tmpdir(), 'local-trip-'))), d
   await p.route('https://srv.test/**', r => {
     const body = JSON.parse(r.request().postData() || '{}');
     if (body.action === 'widget') return r.fulfill({ body: JSON.stringify({ ok: true, data: server.widget_() }), contentType: 'application/json' });
-    if (body.action === 'arrival') return r.fulfill({ body: JSON.stringify({ ok: true, data: { list: [], at: now.slice(11) } }), contentType: 'application/json' });
+    if (body.action === 'arrival') {   // 기흥역은 가짜 열차 몇 대(노선 띠 모양 보기용), 다른 역은 빈 목록
+      const A = (line, msg, at, cd, away, updn, exp) => ({ line, msg, at, cd, away, sec: away * 120, updn, exp: !!exp, sid: '1075', no: line + at });
+      const list = body.station === '기흥' ? [A('왕십리행 - 신갈방면', '[2]번째 전역 (청명)', '청명', 99, 2, '상행'), A('청량리행 - 신갈방면', '[5]번째 전역 (매탄권선)', '매탄권선', 99, 5, '상행', 1),
+        A('인천행 - 상갈방면', '전역 출발', '신갈', 3, 1, '하행'), A('고색행 - 상갈방면', '[3]번째 전역 (보정)', '보정', 99, 3, '하행')] : [];
+      return r.fulfill({ body: JSON.stringify({ ok: true, data: { list, at: now.slice(11) } }), contentType: 'application/json' });
+    }
     return r.fulfill({ body: load, contentType: 'application/json' });
   });
   if (dv) await p.addInitScript(v => { window.__DV = v; }, dv);
