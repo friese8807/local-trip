@@ -114,6 +114,7 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 - `near {lat, lon, r}`: 지하철 = `FAST_DATA_.S` 좌표로 가까운 역 4곳 → 서울 실시간 도착(`nbSeoulArr_`, 전 노선) → 노선마다 `nbLine_`: 기준역 양쪽 3역 `st`·열차 자리 `tr {x, lbl, exp, goR}`·방면별 `dirs`(노선 순서표 `NB_LINES_`, 2호선은 순환·내선/외선). 수도권 밖(부산 등)은 TAGO 시간표(`nbTT_`, `tt: true`).
   버스 = 위치로 고름: 서울 안 → 서울시(ws.bus.go.kr 정류소 getStationByPos·도착 getStationByUid), 경기 → 경기도 v2(apis.data.go.kr/6410000), 그 밖 → TAGO. 정류장 6곳, 노선별 `{no, type, min, left, next, pos[], low, crowd, seat, off}`.
 - `near` 에 `park`(전국주차장정보표준데이터 — 위치로 찾는 기능이 없어 `nbParkBuild` 가 6시간마다 전부 받아 2km 칸으로 캐시, 트리거 자동 생성)·`bike`(따릉이, 스크립트 속성 `SEOUL_BIKE_KEY`, 서울 안만) — 앱은 위쪽 요약 칩(C안). 위젯 요청(`w`)은 지하철·버스만. 기차 다음 열차는 넣었다가 뺌(서이사님: 필요 없음). 초정밀버스(B551982)는 'HTTP 에러'로 아직 못 씀.
+- `xfer {st}`: 역 갈아타는 길(`nbXfer_`, odcloud 15130556 — `cond[역명::LIKE]` 로만 찾아짐, 환승이동순서가 1로 돌아가면 다른 경로, 엘리베이터 길만, 6시간 캐시).
 - `route {src, rid, stop, ord, name, city}`: 노선 정류장 + 지금 버스 자리 (내 정류장 앞 12·뒤 4개만).
 - `nbdiag`: 지역마다 정류소→도착→노선→버스위치를 실제로 불러 ✓/✗ — 공공데이터 활용신청이 빠진 API 를 찾을 때. 앱 설정의 '공공데이터 연결 점검'.
 - 키: `SEOUL_SUBWAY_KEY`(지하철 실시간), `DATA_GO_KR_KEY`(버스·시간표 — 서울 버스도 data.go.kr 키). 공공데이터 오류는 XML 로 와서 `nbFetch_` 가 이유 글을 꺼낸다.

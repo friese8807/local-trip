@@ -74,6 +74,7 @@ function handle_(req) {
     // 내 주변 실시간 앱 (friese8807.github.io/nearby)
     if (req.action === 'near') return { ok: true, data: near_(req) };
     if (req.action === 'route') return { ok: true, data: nbRoute_(req) };
+    if (req.action === 'xfer') return { ok: true, data: nbXfer_(String(req.st || '')) };
     if (req.action === 'nbdiag') return { ok: true, data: nbDiag_() };
     return { ok: false, code: 'bad', message: '모르는 요청이에요' };
   } catch (err) {
@@ -1374,6 +1375,25 @@ function nbBike_(lat, lon, r) {
     .filter(function (x) { return x.dist <= r; }).sort(function (p, q) { return p.dist - q.dist; }).slice(0, 5) };
 }
 
+/* ── 역 갈아타는 길 (국토교통부_철도역 환승 이동경로 정보, odcloud 15130556 — 엘리베이터로 가는 길만) ──
+ *  cond[역명::LIKE] 로만 찾아짐(EQ 는 0건). 경로 번호가 없어 환승이동순서가 1로 돌아가는 곳에서 나눔. 첫 줄 = 출발 노선·방향, 마지막 줄 = 도착 */
+var NB_XFER_URL_ = 'https://api.odcloud.kr/api/15130556/v1/uddi:26d9d0f2-a4fb-489c-b4b7-dfc6e50ecf76';
+function nbXfer_(st) {
+  var nm = nbNm_(st); if (!nm) return { list: [] };
+  var c = CacheService.getScriptCache(), ck = 'xf:' + nm, h = c.get(ck); if (h) return JSON.parse(h);
+  var o = nbFetch_([NB_XFER_URL_ + '?serviceKey=' + nbKey_() + '&page=1&perPage=300&returnType=JSON&' + encodeURIComponent('cond[역명::LIKE]') + '=' + encodeURIComponent(nm)], 0)[0];
+  if (!o || o.err) return { err: nbErrKo_(o ? o.err : '응답 없음'), list: [] };
+  if (!o.j.data) return { err: nbErrKo_(o.j.msg || o.j.message || '알 수 없는 응답'), list: [] };
+  var rows = o.j.data.filter(function (x) { return nbNm_(x['역명']) === nm; }), paths = [], cur = null;
+  rows.forEach(function (x) {
+    var n = +x['환승이동순서'];
+    if (!cur || n <= 1 || n <= cur.last) { cur = { line: String(x['선명'] || ''), steps: [], last: 0 }; paths.push(cur); }
+    cur.steps.push({ t: String(x['환승이동내용'] || ''), d: String(x['이동내용상세'] || '') }); cur.last = n;
+  });
+  var out = { list: paths.map(function (p) { return { line: p.line, from: p.steps[0].t, to: p.steps[p.steps.length - 1].t, steps: p.steps }; }) };
+  try { c.put(ck, JSON.stringify(out), 21600); } catch (e) {}
+  return out;
+}
 function near_(q) {
   var lat = +q.lat, lon = +q.lon, r = Math.max(200, Math.min(+q.r || 700, 1500));
   if (q.st) {   // 위젯 매개변수로 고정한 역: 그 역 좌표 기준 (수도권 먼저, 없으면 다른 지역 같은 이름)

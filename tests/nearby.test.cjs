@@ -84,6 +84,10 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     if (/getRouteAcctoThrghSttnList/.test(p)) return res(tg([{ nodeord: 1, nodenm: '서면역', nodeid: 'BSB1' }]));
     if (/getRouteAcctoBusLcList/.test(p)) return res(tg([]));
     if (/SubwayInfo/.test(p)) return res(tg([]));
+    if (/odcloud/.test(url)) return res({ currentCount: 9, data: [
+      ...['에버라인 승강장 엘리베이터 이용', '2층 대합실로 이동', '분당선 신갈 방면 승강장 도착'].map((d, i) => ({ 선명: '에버라인', 역명: '기흥역', 환승이동순서: i + 1, 환승이동내용: i ? (i === 2 ? '분당선 신갈 방면' : '이동') : '에버라인 → 분당선 신갈 방면', 이동내용상세: d })),
+      ...['분당선 승강장 엘리베이터 이용', '대합실로 이동', '에버라인 승강장 도착'].map((d, i) => ({ 선명: '분당선', 역명: '기흥역', 환승이동순서: i + 1, 환승이동내용: i === 2 ? '에버라인' : '분당선 → 에버라인', 이동내용상세: d })),
+      { 선명: '에버라인', 역명: '기흥구청역', 환승이동순서: 1, 환승이동내용: '다른 역', 이동내용상세: '다른 역' }] });
     if (/GetCtyCodeList/.test(p)) return res(tg([{ citycode: 11, cityname: '서울' }, { citycode: 26, cityname: '부산' }]));
     if (/GetCtyAcctoTrainSttnList/.test(p)) return res(tg(q.get('cityCode') === '11' ? Array.from({ length: 30 }, (_, i) => ({ nodeid: 'S' + i, nodename: ['서울', '용산', '광명'][i] || '역' + i })) : Array.from({ length: 30 }, (_, i) => ({ nodeid: 'B' + i, nodename: ['부산', '동대구', '대전'][i] || '부' + i }))));
     if (/GetStrtpntAlocFndTrainInfo/.test(p)) return res(tg([{ trainno: '001', traingradename: 'KTX', depplandtime: 20261201053000, arrplandtime: 20261201081000, adultcharge: 59800 },
@@ -103,7 +107,7 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     CalendarApp: {}, Logger: { log() {} }, ScriptApp: { newTrigger: () => ({ timeBased: () => ({ everyHours: () => ({ create() {} }) }) }) }, ContentService: {}, HtmlService: {},
   };
   const names = Object.keys(sandbox);
-  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_ };')(...names.map(k => sandbox[k]));
+  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_ };')(...names.map(k => sandbox[k]));
 }
 
 test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 버스 도착', () => {
@@ -132,6 +136,10 @@ test('주차장 · 따릉이', () => {
   assert.equal(d.park.list.length, 1); assert.equal(d.park.list[0].name, '마곡나루역 공영주차장'); assert.equal(d.park.list[0].bc, 1000);
   assert.equal(d.bike.list.length, 1); assert.deepEqual([d.bike.list[0].name, d.bike.list[0].bikes], ['마곡나루역 2번출구', 7]);
   assert.equal(s.near_({ lat: 37.5668, lon: 126.8273, w: 1 }).park, undefined, '위젯은 지하철·버스만');
+});
+test('역 갈아타는 길: 순서가 1로 돌아가면 다른 경로, 이름이 같은 역만', () => {
+  const s = mk(), X = s.nbXfer_('기흥역');
+  assert.equal(X.list.length, 2); assert.equal(X.list[0].steps.length, 3); assert.equal(X.list[0].from, '에버라인 → 분당선 신갈 방면'); assert.equal(X.list[1].to, '에버라인');
 });
 test('2호선 순환: 내선·외선', () => {
   const s = mk(); const st = s.nbStations_(37.5547, 126.9707, 300).map(x => x.name); assert.ok(st.includes('서울'), '서울역 좌표');
