@@ -1439,7 +1439,7 @@ function nbPath_(q) {
     return { time: +it.time || 0, dist: +it.distance || 0, legs: legs };
   });
   paths.forEach(function (p) { var l = p.legs[0]; if (!l) return; try { p.live = l.kind === 'sub' ? nbLiveSub_(l) : nbLiveBus_(l); } catch (e) {} });
-  paths.forEach(function (p) { p.legs.forEach(function (l) { try { var g = nbLegPts_(l); if (g) l.pts = g; } catch (e) {} }); });   // 지도 선: 노선을 따라
+  paths.forEach(function (p) { p.legs.forEach(function (l) { try { var g = nbLegPts_(l); if (g) { l.pts = g; if (!(l.fy > 0)) { l.fy = g[0][0]; l.fx = g[0][1]; } if (!(l.ty > 0)) { l.ty = g[g.length - 1][0]; l.tx = g[g.length - 1][1]; } } } catch (e) {} }); });   // 지도 선: 노선을 따라 (지하철 구간은 좌표 없이 와서 역 좌표로 채움)
   return { paths: paths, at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss') };
 }
 /* 길 안내 지도 선 (서이사님: '지하철 라인, 도로 라인에 따라'): 지하철 = 노선 순서표(NB_LINES_)의 역 좌표를 차례로,

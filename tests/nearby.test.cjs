@@ -112,7 +112,7 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     CalendarApp: {}, Logger: { log() {} }, ScriptApp: { newTrigger: () => ({ timeBased: () => ({ everyHours: () => ({ create() {} }) }) }) }, ContentService: {}, HtmlService: {},
   };
   const names = Object.keys(sandbox);
-  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_, nbStList_, nbPlace_, nbPath_, nbFavs_ };')(...names.map(k => sandbox[k]));
+  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_, nbStList_, nbPlace_, nbPath_, nbFavs_, nbLegPts_ };')(...names.map(k => sandbox[k]));
 }
 
 test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 버스 도착', () => {
@@ -212,4 +212,8 @@ test('길 안내 지도 선: 지하철은 노선의 역을 따라, 버스는 도
   const s = mk(), R = s.nbPath_({ lat: 37.5668, lon: 126.8273, x: 126.9707, y: 37.5547 });
   const sub = R.paths[0].legs[0].pts; assert.ok(sub.length >= 4, '마곡나루→서울 공항철도 역들'); assert.deepEqual(sub[0].map(Math.round), [38, 127]);
   const bus = R.paths[1].legs[0].pts; assert.ok(bus && bus.length > 10, '601 도로 모양'); assert.ok(Math.abs(bus[0][1] - 126.8275) < 0.004);
+});
+test('길 안내: 좌표 없이 온 지하철 구간도 역 좌표로 채움', () => {
+  const s = mk(), L = { kind: 'sub', no: '9호선', from: '양천향교', to: '신논현' };
+  const g = s.nbLegPts_ ? s.nbLegPts_(L) : null; assert.ok(g && g.length > 10, '9호선 양천향교→신논현 역들');
 });
