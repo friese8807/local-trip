@@ -1426,8 +1426,10 @@ function nbPlace_(q) {
 }
 var NB_SUBNM_ = /호선|선$|철도|GTX|경전철|신분당|분당|중앙|경춘|경강|서해|우이|신림|김포|에버라인|의정부/;
 function nbPath_(q) {
+  var d = Math.round(nbDist_(+q.lat, +q.lon, +q.y, +q.x));
+  if (d < 600) return { here: true, dist: d, paths: [] };   // 바로 근처: 서울시 길 찾기는 출발·도착이 가까우면 'XML Parsing Error' 를 돌려줌 (기흥역에서 기흥역)
   var b = nbBody_(nbFetch_([nbQ_(NB_PATH_ + 'getPathInfoByBusNSub?serviceKey=' + nbKey_(), { startX: q.lon, startY: q.lat, endX: q.x, endY: q.y, resultType: 'json' })], 60)[0]);
-  if (b.err) return { err: b.err, paths: [] };
+  if (b.err) return { err: /XML Parsing|결과가 없|NODATA/i.test(b.err) ? '서울시 길 찾기에 이 구간 경로가 없어요' : b.err, dist: d, paths: [] };
   var paths = b.list.slice(0, 3).map(function (it) {
     var legs = nbArr_(it.pathList).map(function (l) {
       var no = String(l.routeNm || ''), sub = NB_SUBNM_.test(no) && !/^\d+$/.test(no);

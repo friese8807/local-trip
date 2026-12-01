@@ -203,3 +203,7 @@ test('즐겨찾기: 멀리 있는 역·정류장도 모두 (기흥에 있어도 
   assert.ok(d.bus[0].arr.length && d.bus[1].arr.length); assert.equal(d.bus[1].dist, 0);
   assert.match(d.err, /없는역/);
 });
+test('길 안내: 바로 근처면 서울시 길 찾기를 부르지 않고 걸어서', () => {
+  const s = mk(), R = s.nbPath_({ lat: 37.2752, lon: 127.1159, x: 127.1162, y: 37.2755 });
+  assert.ok(R.here); assert.ok(R.dist < 100); assert.equal(R.paths.length, 0);
+});
