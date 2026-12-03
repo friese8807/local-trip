@@ -766,6 +766,12 @@ function fillTrip_(tr, ev, trainCal) {
   (same.__with || []).forEach(function (n) { if (!same[n]) same[n] = { n: n, r: '', team: '', rank: '', place: same.__myPlace || '', from: tr.from, to: tr.to, purpose: '', with: true, ext: true, w: '' }; });
   delete same.__with; delete same.__myPlace;
   // 출장지 회의·종일 일정의 참석자도 같은 곳에 있던 사람 (프리랜서(문설주, 송인원)·인턴(강우석) 처럼 괄호 안 이름도)
+  // 우리 직원(휴가&출장 캘린더에 '팀/(직급) 이름' 으로 나온 적 있는 사람)만 — 다른 회사·외부 참석자는 뺌(서이사님: '우리 직원 아니면 빼줘', 12/3 메타지아·이에스 사례)
+  var staff = staff_();
+  // 우리 쪽 사람 이름만: 직원 명단에 있거나, '프리랜서(문설주, 송인원)'·'인턴(강우석)' 처럼 우리 프리랜서·인턴으로 적힌 사람 (예전에 넣기로 한 것)
+  var crew = function (att) { var free = {}; (att || []).forEach(function (a) { var re = /(프리랜서|프리렌서|인턴)\s*\(([^)]*)\)/g, m;
+      while ((m = re.exec(String(a)))) names_([m[2]]).forEach(function (n) { free[n] = 1; }); });
+    return names_(att).filter(function (n) { return staff[n] || free[n]; }); };
   var seenAt = function (n, d, place, title) {
     if (!n || n === me) return; var o = same[n];
     if (o) { if (d < o.from) o.from = d; if (d > o.to) o.to = d; return; }   // 신청서 기간보다 길게 출장지 일정에 있으면 막대를 늘림
@@ -773,17 +779,28 @@ function fillTrip_(tr, ev, trainCal) {
   };
 
   // 내 일정이 아니어도, 장소가 출장지(부산 기관 등)인 팀 일정의 '인원·참석자·출장자' 도 같은 곳 사람
-  (tr.teamAt || []).forEach(function (o) { names_(o.att).forEach(function (n) { for (var d = o.from; d <= o.to; d = addDays_(d, 1)) seenAt(n, d, o.place, o.title); }); });
+  (tr.teamAt || []).forEach(function (o) { crew(o.att).forEach(function (n) { for (var d = o.from; d <= o.to; d = addDays_(d, 1)) seenAt(n, d, o.place, o.title); }); });
   delete tr.teamAt;
   Object.keys(tr.days).forEach(function (d) {
-    tr.days[d].forEach(function (x) { if (x.k === 'meet') names_(x.att).forEach(function (n) { seenAt(n, d, x.place, x.title.replace(/^\[[^\]]+\]\s*/, '')); }); });
-    (tr.allday[d] || []).forEach(function (x) { names_(x.att).forEach(function (n) { seenAt(n, d, x.place || tr.dest.city, x.title.replace(/^\[[^\]]+\]\s*/, '')); }); });
+    tr.days[d].forEach(function (x) { if (x.k === 'meet') crew(x.att).forEach(function (n) { seenAt(n, d, x.place, x.title.replace(/^\[[^\]]+\]\s*/, '')); }); });
+    (tr.allday[d] || []).forEach(function (x) { crew(x.att).forEach(function (n) { seenAt(n, d, x.place || tr.dest.city, x.title.replace(/^\[[^\]]+\]\s*/, '')); }); });
   });
   var L = Object.keys(same).map(function (k) { return same[k]; });
   L.forEach(function (o) { if (!o.src) o.src = o.ext ? '동행' : '출장'; });
   L.sort(function (a, b) { return (b.with - a.with) || ((a.src === '일정') - (b.src === '일정')) || (a.from < b.from ? -1 : a.from > b.from ? 1 : 0) || (a.n < b.n ? -1 : 1); });
   tr.mates = { same: L };
   tr.project = '';
+}
+
+/** 우리 직원 명단 {이름: 1}: 휴가&출장 캘린더 최근 반년 설명의 '팀/(직급) 이름 : …' 줄에서 모음. 스크립트 속성 STAFF 에 7일 보관(처음 한 번만 반년 치를 읽음) */
+function staff_() {
+  var P = PropertiesService.getScriptProperties(), hit = P.getProperty('STAFF');
+  try { if (hit) { var j = JSON.parse(hit); if (Date.now() - j.at < 7 * 864e5) return j.n; } } catch (e) {}
+  var cal = CalendarApp.getCalendarsByName(cfg_('ABS_CAL'))[0], out = {};
+  if (cal) { var now = new Date(); cal.getEvents(new Date(now.getTime() - 180 * 864e5), new Date(now.getTime() + 60 * 864e5)).forEach(function (x) {
+    String(x.getDescription() || '').split(/\n/).forEach(function (line) { var m = line.match(/^\s*([^/]+)\/\(([^)]+)\)\s*(\S+)\s*:/); if (m) out[m[3]] = 1; }); }); }
+  try { P.setProperty('STAFF', JSON.stringify({ at: Date.now(), n: out })); } catch (e) {}
+  return out;
 }
 
 /** 휴가&출장 일정 설명: "해양SI 1팀/(이사) 서의성 : 해양수산부(별관)(11/27~11/29)_목적…" 한 줄에 한 사람 */
