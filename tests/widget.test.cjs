@@ -56,6 +56,24 @@ test('지금 할 일: 기차 안 → 도착까지, 회의 전 → 회의, 하루
   assert.ok(s.includes('08:00') && s.includes('KTX-산천 370'), s);
 });
 
+test('기차·버스·비행기 탈 때 오른쪽에 그 종류 표 (A안): 이름·출발 → 도착·시각·좌석', async () => {
+  const fx = require('./fixtures.cjs');
+  const cals = E => { const c = fx(E);
+    c['업무할일'].push(E('서부산(사상) → 여수 고속버스', '2026-12-04', '09:00', '11:40', { desc: '좌석: 일반1 (13번)\n고속회사: 가나고속\n등급: 우등' }));
+    c['업무할일'].push(E('✈️ 김해→김포 에어부산 BX8013 (오는 편) @ 31F', '2026-12-05', '14:00', '15:05', { desc: '출발: 김해(PUS)\n도착: 김포(GMP)' }));
+    return c; };
+  const k = await draw('medium', gas({ now: '2026-12-03T10:41' }).widget_());
+  for (const w of ['🚄 KTX-산천 313', '동탄', '부산', '3호차 3C', '11분']) assert.ok(k.includes(w), `${w} 없음: ${k}`);
+  const bd = gas({ now: '2026-12-04T10:20', cals: cals(gas.event) }).widget_();
+  assert.equal(bd.focus.k, 'ride'); assert.equal(bd.focus.m, 'bus');
+  const b = await draw('medium', bd);
+  for (const w of ['🚌 고속버스 · 가나고속', '서부산(사상)', '여수', '우등 13번', '고속버스 · 가나고속 타는 중']) assert.ok(b.includes(w), `${w} 없음: ${b}`);
+  const ad = gas({ now: '2026-12-05T13:40', cals: cals(gas.event) }).widget_();
+  assert.equal(ad.focus.m, 'air');
+  const a = await draw('medium', ad);
+  for (const w of ['✈︎ 에어부산 BX8013', 'PUS', 'GMP', '31F', '20분 뒤', '김해공항에서']) assert.ok(a.includes(w), `${w} 없음: ${a}`);
+});
+
 test('잠금 화면 한 줄', async () => {
   const s = await draw('accessoryInline', gas({ now: '2026-12-03T07:55' }).widget_());
   assert.match(s, /🚄 동탄역 08:22 · 27분 뒤/);

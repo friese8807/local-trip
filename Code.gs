@@ -328,9 +328,18 @@ function liveAround_(list, st, line, to, W) {
   var last = L.st.length - 1;
   return { st: sts, tr: tr, ends: rev ? [L.st[last], L.st[0]] : [L.st[0], L.st[last]] };   // ends: 왼쪽·오른쪽 끝 방면 (위젯 X안 방면 줄)
 }
+/* 위젯 표 모양(기차표·버스 승차권·항공권)에 쓰는 칸 */
+var TKT_M_ = { ktx: 1, bus: 1, air: 1 };
+function tkt_(x, o) {
+  o.m = x.m; o.line = x.line; o.s = x.s; o.e = x.e; o.from = x.from; o.to = x.to; o.seat = x.seat || '';
+  if (x.m === 'ktx') { o.car = x.car || ''; o.dir = dirOf_(x); o.no = (String(x.line).match(/\d+/) || [''])[0]; }
+  if (x.m === 'bus') { o.ft = x.ft || x.from; o.et = x.et || x.to; o.co = x.co || ''; o.grade = x.grade || ''; o.kind = x.kind || '고속버스'; }
+  if (x.m === 'air') { o.fc = x.fc || ''; o.tc = x.tc || ''; o.air = x.air || ''; o.no = x.no || ''; o.cls = x.cls || ''; }
+  return o;
+}
 function focus_(day, hm, at) {
-  var ride = day.filter(function (x) { return x.m === 'ktx' && x.s <= hm && hm < x.e; })[0];
-  if (ride) return { k: 'ride', s: ride.s, e: ride.e, from: ride.from, to: ride.to, line: ride.line, min: toMin_(ride.e) - at };
+  var ride = day.filter(function (x) { return TKT_M_[x.m] && x.s <= hm && hm < x.e; })[0];
+  if (ride) return tkt_(ride, { k: 'ride', min: toMin_(ride.e) - at });
   var nx = day.filter(function (x) { return x.s >= hm; })[0];
   if (!nx) return null;
   var min = toMin_(nx.s) - at;
@@ -344,7 +353,7 @@ function focus_(day, hm, at) {
     } else if (a && a.nokey) f.nokey = true;
     return f;
   }
-  if (nx.k === 'move' && nx.m === 'ktx') return { k: 'ktx', s: nx.s, e: nx.e, from: nx.from, to: nx.to, line: nx.line, car: nx.car || '', seat: nx.seat || '', dir: dirOf_(nx), min: min };
+  if (nx.k === 'move' && TKT_M_[nx.m]) return tkt_(nx, { k: 'ktx', min: min });   // 곧 탈 기차·버스·비행기 (k 는 예전 이름 그대로, 종류는 m)
   if (nx.k === 'meet') return { k: 'meet', s: nx.s, title: nx.title.replace(/^\[[^\]]+\]\s*/, ''), place: nx.place || '', min: min };
   return { k: 'move', s: nx.s, from: nx.from, to: nx.to, line: nx.line, min: min };
 }

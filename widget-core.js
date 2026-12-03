@@ -61,7 +61,7 @@ const SMALL_W = (() => { let sw = 393; try { sw = Device.screenSize().width; } c
 // 지하철 노선 공식 색 (앱 LINE_COLOR 와 같게, 자주 타는 것만)
 const LC = [[/수인|분당/, "#F5A200"], [/GTX/i, "#9A6292"], [/공항/, "#0090D2"], [/9호선/, "#BDB092"], [/신분당/, "#D4003B"], [/1호선/, "#0052A4"], [/2호선/, "#00A84D"], [/3호선/, "#EF7C1C"], [/4호선/, "#00A5DE"]];
 const lineCol = l => new Color((LC.find(([r]) => r.test(l || "")) || [0, "#F5A200"])[1]);
-const DOT = { ktx: new Color("#4f93c9"), meet: new Color("#a58ae6"), sub: new Color("#F5A200"), gtx: new Color("#9A6292"), walk: C.sub };
+const DOT = { bus: new Color("#1f9d55"), air: new Color("#2f8fc4"), ktx: new Color("#4f93c9"), meet: new Color("#a58ae6"), sub: new Color("#F5A200"), gtx: new Color("#9A6292"), walk: C.sub };
 const left = n => n >= 60 ? dur(n) : `${Math.max(0, n)}분`;
 /* 출발까지 D-n / 출장 n일째 (앱 출장 카드와 같게) */
 function dday(d) { const t = d.trip; if (!t) return null; const n = Math.round((new Date(t.from) - new Date(d.today)) / 864e5);
@@ -76,9 +76,11 @@ function hero(f, d) {
        종착·시발역(동탄 등)에서는 실시간 자료에 들어오는 열차만 잡혀 내가 탈 열차와 다를 수 있음 */
     big: `${left(f.min)} 뒤`, cap: `${f.s} ${f.st || f.from} → ${f.to}`,
     foot: live ? `실시간 · ${live.at} ${live.lbl}` : f.nokey ? "실시간은 인증키를 넣으면 보여요" : `${f.line}`, strip: f.rt && f.live && f.live.length ? f : null };
+  if (f.k === "ktx" && f.m && f.m !== "ktx") { const T = TK[f.m]; return { head: `지금 · ${f.s} ${T.at(f)}에서 ${T.name(f)}`, sm: `${T.ic} ${T.at(f)} ${f.s}`,
+    big: `${left(f.min)} 뒤`, cap: `${T.a(f)} ${f.s} → ${T.b(f)} ${f.e}`, foot: T.seat(f) ? "좌석 " + T.seat(f) : T.name(f) }; }
   if (f.k === "ktx") return { head: `지금 · ${f.s} ${f.from}역에서 ${f.line}`, sm: `🚄 ${f.from}역 ${f.s}`,
     big: `${left(f.min)} 뒤`, cap: `${f.from} ${f.s} → ${f.to} ${f.e}`, foot: [f.car ? `${f.car}호차 ${f.seat}${plug(f)}` : f.line, f.dir ? (f.dir === "역방향" ? "⇠ " : "⇢ ") + f.dir : ""].filter(String).join(" · ") };
-  if (f.k === "ride") return { head: `지금 · ${f.line} 타는 중`, sm: `🚄 ${f.to} ${f.e}`, big: left(f.min), cap: `${f.to} ${f.e} 도착까지`, foot: `${f.from} → ${f.to}` };
+  if (f.k === "ride") return { head: `지금 · ${f.m && f.m !== "ktx" ? TK[f.m].name(f) : f.line} 타는 중`, sm: `${TK[f.m || "ktx"].ic} ${f.to} ${f.e}`, big: left(f.min), cap: `${f.to} ${f.e} 도착까지`, foot: `${f.from} → ${f.to}` };
   return { head: `지금 · 다음 회의 ${f.s}`, sm: `💼 ${f.s}`, big: `${left(f.min)} 뒤`, cap: f.title, foot: f.place };
 }
 /* 실시간 노선 띠 X안 (앱 상세 시트·'내 주변 실시간' 위젯과 같게): 가운데가 내가 타는 역, 양쪽 3역.
@@ -124,6 +126,26 @@ function ticket(w, k, label) {
   const t2 = hstack(t); txt(t2, k.s, 22, C.ink, "rb", 0.6); t2.addSpacer(6); txt(t2, k.from, 13, C.ink, "b"); t2.addSpacer();
   txt(t2, `── ${dur(toMin(k.e) - toMin(k.s))} ─→`, 11, C.sub); t2.addSpacer(); txt(t2, k.to, 13, C.ink, "b"); t2.addSpacer(6); txt(t2, k.e, 22, C.ink, "rb", 0.6);
 }
+/* 지금 타는·곧 탈 표 (앱 기차표·버스 승차권·항공권과 같은 색): 종류별 이름·출발·도착·좌석 */
+const TK = {
+  ktx: { ic: "🚄", col: "#1f6fb2", name: f => f.line, at: f => f.from + "역", a: f => f.from, b: f => f.to,
+    seat: f => f.seat, seatSub: f => f.car ? f.car + "호차" : "", note: f => [plug(f).trim(), f.dir ? (f.dir === "역방향" ? "⇠ " : "⇢ ") + f.dir : ""].filter(String).join(" ") },
+  bus: { ic: "🚌", col: "#1f9d55", name: f => f.kind + (f.co ? " · " + f.co : ""), at: f => f.ft + " 터미널", a: f => f.ft || f.from, b: f => f.et || f.to,
+    seat: f => f.seat ? f.seat + "번" : "", seatSub: f => f.grade || "", note: () => "" },
+  air: { ic: "✈︎", col: "#2f8fc4", name: f => [f.air, f.no].filter(String).join(" ") || "비행기", at: f => f.from + "공항", a: f => f.fc || f.from, b: f => f.tc || f.to,
+    seat: f => f.seat, seatSub: f => f.cls || "", note: () => "" } };
+const isTk = f => f && (f.k === "ride" || f.k === "ktx");
+/* A안(서이사님 고름, 12/3): 오른쪽 작은 표 — 색 머리띠(종류·이름), 출발 → 도착 크게, 시각, 좌석 칸 */
+function tkMini(p, f, wd) {
+  const T = TK[f.m || "ktx"], col = new Color(T.col), b = vstack(p); b.size = new Size(wd, 0); b.cornerRadius = 12; b.backgroundColor = new Color(T.col, DARK ? 0.18 : 0.08);
+  const hd = hstack(b); hd.size = new Size(wd, 20); hd.backgroundColor = col; hd.setPadding(0, 8, 0, 8); txt(hd, `${T.ic} ${T.name(f)}`, 10.5, Color.white(), "b", 0.6); hd.addSpacer();
+  const bd = vstack(b); bd.setPadding(5, 8, 6, 8);
+  const r = hstack(bd); r.size = new Size(wd - 16, 0); txt(r, T.a(f), 15, C.ink, "b", 0.5); r.addSpacer(); txt(r, "→", 12, col, "b"); r.addSpacer(); txt(r, T.b(f), 15, C.ink, "b", 0.5);
+  const t = hstack(bd); t.size = new Size(wd - 16, 0); txt(t, f.s, 11, C.sub, "s"); t.addSpacer(); txt(t, f.e, 11, C.sub, "s");
+  bd.addSpacer(4);
+  if (T.seat(f)) { const s = hstack(bd); s.size = new Size(wd - 16, 0); const c = s.addStack(); c.backgroundColor = col; c.cornerRadius = 6; c.setPadding(1, 6, 1, 6);
+    txt(c, [T.seatSub(f), T.seat(f)].filter(String).join(" "), 12, Color.white(), "b", 0.6); s.addSpacer(4); txt(s, T.note(f), 10, C.sub, "s", 0.6); s.addSpacer(); }
+}
 function listRow(p, x) {
   const r = hstack(p); r.setPadding(3, 0, 3, 0);
   const dt = r.addStack(); dt.size = new Size(8, 8); dt.cornerRadius = 4; dt.backgroundColor = x.done ? C.track : DOT[x.k] || C.sub; r.addSpacer(7);
@@ -152,7 +174,7 @@ function smallTrain(w, d) {
 }
 
 /* ── 중간 위젯 A안: 지금 할 일 + 시간 막대 + 남은 일정 (오늘 일정이 있는 날) ── */
-const DOTH = { ktx: "#4f93c9", meet: "#a58ae6", sub: "#F5A200", gtx: "#9A6292", walk: "#8a94a3" };
+const DOTH = { bus: "#1f9d55", air: "#2f8fc4", ktx: "#4f93c9", meet: "#a58ae6", sub: "#F5A200", gtx: "#9A6292", walk: "#8a94a3" };
 /* 시간 막대: 오늘 일정 칸(종류 색, 지난 건 옅게) + 지금 빨간 선 + 아래 시각 눈금 */
 /* 시간 막대: 하루 0~24시 전체. 오늘 일정 칸(종류 색, 지난 건 옅게) + 지금 빨간 선 + 아래 6시간 눈금 */
 function timeBar(p, L, at, width) {
@@ -166,7 +188,7 @@ function timeBar(p, L, at, width) {
   (width < 200 ? [0, 12, 24] : [0, 6, 12, 18, 24]).forEach(hh => { const x = X(hh * 60); c.drawTextInRect(`${hh}시`, new Rect(hh === 0 ? 0 : hh === 24 ? width - 24 : x - 12, 14, 24, 12)); });
   const im = p.addImage(c.getImage()); im.imageSize = new Size(width, H);
 }
-const KI = { ktx: "🚄", meet: "💼", sub: "🚇", gtx: "🚇", walk: "🚶" };
+const KI = { bus: "🚌", air: "✈︎", ktx: "🚄", meet: "💼", sub: "🚇", gtx: "🚇", walk: "🚶" };
 function miniRow(p, x, now, w, fs = 13) {
   const r = hstack(p); if (w) r.size = new Size(w, fs + 6);
   const c = x.done ? C.sub : C.ink;
@@ -188,7 +210,8 @@ function mediumToday(w, d, big) {
   /* A안: 왼쪽 지금 할 일(큰 글씨), 오른쪽 남은 일정(지하철 타기 전이면 실시간 노선 띠), 아래 하루 24시간 막대 */
   w.addSpacer(4); const r = hstack(w); r.topAlignContent(); const LW = Math.round(CW * 0.52), RW = CW - LW - 8;   // 왼쪽 큰 글씨 52%, 오른쪽 일정·실시간 띠
   heroCol(r, LW); r.addSpacer(8);
-  if (h && h.strip) { const s = vstack(r); strip(s, f, RW); }
+  if (isTk(f)) tkMini(r, f, RW);   // 기차·버스·비행기 타기 전·타는 중: 오른쪽에 작은 표
+  else if (h && h.strip) { const s = vstack(r); strip(s, f, RW); }
   else if (!big) { const b = vstack(r); rest.slice(0, 4).forEach((x, j) => miniRow(b, x, j === 0, RW, 12.5)); }
   else if (d.train && !(f && (f.k === "ktx" || f.k === "ride"))) {   // 큰 위젯 오른쪽: 다음 기차 (아래 목록과 겹치지 않게)
     const k = d.train, b = vstack(r); b.size = new Size(RW, 0); b.backgroundColor = C.band; b.cornerRadius = 12; b.setPadding(7, 10, 7, 10);
