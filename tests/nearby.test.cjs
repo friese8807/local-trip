@@ -88,6 +88,8 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     if (/getSttnAcctoArvlPrearngeInfoList/.test(p)) return res(tg(tago.arr[q.get('nodeId')] || []));
     if (/getRouteAcctoThrghSttnList/.test(p)) return res(tg([{ nodeord: 1, nodenm: '서면역', nodeid: 'BSB1' }]));
     if (/getRouteAcctoBusLcList/.test(p)) return res(tg([]));
+    if (/GetKwrdFndSubwaySttnList/.test(p)) return res(tg(q.get('subwayStationName') === '부산진' ? [{ subwayStationId: 'MTRBS1114', subwayStationName: '부산진', subwayRouteName: '1호선' }] : []));   // 실제처럼 노선 이름에 '부산'이 없을 수 있음
+    if (/GetSubwaySttnAcctoSchdulList/.test(p)) return res(tg(Array.from({ length: 120 }, (_, i) => ({ depTime: String(500 + Math.floor(i * 10 / 60) * 100 + (i * 10) % 60).padStart(4, '0') + '00', endSubwayStationNm: q.get('upDownTypeCode') === 'U' ? '노포' : '다대포해수욕장' }))));
     if (/SubwayInfo/.test(p)) return res(tg([]));
     if (/odcloud/.test(url)) return res({ currentCount: 9, data: [
       ...['에버라인 승강장 엘리베이터 이용', '2층 대합실로 이동', '분당선 신갈 방면 승강장 도착'].map((d, i) => ({ 선명: '에버라인', 역명: '기흥역', 환승이동순서: i + 1, 환승이동내용: i ? (i === 2 ? '분당선 신갈 방면' : '이동') : '에버라인 → 분당선 신갈 방면', 이동내용상세: d })),
@@ -112,7 +114,7 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     CalendarApp: {}, Logger: { log() {} }, ScriptApp: { newTrigger: () => ({ timeBased: () => ({ everyHours: () => ({ create() {} }) }) }) }, ContentService: {}, HtmlService: {},
   };
   const names = Object.keys(sandbox);
-  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_, nbStList_, nbPlace_, nbPath_, nbFavs_, nbLegPts_ };')(...names.map(k => sandbox[k]));
+  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_, nbStList_, nbPlace_, nbPath_, nbFavs_, nbLegPts_, nbTT_ };')(...names.map(k => sandbox[k]));
 }
 
 test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 버스 도착', () => {
@@ -173,6 +175,11 @@ test('부산: TAGO 버스, 지하철은 시간표', () => {
   const s = mk(), d = s.near_({ lat: 35.1578, lon: 129.0598, r: 500 });
   assert.equal(d.src, 'tago'); assert.equal(d.bus[0].arr[0].min, 5); assert.equal(d.bus[0].arr[0].next, 15);
   const sm = d.subway.find(x => x.name === '서면'); assert.ok(sm && sm.lines.every(l => l.tt));
+});
+test('부산 지하철 시간표: 노선 이름에 부산이 없어도 역을 찾음, 못 찾으면 이유', () => {
+  const s = mk(), L = s.nbTT_('부산진', '부산 1호선');
+  assert.ok(!L.note); assert.equal(L.dirs.length, 2); assert.deepEqual(L.dirs.map(d => d.arr[0] && d.arr[0].term).filter(Boolean).length <= 2, true);
+  assert.match(s.nbTT_('서면', '부산 1호선').note, /서면역을 찾지 못했어요/);
 });
 test('서울 노선 상세: 내 정류장·버스 자리', () => {
   const s = mk(), R = s.nbRoute_({ src: 'seoul', rid: 'R6642', stop: '16187', ord: 23 });

@@ -1205,10 +1205,14 @@ function nbTT_(st, name) {
   var num = (name.match(/(\d)호선/) || [])[1], P = PropertiesService.getScriptProperties(), pk = 'TTID:' + name + ':' + st, id = P.getProperty(pk);
   if (!id && ttKey_()) {
     var list = ttApi_('GetKwrdFndSubwaySttnList', { subwayStationName: st }) || [];
-    var m = list.filter(function (a) { var rn = String(a.subwayRouteName || ''); return stNm_(a.subwayStationName) === st && (!num || rn.indexOf(num) >= 0) && (!/^부산/.test(name) || /부산/.test(rn)); })[0];
+    var same = list.filter(function (a) { return stNm_(a.subwayStationName) === st; }), rn = function (a) { return String(a.subwayRouteName || ''); };
+    // 노선 이름이 '부산1호선'·'부산 도시철도 1호선'·'1호선' 등 제각각 → 번호·지역이 맞는 것 먼저, 없으면 번호만, 그 이름의 역이 한 곳뿐이면 그것
+    var m = same.filter(function (a) { return (!num || rn(a).indexOf(num) >= 0) && (!/^부산/.test(name) || /부산/.test(rn(a))); })[0]
+      || same.filter(function (a) { return num && rn(a).indexOf(num) >= 0 && !/서울|수도권|인천|대구|광주|대전/.test(rn(a)); })[0]
+      || (same.length === 1 ? same[0] : null);
     if (m) { id = m.subwayStationId; P.setProperty(pk, id); }
   }
-  if (!id) { out.dirs = []; out.note = '시간표를 찾지 못했어요'; return out; }
+  if (!id) { out.dirs = []; out.note = !ttKey_() ? '시간표 키(DATA_GO_KR_KEY)가 없어요' : '국토교통부 시간표에서 ' + st + '역을 찾지 못했어요'; return out; }
   var k2 = new Date(Date.now() + 9 * 3600e3), wd = k2.getUTCDay(), day = wd === 6 ? '02' : wd === 0 ? '03' : '01', now = ('0' + k2.getUTCHours()).slice(-2) + ':' + ('0' + k2.getUTCMinutes()).slice(-2);
   out.dirs = ['U', 'D'].map(function (ud) {
     var T = ttDay_(id, day, ud).filter(function (t) { return t[0] >= now; }).slice(0, 3);
@@ -1572,7 +1576,7 @@ function nbDiag_() {
     add(z[0] + ' · 노선', !!R.stops, R.stops ? R.stops.length + '개 정류장' : R.err);
     if (R.stops) add(z[0] + ' · 버스위치', !R.err, R.err || R.buses.length + '대');
   });
-  var tt = ttApi_('GetKwrdFndSubwaySttnList', { subwayStationName: '서면' }); add('TAGO 지하철 시간표', !!(tt && tt.length), tt ? tt.length + '곳' : '응답 없음');
+  var tt = ttApi_('GetKwrdFndSubwaySttnList', { subwayStationName: '서면' }); add('TAGO 지하철 시간표', !!(tt && tt.length), tt ? tt.length + '곳' + (tt.length ? ' (' + tt.map(function (a) { return a.subwayRouteName; }).join(', ') + ')' : '') : '응답 없음');
   nbProbe_().forEach(function (x) { out.push(x); });
   return out;
 }
