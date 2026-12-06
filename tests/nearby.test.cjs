@@ -70,6 +70,10 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
   const fetch = url => {
     const u = new URL(url), q = u.searchParams, p = u.pathname;
     if (unreg.some(x => p.includes(x))) return res(jsonErr ? { OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: 'SERVICE ERROR', returnAuthMsg: 'SERVICE_KEY_IS_NOT_REGISTERED_ERROR', returnReasonCode: '30' } } } : xmlErr);
+    if (/realtimePosition/.test(url)) return res({ realtimePositionList: [
+      { subwayId: '1065', statnNm: '김포공항', statnTnm: '서울', updnLine: '0', trainSttus: '1', directAt: '0', lstcarAt: '0' },
+      { subwayId: '1065', statnNm: '홍대입구', statnTnm: '인천공항2터미널', updnLine: '1', trainSttus: '2', directAt: '0', lstcarAt: '0' },
+      { subwayId: '1065', statnNm: '서울', statnTnm: '인천공항2터미널', updnLine: '1', trainSttus: '0', directAt: '1', lstcarAt: '0' }] });
     if (/swopenapi/.test(url)) return res({ errorMessage: { code: 'INFO-000' }, realtimeArrivalList: SUB[decodeURIComponent(p.split('/').pop())] || [] });
     if (/getLocationInfo/.test(p)) return res(seoul([{ poiId: '1', poiNm: '해양수산부', gpsX: '129.04', gpsY: '35.11' }, { poiId: '2', poiNm: '서울역', gpsX: '126.9707', gpsY: '37.5547' }]));
     if (/getPathInfoByBusNSub/.test(p)) return res(seoul([{ distance: '13000', time: '42', pathList: [
@@ -114,7 +118,7 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
     CalendarApp: {}, Logger: { log() {} }, ScriptApp: { newTrigger: () => ({ timeBased: () => ({ everyHours: () => ({ create() {} }) }) }) }, ContentService: {}, HtmlService: {},
   };
   const names = Object.keys(sandbox);
-  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_, nbStList_, nbPlace_, nbPath_, nbFavs_, nbLegPts_, nbTT_ };')(...names.map(k => sandbox[k]));
+  return new Function(...names, CODE + '\nreturn { near_, nbRoute_, nbDiag_, handle_, nbStations_, nbPark_, nbBike_, nbXfer_, nbStList_, nbPlace_, nbPath_, nbFavs_, nbLegPts_, nbTT_, nbSubLine_ };')(...names.map(k => sandbox[k]));
 }
 
 test('마곡나루 근처: 지하철 노선 띠·열차 자리·방면, 서울 버스 도착', () => {
@@ -180,6 +184,13 @@ test('부산 지하철 시간표: 노선 이름에 부산이 없어도 역을 �
   const s = mk(), L = s.nbTT_('부산진', '부산 1호선');
   assert.ok(!L.note); assert.equal(L.dirs.length, 2); assert.deepEqual(L.dirs.map(d => d.arr[0] && d.arr[0].term).filter(Boolean).length <= 2, true);
   assert.match(s.nbTT_('서면', '부산 1호선').note, /서면역을 찾지 못했어요/);
+});
+test('지하철 노선 전체: 모든 역 + 열차 자리, 나에게 오는 열차는 몇 정거장 전', () => {
+  const s = mk(), R = s.nbSubLine_({ n: '공항철도', st: '마곡나루' });
+  assert.equal(R.st[R.me], '마곡나루'); assert.ok(R.st.length > 10); assert.equal(R.tr.length, 3);
+  const g = R.tr.find(t => R.st[t.i] === '김포공항'), h = R.tr.find(t => R.st[t.i] === '홍대입구'), x = R.tr.find(t => R.st[t.i] === '서울');
+  assert.equal(g.left, 1); assert.equal(h.left, 2); assert.ok(x.exp && x.left > 2);
+  assert.match(s.nbSubLine_({ n: '부산 1호선', st: '서면' }).note, /실시간/);
 });
 test('서울 노선 상세: 내 정류장·버스 자리', () => {
   const s = mk(), R = s.nbRoute_({ src: 'seoul', rid: 'R6642', stop: '16187', ord: 23 });

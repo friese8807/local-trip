@@ -75,6 +75,7 @@ function handle_(req) {
     if (req.action === 'near') return { ok: true, data: near_(req) };
     if (req.action === 'favs') return { ok: true, data: nbFavs_(req) };
     if (req.action === 'route') return { ok: true, data: nbRoute_(req) };
+    if (req.action === 'subline') return { ok: true, data: nbSubLine_(req) };
     if (req.action === 'stlist') return { ok: true, data: nbStList_() };
     if (req.action === 'place') return { ok: true, data: nbPlace_(req.q) };
     if (req.action === 'path') return { ok: true, data: nbPath_(req) };
@@ -1197,6 +1198,34 @@ function nbLine_(st, name, arr, W) {
   out.dirs = [0, 1].map(function (s) { return { dir: out.ends[s], arr: arr.filter(function (a) { return right(a) === !!s; }).slice(0, 3).map(nbTrain_) }; });
   return out;
 }
+/* 지하철 노선 전체 + 지금 달리는 열차 전부 (서울시 실시간 열차 위치 realtimePosition, 같은 키) — 앱 '노선 전체' 시트, 버스 노선 시트처럼 위아래로 (서이사님) */
+function nbSubLine_(q) {
+  var st = nbNm_(q.st), name = String(q.n || '');
+  var L = NB_LINES_.filter(function (L) { return L.n === name && L.st.indexOf(st) >= 0; })[0];
+  if (!L) return { err: name + ' 노선 순서를 몰라요' };
+  var out = { n: name, st: L.st, me: L.st.indexOf(st), loop: !!L.loop, tr: [] }, N = L.st.length;
+  var key = PropertiesService.getScriptProperties().getProperty('SEOUL_SUBWAY_KEY');
+  if (!/^\d+$/.test(L.sid)) { out.note = '이 지역은 실시간 열차 위치를 주지 않아요'; return out; }
+  if (!key) { out.note = 'SEOUL_SUBWAY_KEY 가 없어요'; return out; }
+  var c = CacheService.getScriptCache(), ck = 'pos:' + name, h = c.get(ck), j;
+  if (h) j = JSON.parse(h);
+  else {
+    try { j = JSON.parse(UrlFetchApp.fetch('http://swopenapi.seoul.go.kr/api/subway/' + encodeURIComponent(key) + '/json/realtimePosition/0/200/' + encodeURIComponent(name), { muteHttpExceptions: true }).getContentText()); j.__t = Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'); }
+    catch (e) { out.err = '열차 위치를 받지 못했어요'; return out; }
+    try { c.put(ck, JSON.stringify(j), 15); } catch (e) {}
+  }
+  out.at = j.__t || '';
+  var me = out.me, ST = ['진입', '도착', '출발', '전역 출발'];
+  (j.realtimePositionList || []).forEach(function (a) {
+    if (L.sid && a.subwayId && String(a.subwayId) !== L.sid) return;
+    var i = L.st.indexOf(nbNm_(a.statnNm)); if (i < 0) return;
+    var t = L.st.indexOf(nbNm_(a.statnTnm)), up = L.loop ? String(a.updnLine) === '1' : t >= 0 && t !== i ? t < i : String(a.updnLine) === '0';   // up: 노선 순서에서 앞쪽(위)으로 가는 열차
+    var left = null;
+    if (me >= 0) { var d = up ? i - me : me - i; if (L.loop) { d = ((d % N) + N) % N; } if (d >= 0 && (L.loop ? d <= N / 2 : true)) left = d; }   // 나에게 오는 열차: 몇 정거장 전
+    out.tr.push({ i: i, up: up, term: nbNm_(a.statnTnm), s: ST[+a.trainSttus] || '', exp: a.directAt === '1', last: a.lstcarAt === '1', left: left });
+  });
+  return out;
+}
 function nbTrain_(a) { return { lbl: trainLbl_(a.msg), term: nbNm_(a.line.split(/\s*-\s*/)[0].replace(/행$/, '').replace(/\s*\(.*$/, '')), at: a.at, exp: a.exp, last: a.last }; }
 /* 실시간이 없는 지역(부산 등): TAGO 지하철 시간표에서 방면별 다음 열차 */
 function nbTT_(st, name) {
@@ -1353,7 +1382,7 @@ function nbRoute_(q) {
   if (q.ord) mi = st.findIndex(function (s) { return s.seq === +q.ord; });
   if (mi < 0 || (stop && st[mi].id !== stop && nbNm_(st[mi].nm) !== nbNm_(q.name))) mi = st.findIndex(function (s) { return s.id === stop; });
   if (mi < 0) mi = st.findIndex(function (s) { return s.nm === q.name; });
-  var from = Math.max(0, mi - 12), to = Math.min(st.length, (mi < 0 ? 16 : mi + 5)), cut = st.slice(from, to);
+  var from = 0, to = st.length, cut = st;   // 전 구간 (서이사님: 위아래로 밀면 먼 정류장도)
   return { from: st[0] ? st[0].nm : '', to: st.length ? st[Math.floor(st.length / 2)].nm : '', more: [from > 0, to < st.length], me: mi - from,
     stops: cut.map(function (s) { return s.nm; }),
     buses: bus.map(function (b) { var i = st.findIndex(function (s) { return s.seq === b.seq; }); return i < from || i >= to ? null : { at: i - from, plate: b.plate, low: b.low, crowd: b.crowd }; }).filter(Boolean),
