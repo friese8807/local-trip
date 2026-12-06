@@ -1499,6 +1499,12 @@ function nbPath_(q) {
   });
   paths.forEach(function (p) { var l = p.legs[0]; if (!l) return; try { p.live = l.kind === 'sub' ? nbLiveSub_(l) : nbLiveBus_(l); } catch (e) {} });
   paths.forEach(function (p) { p.legs.forEach(function (l) { try { var g = nbLegPts_(l); if (g) { l.pts = g; if (!(l.fy > 0)) { l.fy = g[0][0]; l.fx = g[0][1]; } if (!(l.ty > 0)) { l.ty = g[g.length - 1][0]; l.tx = g[g.length - 1][1]; } } } catch (e) {} }); });   // 지도 선: 노선을 따라 (지하철 구간은 좌표 없이 와서 역 좌표로 채움)
+  paths.forEach(function (p) {   // 거리: 서울시 값이 실제보다 훨씬 작게 올 때가 있음(기흥 → 신논현 '2.8km') → 지도 선 길이로 다시 셈
+    var prev = [+q.lat, +q.lon], g = 0, add = function (a) { if (a && a[0] > 0) { g += nbDist_(prev[0], prev[1], a[0], a[1]); prev = a; } };
+    p.legs.forEach(function (l) { add([l.fy, l.fx]); (l.pts || []).forEach(add); add([l.ty, l.tx]); });
+    add([+q.y, +q.x]);
+    if (g > 0 && p.dist < g * 0.7) p.dist = Math.round(g);
+  });
   return { paths: paths, at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss') };
 }
 /* 길 안내 지도 선 (서이사님: '지하철 라인, 도로 라인에 따라'): 지하철 = 노선 순서표(NB_LINES_)의 역 좌표를 차례로,

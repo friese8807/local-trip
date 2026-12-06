@@ -229,7 +229,12 @@ test('길 안내: 바로 근처면 서울시 길 찾기를 부르지 않고 걸�
 test('길 안내 지도 선: 지하철은 노선의 역을 따라, 버스는 도로 모양을 따라', () => {
   const s = mk(), R = s.nbPath_({ lat: 37.5668, lon: 126.8273, x: 126.9707, y: 37.5547 });
   const sub = R.paths[0].legs[0].pts; assert.ok(sub.length >= 4, '마곡나루→서울 공항철도 역들'); assert.deepEqual(sub[0].map(Math.round), [38, 127]);
+  assert.equal(R.paths[0].dist, 13000, '서울시 거리가 맞으면 그대로');
   const bus = R.paths[1].legs[0].pts; assert.ok(bus && bus.length > 10, '601 도로 모양'); assert.ok(Math.abs(bus[0][1] - 126.8275) < 0.004);
+});
+test('길 안내 거리: 서울시 값이 지도 선보다 훨씬 짧으면 지도 선 길이로 (기흥 → 신논현 2.8km 사례)', () => {
+  const s = mk(), R = s.nbPath_({ lat: 37.2752, lon: 127.1159, x: 126.9707, y: 37.5547 });
+  assert.ok(R.paths[0].dist > 30000, String(R.paths[0].dist));
 });
 test('길 안내: 좌표 없이 온 지하철 구간도 역 좌표로 채움', () => {
   const s = mk(), L = { kind: 'sub', no: '9호선', from: '양천향교', to: '신논현' };
