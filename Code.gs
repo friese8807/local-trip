@@ -39,6 +39,33 @@ var CITY = {
 /* 도시 → 회의·출장 글에서 같이 찾을 이름 (예: 세종이면 정부세종청사) */
 var CITY_WORDS = { '부산': ['부산', '영도'], '세종': ['세종'], '대전': ['대전'], '군산': ['군산', '새만금'], '목포': ['목포'], '여수': ['여수'], '제주': ['제주', '서귀포'], '서울': ['서울', '송파', '가산', '코엑스', 'KOEM', '코엠'], '인천': ['인천', '송도'] };
 
+/* 속도(2026-12, 올포오션과 같은 방법): Utilities.formatDate 는 부를 때마다 구글 서버를 거쳐 느리다(목록 수백 줄이면 수십 초).
+   1990년 이후 한국 시각은 늘 UTC+9 라 계산으로 바로 만들고, 그 전(시트의 '시각만' 칸 = 1899-12-30)이나 처음 보는 형식은 Utilities 로 하고 결과를 기억한다 */
+var kstF0_ = {};
+function kstFmt_(d, f) {
+  var t = (d instanceof Date ? d : new Date(d)).getTime();
+  if (t > 6.3e11) {
+    var z = new Date(t + 324e5), x = z.toISOString(), Y = x.slice(0, 4), M = x.slice(5, 7), D = x.slice(8, 10), h = x.slice(11, 13), m = x.slice(14, 16), s = x.slice(17, 19);
+    switch (f) {
+      case 'yyyy-MM-dd': return Y + '-' + M + '-' + D;
+      case 'yyyyMMdd': return Y + M + D;
+      case 'yyyyMMddHHmm': return Y + M + D + h + m;
+      case 'yyyy-MM-dd HH:mm': return Y + '-' + M + '-' + D + ' ' + h + ':' + m;
+      case 'yyyy-MM-dd HH:mm:ss': return Y + '-' + M + '-' + D + ' ' + h + ':' + m + ':' + s;
+      case "yyyy-MM-dd'T'HH:mm": return Y + '-' + M + '-' + D + 'T' + h + ':' + m;
+      case "yyyy-MM-dd'T'HH:mm:ss": return Y + '-' + M + '-' + D + 'T' + h + ':' + m + ':' + s;
+      case 'MM/dd HH:mm': return M + '/' + D + ' ' + h + ':' + m;
+      case 'MM-dd HH:mm': return M + '-' + D + ' ' + h + ':' + m;
+      case 'HH:mm': return h + ':' + m;
+      case 'HH:mm:ss': return h + ':' + m + ':' + s;
+      case 'H': return String(+h);
+      case 'u': return String(z.getUTCDay() || 7);
+    }
+  }
+  var k = f + '|' + t;
+  return kstF0_[k] || (kstF0_[k] = Utilities.formatDate(new Date(t), 'Asia/Seoul', f));
+}
+
 function cfg_(k) { var v = PropertiesService.getScriptProperties().getProperty(k); return v === null || v === '' ? DEF[k] : v; }
 
 /* ───────── 요청 ───────── */
@@ -261,7 +288,7 @@ function station_(name, line) {
  *  focus: 지금 할 일 하나 — 곧 탈 지하철(실시간 위치 live) · 곧 탈 기차 · 타고 있는 기차 · 다음 회의
  *  train: 다음 기차 한 장, list: 오늘 일정, after: 기차 다음 일정 (예전 위젯용) */
 function widget_(fresh) {   // fresh: 위젯 새로 고침 버튼 — 1분 캐시를 건너뛰고 새로 계산
-  var now = new Date(), c = CacheService.getScriptCache(), k = 'wg2:' + Utilities.formatDate(now, TZ, 'yyyyMMddHHmm');
+  var now = new Date(), c = CacheService.getScriptCache(), k = 'wg2:' + kstFmt_(now, 'yyyyMMddHHmm');
   var hit = fresh ? null : c.get(k); if (hit) return JSON.parse(hit);
   var today = ymd_(now), hm = hm_(now), at = toMin_(hm), out = { at: hm, today: today, day: mdw_(today) };
   // 출장 찾기(캘린더 80일 읽기)는 무거워 5분 캐시 — 위젯은 아이폰이 정한 짧은 시간 안에 끝나야 하고, 넘기면 위젯이 빈 화면·처음 화면으로 돌아감
@@ -875,17 +902,17 @@ function addEvents_(events) {
 
 /* ───────── 도우미 ───────── */
 
-function ymd_(d) { return Utilities.formatDate(d, TZ, 'yyyy-MM-dd'); }
-function hm_(d) { return Utilities.formatDate(d, TZ, 'HH:mm'); }
+function ymd_(d) { return kstFmt_(d, 'yyyy-MM-dd'); }
+function hm_(d) { return kstFmt_(d, 'HH:mm'); }
 function addDays_(s, n) { var d = new Date(s + 'T12:00:00+09:00'); d.setTime(d.getTime() + n * 864e5); return ymd_(d); }
 function monthShift_(m, n) { var y = +m.slice(0, 4), mo = +m.slice(5) - 1 + n; y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12; return y + '-' + ('0' + (mo + 1)).slice(-2); }
-function mdw_(s) { var d = new Date(s + 'T12:00:00+09:00'); return (+s.slice(5, 7)) + '/' + (+s.slice(8)) + '(' + '일월화수목금토'.charAt(+Utilities.formatDate(d, TZ, 'u') % 7) + ')'; }
+function mdw_(s) { var d = new Date(s + 'T12:00:00+09:00'); return (+s.slice(5, 7)) + '/' + (+s.slice(8)) + '(' + '일월화수목금토'.charAt(+kstFmt_(d, 'u') % 7) + ')'; }
 function uniq_(a) { return a.filter(function (v, i) { return v && a.indexOf(v) === i; }); }
 
 /* ───────── 기차 알림 (1분마다) — 출발 5분 전 · 도착 5분 전 ─────────
  * '업무할일'의 오늘 기차표 일정을 보고, 출발·도착까지 5분 남은 때 한 번씩 휴대폰으로 보낸다. 같은 알림은 하루 한 번 */
 function trainAlerts() {
-  var now = new Date(), hr = +Utilities.formatDate(now, TZ, 'H');
+  var now = new Date(), hr = +kstFmt_(now, 'H');
   if (hr < 5) return;
   if (!pushCount_()) return;
   var cal = CalendarApp.getCalendarsByName(cfg_('TRAIN_CAL'))[0]; if (!cal) return;
@@ -941,7 +968,7 @@ function pushSave_(l) { PropertiesService.getScriptProperties().setProperty('PUS
 function pushSub_(ep, who, name) {
   if (!/^https:\/\/[^\s]{10,900}$/.test(ep)) throw new Error('알림 주소가 올바르지 않아요');
   const l = pushList_().filter(function (x) { return x.endpoint !== ep; });
-  l.push({ endpoint: ep, who: String(who || ''), name: String(name || '').slice(0, 20), at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') });
+  l.push({ endpoint: ep, who: String(who || ''), name: String(name || '').slice(0, 20), at: kstFmt_(new Date(), 'yyyy-MM-dd HH:mm') });
   pushSave_(l);
 }
 function pushOff_(ep) { pushSave_(pushList_().filter(function (x) { return x.endpoint !== ep; })); }
@@ -966,7 +993,7 @@ function pushTo_(match, title, body) {
       const res = UrlFetchApp.fetch(t.endpoint, { method: 'post', payload: '', muteHttpExceptions: true,
         headers: { TTL: '86400', Urgency: 'high', Authorization: 'vapid t=' + jwt_(v, t.endpoint.match(/^https:\/\/[^\/]+/)[0]) + ', k=' + v.pub } });
       const code = res.getResponseCode(), txt = code + ' ' + String(res.getContentText() || '').slice(0, 120);
-      out.push(txt); t.last = Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm') + ' ' + txt;
+      out.push(txt); t.last = kstFmt_(new Date(), 'MM-dd HH:mm') + ' ' + txt;
       if (code === 404 || code === 410) gone[t.endpoint] = 1;
     });
     pushSave_(all.filter(function (x) { return !gone[x.endpoint]; }));
@@ -1049,7 +1076,7 @@ function arrival_(station, toward) {
     if (hint) list.forEach(function (a) { a.toward = a.updn === hint[0]; });
   }
   list.sort(function (a, b) { return (b.toward - a.toward) || (a.sec - b.sec); });
-  return { list: list.slice(0, 12), at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), note: msg && !list.length ? msg : '' };
+  return { list: list.slice(0, 12), at: kstFmt_(new Date(), 'HH:mm:ss'), note: msg && !list.length ? msg : '' };
 }
 
 /* ───────── 내 주변 실시간 (nearby 앱: friese8807.github.io/nearby) ─────────
@@ -1112,7 +1139,7 @@ function nbFetch_(urls, ttl) {
           var m = t.match(/<(returnAuthMsg|errMsg|resultMsg|headerMsg)>([^<]*)</); o = { err: ((m ? m[2] : t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)) || '응답 없음') + ' (' + r.getResponseCode() + ')' };   // 응답 번호를 같이 (초정밀버스 'HTTP 에러' 원인 찾기)
         }
       }
-      o.t = Utilities.formatDate(new Date(), TZ, 'HH:mm:ss');   // 받은 시각 (캐시에서 꺼내도 그대로 — 화면의 '○○ 기준')
+      o.t = kstFmt_(new Date(), 'HH:mm:ss');   // 받은 시각 (캐시에서 꺼내도 그대로 — 화면의 '○○ 기준')
       out[i] = o;
       if (ttl && o.j) try { c.put('nb:' + nbHash_(urls[i]), JSON.stringify(o), ttl); } catch (e) {}
     });
@@ -1167,7 +1194,7 @@ function nbSeoulArr_(st) {
   var c = CacheService.getScriptCache(), ck = 'arr:' + st, h = c.get(ck), j;
   if (h) j = JSON.parse(h);
   else {
-    try { j = JSON.parse(UrlFetchApp.fetch('http://swopenapi.seoul.go.kr/api/subway/' + encodeURIComponent(key) + '/json/realtimeStationArrival/0/40/' + encodeURIComponent(st), { muteHttpExceptions: true }).getContentText()); j.__t = Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'); }
+    try { j = JSON.parse(UrlFetchApp.fetch('http://swopenapi.seoul.go.kr/api/subway/' + encodeURIComponent(key) + '/json/realtimeStationArrival/0/40/' + encodeURIComponent(st), { muteHttpExceptions: true }).getContentText()); j.__t = kstFmt_(new Date(), 'HH:mm:ss'); }
     catch (e) { return { err: '지하철 실시간을 받지 못했어요', list: [] }; }
     try { c.put(ck, JSON.stringify(j), 15); } catch (e) {}
   }
@@ -1210,7 +1237,7 @@ function nbSubLine_(q) {
   var c = CacheService.getScriptCache(), ck = 'pos:' + name, h = c.get(ck), j;
   if (h) j = JSON.parse(h);
   else {
-    try { j = JSON.parse(UrlFetchApp.fetch('http://swopenapi.seoul.go.kr/api/subway/' + encodeURIComponent(key) + '/json/realtimePosition/0/200/' + encodeURIComponent(name), { muteHttpExceptions: true }).getContentText()); j.__t = Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'); }
+    try { j = JSON.parse(UrlFetchApp.fetch('http://swopenapi.seoul.go.kr/api/subway/' + encodeURIComponent(key) + '/json/realtimePosition/0/200/' + encodeURIComponent(name), { muteHttpExceptions: true }).getContentText()); j.__t = kstFmt_(new Date(), 'HH:mm:ss'); }
     catch (e) { out.err = '열차 위치를 받지 못했어요'; return out; }
     try { c.put(ck, JSON.stringify(j), 15); } catch (e) {}
   }
@@ -1417,7 +1444,7 @@ function nbPark_(lat, lon, r) {
   for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) keys.push('pk:' + (a + i) + ':' + (b + j));
   var got = c.getAll(keys), all = [];
   keys.forEach(function (kk) { if (got[kk]) all = all.concat(JSON.parse(got[kk])); });
-  var wd = +Utilities.formatDate(new Date(), TZ, 'u');   // 1 월 … 7 일
+  var wd = +kstFmt_(new Date(), 'u');   // 1 월 … 7 일
   return { list: all.map(function (x) { return { name: x[0], dist: nbDist_(lat, lon, x[1], x[2]), se: x[3], fee: x[4], bt: x[5], bc: x[6], at: x[7], ac: x[8],
       open: wd === 7 ? [x[13], x[14]] : wd === 6 ? [x[11], x[12]] : [x[9], x[10]], cap: x[15], addr: x[16], tel: x[17], lat: x[1], lon: x[2] }; })
     .filter(function (x) { return x.dist <= Math.max(r, 1000); }).sort(function (p, q) { return p.dist - q.dist; }).slice(0, 6) };
@@ -1505,7 +1532,7 @@ function nbPath_(q) {
     add([+q.y, +q.x]);
     if (g > 0 && p.dist < g * 0.7) p.dist = Math.round(g);
   });
-  return { paths: paths, at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss') };
+  return { paths: paths, at: kstFmt_(new Date(), 'HH:mm:ss') };
 }
 /* 길 안내 지도 선 (서이사님: '지하철 라인, 도로 라인에 따라'): 지하철 = 노선 순서표(NB_LINES_)의 역 좌표를 차례로,
  *  서울 버스 = 노선 도로 모양(busRouteInfo/getRoutePath)에서 타는 곳~내리는 곳만. 못 찾으면 null(앱은 곧은 선) */
@@ -1574,7 +1601,7 @@ function nbFavs_(q) {
     try { F[src](by[src]); } catch (e) { errs.push('버스: ' + e.message); return; }
     by[src].forEach(function (s) { s.arr.sort(function (p, q) { return (p.off ? 1 : 0) - (q.off ? 1 : 0) || (p.min || 999) - (q.min || 999); }); bus.push(s); });
   });
-  return { at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), subway: sub, bus: bus, err: errs.join(' · ') || undefined };
+  return { at: kstFmt_(new Date(), 'HH:mm:ss'), subway: sub, bus: bus, err: errs.join(' · ') || undefined };
 }
 function near_(q) {
   var lat = +q.lat, lon = +q.lon, r = Math.max(200, Math.min(+q.r || 700, 1500));
@@ -1594,7 +1621,7 @@ function near_(q) {
   }
   var top = sub[0] ? sub[0].name + '역 근처' : bus.stops[0] ? bus.stops[0].name + ' 근처' : '';
   var kk = PropertiesService.getScriptProperties().getProperty('KAKAO_JS_KEY');   // 카카오맵 JavaScript 키(도메인 제한 키라 앱에 줘도 됨) — 저장소에는 넣지 않음
-  return { at: Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'), me: { lat: lat, lon: lon }, kakao: kk || undefined, place: top, src: bus.src, subway: sub, bus: bus.stops, park: park || undefined, bike: bike || undefined, err: errs.join(' · ') || undefined };
+  return { at: kstFmt_(new Date(), 'HH:mm:ss'), me: { lat: lat, lon: lon }, kakao: kk || undefined, place: top, src: bus.src, subway: sub, bus: bus.stops, park: park || undefined, bike: bike || undefined, err: errs.join(' · ') || undefined };
 }
 /* 공공데이터 API 점검: 지역마다 정류소 → 도착 → 노선 → 버스 위치를 실제로 한 번씩 불러 보고, 활용신청이 빠진 것을 이름으로 알려 준다 */
 function nbDiag_() {
@@ -1617,7 +1644,7 @@ function nbDiag_() {
 }
 /* 새로 신청한 API 를 한 번씩 불러 실제 응답 칸 이름을 본다 (기능을 만들기 전 확인용 — 결과 화면을 Claude 에게 보내면 됨) */
 function nbProbe_() {
-  var k = nbKey_(), P = PropertiesService.getScriptProperties(), d = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd');
+  var k = nbKey_(), P = PropertiesService.getScriptProperties(), d = kstFmt_(new Date(), 'yyyyMMdd');
   var T = [
     ['길 안내 · 장소 검색', nbQ_('http://ws.bus.go.kr/api/rest/pathinfo/getLocationInfo?serviceKey=' + k, { stSrch: '서울역', resultType: 'json' })],
     ['길 안내 · 마곡나루→서울역', nbQ_('http://ws.bus.go.kr/api/rest/pathinfo/getPathInfoByBusNSub?serviceKey=' + k, { startX: 126.8273, startY: 37.5668, endX: 126.9707, endY: 37.5547, resultType: 'json' })],
