@@ -10,7 +10,7 @@ async function draw(family, data) {
   const out = [];
   class St { constructor(n) { this.n = n; } addText(s) { out.push(String(s)); return { rightAlignText() {} }; } addStack() { return new St(this.n + 1); } addImage() { return {}; }
     addSpacer() {} layoutHorizontally() {} layoutVertically() {} centerAlignContent() {} topAlignContent() {} setPadding() {} }
-  class ListWidget extends St { constructor() { super(0); } async presentMedium() {} async presentSmall() {} async presentLarge() {} }
+  class ListWidget extends St { constructor() { super(0); draw.last = this; } async presentMedium() {} async presentSmall() {} async presentLarge() {} }
   const sb = {
     ListWidget, Color: Object.assign(function () {}, { white: () => 0 }), Font: new Proxy({}, { get: () => () => 0 }),
     LinearGradient: function () {}, Point: function () {}, Size: function () {}, Rect: function () {},
@@ -82,4 +82,11 @@ test('잠금 화면 한 줄', async () => {
 test('출장이 없으면 그렇게 말한다', async () => {
   const s = await draw('small', { at: '09:00', today: '2027-03-01', day: '3/1(월)' });
   assert.match(s, /다가오는 출장 없음/);
+});
+
+test('새로 고침 간격: 곧 탈 게 있으면 5분(1분으로 달라고 해 아이폰 갱신 횟수를 다 쓰지 않게), 일이 없으면 다음 일 30분 전까지, 밤은 60분', async () => {
+  const mins = async now => { const d = gas({ now }).widget_(); await draw('medium', d); return Math.round((draw.last.refreshAfterDate - Date.now()) / 60000); };
+  assert.equal(await mins('2026-12-03T07:40'), 5);    // GTX 3분 뒤
+  assert.equal(await mins('2026-12-03T02:00'), 60);   // 밤
+  const m = await mins('2026-12-03T12:00'); assert.ok(m >= 5 && m <= 30, String(m));
 });

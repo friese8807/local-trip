@@ -316,6 +316,17 @@ function setupHash(o) {
   if (!o || !o.srv || !o.tok) return "";
   try { return "#setup=" + Data.fromString(JSON.stringify({ url: o.srv, token: o.tok })).toBase64String().replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); } catch (e) { return ""; }
 }
+/* 다음 새로 고침(분). 아이폰은 위젯마다 하루 갱신 횟수(대략 40~70번)를 정해 두고, 너무 자주 달라고 하면 그 뒤로 더 늦춤
+   (서이사님: '위젯 갱신 주기가 너무 늦어' 12/8 — 예전엔 곧 탈 게 있으면 1분마다 달라고 해서 횟수를 일찍 다 썼음).
+   → 일이 바뀌는 때(다음 일정 시작·지금 일정 끝)에 맞춰 달라고 하고, 곧 탈 게 있을 때만 5분, 밤(0~6시)은 60분 */
+function nextRefresh(d) {
+  const at = toMin(d.at), hr = Math.floor(at / 60), f = d.focus;
+  if (hr < 6) return 60;
+  if (f && f.min != null && f.min <= 30) return 5;                     // 곧 탈 지하철·기차·회의, 타는 중
+  const next = (d.list || []).map(x => [toMin(x.s), toMin(x.e || x.s)]).flatMap(a => a).filter(m => m > at + 1).sort((a, b) => a - b)[0];
+  const gap = next != null ? next - at - 30 : 30;                       // 다음 일이 바뀌기 30분 전에 한 번 (그때부터는 5분)
+  return Math.max(5, Math.min(f ? 15 : 30, gap));
+}
 module.exports = async function (opts) {
   opts = opts || {};
   try { if ((args.queryParameters || {}).refresh) opts.fresh = true; } catch (e) {}   // 위젯의 ↻ 버튼(scriptable:///run/…?refresh=1)으로 실행됨
@@ -330,10 +341,7 @@ module.exports = async function (opts) {
   } else {
     if (fam.startsWith("accessory")) accessory(w, d, fam);
     else if (fam === "small") small(w, d); else if (fam === "large") medium(w, d, true); else medium(w, d, false);
-    // 곧 탈 지하철·기차가 있으면 1분, 기차 출발 2시간 안이면 5분, 아니면 15분 뒤 새로 (실제로는 아이폰이 정하고 더 늦을 수 있음)
-    const f = d.focus, now = f && (f.k === "sub" || f.k === "ktx" || f.k === "move") && f.min <= 60;
-    const soon = d.train && d.train.d === d.today && toMin(d.train.s) - toMin(d.at) < 120;
-    w.refreshAfterDate = new Date(Date.now() + (now ? 1 : soon ? 5 : 15) * 60 * 1000);
+    w.refreshAfterDate = new Date(Date.now() + nextRefresh(d) * 60 * 1000);
   }
   if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(w);
   else if (opts.fresh) { Script.setWidget(w); await w.presentMedium(); }   // ↻ 버튼으로 앱에서 실행: 서버 캐시를 건너뛴 새 자료로 미리보기, 위젯에도 넘김
