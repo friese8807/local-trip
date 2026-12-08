@@ -900,7 +900,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1796738019';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1796738378';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1160,23 +1160,30 @@ let api = async (action, payload = {}) => {
 };
 api = AppKit.wrap(api, action => action === 'load');
 
-const seq = AppKit.sequence();
-async function refresh(fresh) {   // fresh: ↻ 를 직접 눌렀을 때 — 서버에 보관한 자료 말고 캘린더를 새로 읽음
-  const mine = seq.next();
-  try {
+/* 출장 자료 받기. 서이사님: '계속 로딩만 돌아'(12/8) — 앱으로 돌아올 때·시트를 닫을 때·2분마다 새 요청이 앞 요청을 버려서,
+   서버가 느리면 답을 하나도 못 받고 계속 돌았음 → 이미 받는 중이면 새로 시작하지 않고 그 답을 기다림, 늦게 온 답도 더 새로 받은 게 없으면 씀.
+   상태 줄에 걸린 시간(예: '14:02 갱신 · 3초')을 보여 줌 */
+let LOADING = null, LOAD_N = 0, LOAD_OK = 0;
+function refresh(fresh) {   // fresh: true = ↻ 를 직접 눌렀을 때(서버가 캘린더를 새로 읽음), 'new' = 서버를 바꿔 연결했을 때
+  if (LOADING && fresh !== true && fresh !== 'new') return LOADING;
+  const mine = ++LOAD_N, t0 = Date.now();
+  const p = (async () => { try {
     const d = await AppKit.spin('#refresh', api('load', fresh === true ? { fresh: true } : {}));
-    if (!seq.is(mine)) return;
+    if (mine < LOAD_OK) return; LOAD_OK = mine;
     S.data = d; S.lastOk = new Date(); LS.set('data', d);
-    document.getElementById('dot').className = 'ak-dot live'; document.getElementById('st').textContent = AppKit.hhmm(S.lastOk) + ' 갱신';
+    const sec = Math.round((Date.now() - t0) / 1000);
+    document.getElementById('dot').className = 'ak-dot live'; document.getElementById('st').textContent = AppKit.hhmm(S.lastOk) + ' 갱신' + (sec >= 2 ? ` · ${sec}초` : '');
     header();
     const sig = JSON.stringify(d); if (sig === S.sig) return; S.sig = sig;
     if (!sheet.isOpen && !AppKit.editing()) tabs.redraw();
   } catch (e) {
+    if (mine < LOAD_OK) return;
     document.getElementById('dot').className = 'ak-dot off';
     document.getElementById('st').textContent = S.lastOk ? AppKit.hhmm(S.lastOk) + ' 이후 연결 안 됨' : '연결 안 됨';
     AppKit.toast(e.message === 'Failed to fetch' || e.message === 'Load failed' ? '서버에 연결하지 못했어요. 잠시 후 다시 해주세요.' : e.message);
     if (e.code === 'auth' || e.code === 'setup') tabs.go('set');
-  }
+  } finally { if (LOADING === p) LOADING = null; } })();
+  LOADING = p; return p;
 }
 /* 지금 보는 출장(다가오는 출장 또는 보관함에서 고른 지난 출장) 기준으로 자료를 묶는다 */
 function V() {
@@ -1882,9 +1889,9 @@ document.addEventListener('click', async e => {
   if (el.id === 'connect') { const v = document.getElementById('srv').value.trim(), k = document.getElementById('tok').value.trim();
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v)) return AppKit.toast('Apps Script 주소(…/exec)를 넣어 주세요');
     if (!k) return AppKit.toast('연결 암호를 넣어 주세요');
-    LS.set('srv', v); LS.set('tok', k); LS.del('data'); S.data = null; S.sig = ''; S.demo = false;
+    LS.set('srv', v); LS.set('tok', k); LS.del('data'); S.data = null; S.sig = ''; S.demo = false; LOADING = null;
     await refresh(); if (S.data) { AppKit.toast('서버를 연결했어요'); tabs.go('plan'); } return; }
-  if (el.id === 'disconnect') { if (!AppKit.sure(el, '정말 끊을까요?')) return; LS.del('srv'); LS.del('tok'); LS.del('data'); S.data = null; S.sig = ''; S.demo = true; S.tripId = ''; await refresh(); AppKit.toast('연결을 끊었어요. 예시로 보여 드려요'); return tabs.go('set'); }
+  if (el.id === 'disconnect') { if (!AppKit.sure(el, '정말 끊을까요?')) return; LS.del('srv'); LS.del('tok'); LS.del('data'); S.data = null; S.sig = ''; S.demo = true; S.tripId = ''; LOADING = null; await refresh('new'); AppKit.toast('연결을 끊었어요. 예시로 보여 드려요'); return tabs.go('set'); }
   const act = el.dataset.do;
   if (act === 'nbopen') {   // 같은 서버를 쓰는 '내 주변 실시간' 앱에 연결 정보를 넘김: 링크를 복사하고 연다(앱 설정의 서버 주소 칸에 붙여 넣어도 됨)
     const link = 'https://friese8807.github.io/nearby/#setup=' + btoa(unescape(encodeURIComponent(JSON.stringify({ url: SRV(), token: TOK() })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
