@@ -26,7 +26,7 @@ const LIVE = { 기흥: [
     #w{display:inline-block;overflow:hidden;border-radius:22px;box-shadow:0 2px 10px rgba(0,0,0,.15)} .st{display:flex;min-width:0;min-height:0;box-sizing:border-box;flex:0 0 auto}
     .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%;flex:0 1 auto;line-height:1.2}</style><div id="w"></div>`);
   await p.evaluate(async ({ core, data, fam, dark, dv, SIZE, PHONE }) => {
-    window.__DV = dv;   // 시안 스위치 (widget-core 에서 typeof __DV 로 읽음)
+    window.__DV = dv; const NOW = new Date(data.today + 'T' + data.at + ':25+09:00'); Date.now = () => NOW.getTime(); const RD = Date; window.Date = class extends RD { constructor(...a) { a.length ? super(...a) : super(NOW); } };   // 시안 스위치 (widget-core 에서 typeof __DV 로 읽음)
 
     const css = c => c ? c.css : 'transparent';
     function Color(hex, a = 1) { const h = hex.replace('#', ''); const n = parseInt(h.slice(0, 6), 16); this.css = `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
@@ -57,6 +57,8 @@ const LIVE = { 기흥: [
         const o = { el: t, set font(f) { t.style.fontSize = f.size + 'px'; t.style.fontWeight = f.w; t.dataset.fs = f.size; }, set textColor(c) { t.style.color = css(c); },
           set lineLimit(n) {}, set minimumScaleFactor(m) { t.dataset.min = m; }, rightAlignText() { t.style.textAlign = 'right'; }, centerAlignText() { t.style.textAlign = 'center'; }, leftAlignText() {} };
         return o; }
+      addDate(dt) { const t = this.addText(''); const sec = Math.max(0, Math.round((dt - NOW) / 1000)), h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60, p2 = n => String(n).padStart(2, '0');
+        return Object.assign(t, { applyRelativeStyle() { t.el.textContent = h ? `${h}시간 ${m}분` : `${m}분 ${s}초`; }, applyTimerStyle() { t.el.textContent = h ? `${h}:${p2(m)}:${p2(s)}` : `${m}:${p2(s)}`; } }); }
       addImage(im) { const i = document.createElement('img'); i.src = im.src; i.style.width = im.w + 'px'; i.style.height = im.h + 'px'; this.el.appendChild(i);
         return { set imageSize(s) { i.style.width = s.w + 'px'; i.style.height = s.h + 'px'; }, set tintColor(c) {} }; }
     }

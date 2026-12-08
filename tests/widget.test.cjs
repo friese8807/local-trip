@@ -5,10 +5,10 @@ const fs = require('fs'), path = require('path');
 const gas = require('./fake-gas.cjs');
 const CORE = fs.readFileSync(path.join(__dirname, '..', 'widget-core.js'), 'utf8');
 
-async function draw(family, data) {
+async function draw(family, data, now) {   // now: 한국 시각 'YYYY-MM-DDTHH:MM' — 주면 위젯 안의 지금도 그 시각
   data = JSON.parse(JSON.stringify(data));
   const out = [];
-  class St { constructor(n) { this.n = n; } addText(s) { out.push(String(s)); return { rightAlignText() {} }; } addStack() { return new St(this.n + 1); } addImage() { return {}; }
+  class St { constructor(n) { this.n = n; } addText(s) { out.push(String(s)); return { rightAlignText() {} }; } addStack() { return new St(this.n + 1); } addImage() { return {}; } addDate(dt) { const o = { applyRelativeStyle() { out.push('⏱' + Math.round((dt - T) / 60000) + '분'); } }; return o; } bottomAlignContent() {}
     addSpacer() {} layoutHorizontally() {} layoutVertically() {} centerAlignContent() {} topAlignContent() {} setPadding() {} }
   class ListWidget extends St { constructor() { super(0); draw.last = this; } async presentMedium() {} async presentSmall() {} async presentLarge() {} }
   const sb = {
@@ -21,6 +21,8 @@ async function draw(family, data) {
     Request: function () { this.loadJSON = async () => ({ ok: true, data }); },
     config: { widgetFamily: family }, args: {}, Script: { setWidget() {}, complete() {}, name: () => '지방 출장' }, Data: { fromString: s => ({ toBase64String: () => Buffer.from(s).toString('base64') }) },
   };
+  const T = now ? new Date(now + ':00+09:00').getTime() : Date.now(), RD = Date;
+  sb.Date = class extends RD { constructor(...a) { a.length ? super(...a) : super(T); } static now() { return T; } };
   const mod = { exports: null };
   new Function(...Object.keys(sb), 'module', CORE)(...Object.values(sb), mod);
   await mod.exports({ srv: 'x', tok: 'y' });
@@ -89,4 +91,12 @@ test('새로 고침 간격: 곧 탈 게 있으면 5분(1분으로 달라고 해 
   assert.equal(await mins('2026-12-03T07:40'), 5);    // GTX 3분 뒤
   assert.equal(await mins('2026-12-03T02:00'), 60);   // 밤
   const m = await mins('2026-12-03T12:00'); assert.ok(m >= 5 && m <= 30, String(m));
+});
+
+test('C안: 큰 글씨는 출발·도착 시각, 아래는 아이폰이 스스로 줄이는 남은 시간 (갱신 안 돼도 맞게)', async () => {
+  const at = async now => draw('medium', gas({ now }).widget_(), now);
+  const a = await at('2026-12-03T08:05');
+  assert.match(a, /08:22 \| 출발 \| ⏱17분 \| 뒤/);
+  const b = await at('2026-12-03T09:30');
+  assert.match(b, /10:52 \| 도착 \| ⏱82분 \| 남음/);
 });

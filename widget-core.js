@@ -67,8 +67,20 @@ const left = n => n >= 60 ? dur(n) : `${Math.max(0, n)}분`;
 function dday(d) { const t = d.trip; if (!t) return null; const n = Math.round((new Date(t.from) - new Date(d.today)) / 864e5);
   return n > 0 ? { big: "D-" + n, txt: "출발까지" } : d.today <= t.to ? { big: (1 - n) + "일째", txt: "출장 중" } : null; }
 
+/* C안(서이사님 고름 12/8, '위젯 갱신 주기가 너무 늦어'): 큰 글씨는 출발·도착 시각(늘 맞음) + 바로 아래 남은 시간을 아이폰이 스스로 줄이는 실시간 글씨
+   (addDate + applyRelativeStyle — 위젯이 다시 그려지지 않아도 숫자가 줄어듦). 시각이 지났거나 시각이 없으면 예전 'n분 뒤' 글씨 */
+function dueOf(f, d) { if (!f || f.min == null) return null; const t = f.k === "ride" ? f.e : f.s; return t ? new Date(`${d.today}T${t}:00+09:00`) : null; }
+function bigT(st, h, size, color, scale) {
+  if (!h || !h.due || h.due <= new Date()) return txt(st, h ? h.big : "일정 끝", size, color, "rb", scale);
+  const r = hstack(st); r.bottomAlignContent();
+  txt(r, h.dueS, size, color, "rb", scale); r.addSpacer(4); txt(r, h.ride ? "도착" : "출발", Math.round(size * 0.5), color, "b");
+  const s2 = hstack(st), t = s2.addDate(h.due); t.font = Font[FONT.b](13); t.textColor = color; t.lineLimit = 1; t.minimumScaleFactor = 0.6; t.applyRelativeStyle();
+  s2.addSpacer(2); txt(s2, h.ride ? "남음" : "뒤", 13, color, "b");
+  return r;
+}
 /* 3안: 맨 위 '지금 할 일'(곧 탈 지하철·기차, 타고 있는 기차, 다음 회의)을 크게 → 그 아래 기차표 → (큰 위젯) 오늘 일정 */
-function hero(f, d) {
+function hero(f, d) { const o = hero0(f, d); if (o) { o.due = dueOf(f, d); o.ride = f.k === "ride"; o.dueS = o.ride ? f.e : f.s; } return o; }
+function hero0(f, d) {
   const live = (f.live || []).find(a => a.mine);   // 내가 탈 쪽에서 오는 가장 가까운 열차
   if (f.k === "sub" || f.k === "move") return {
     head: `지금 · ${f.s} ${f.st || f.from}역에서 ${f.line}${f.tag ? ` (빠른환승 ${f.tag})` : ""}`, sm: `🚇 ${f.st || f.from}역 ${f.s}`,
@@ -159,7 +171,7 @@ function small(w, d) {
   const h = hero(f, d);   /* 중간·큰 위젯과 같은 방식: 위 한 줄 · 큰 글씨 · 설명 · 아래 하루 24시간 막대 (누르면 앱 — 작은 위젯은 누르는 곳이 하나뿐) */
   const top = hstack(w); txt(top, h.sm, 12, C.sub, "s", 0.7); top.addSpacer(4); txt(top, d.when, 11, C.sub);
   w.addSpacer(3);
-  txt(w, h.big, 30, YEL, "rb", 0.45); txt(w, h.cap, 13, C.ink, "b", 0.6);
+  bigT(w, h, 30, YEL, 0.45); txt(w, h.cap, 13, C.ink, "b", 0.6);
   if (h.foot) txt(w, h.foot, 12, C.sub, "s", 0.6);
   else if (k && f.k !== "ktx" && f.k !== "ride") txt(w, `🚄 ${k.d !== d.today ? md(k.d) + " " : ""}${k.s} ${k.from}${k.car ? " " + k.car + "-" + k.seat : ""}`, 12, C.sub, "s", 0.6);
   w.addSpacer();
@@ -206,7 +218,7 @@ function refreshBtn(p, when) {
 function mediumToday(w, d, big) {
   const f = d.focus, L = d.list, at = d.at, cur = L.findIndex(x => !x.done), h = f ? hero(f, d) : null, CW = MED_W, rest = L.slice(Math.max(0, cur));
   const hd = hstack(w); txt(hd, h ? h.head : `오늘 일정 · ${d.trip.city} 출장`, 12, C.sub, "s", 0.7); hd.addSpacer(); refreshBtn(hd, d.when);
-  const heroCol = (p, wd) => { const a = vstack(p); if (wd) a.size = new Size(wd, 0); txt(a, h ? h.big : "일정 끝", 30, YEL, "rb", 0.5); txt(a, h ? h.cap : "", 14, C.ink, "b", 0.6); if (h && !h.strip && h.foot) txt(a, h.foot, 13, C.sub, "s", 0.6); return a; };
+  const heroCol = (p, wd) => { const a = vstack(p); if (wd) a.size = new Size(wd, 0); bigT(a, h, 30, YEL, 0.5); txt(a, h ? h.cap : "", 14, C.ink, "b", 0.6); if (h && !h.strip && h.foot) txt(a, h.foot, 13, C.sub, "s", 0.6); return a; };
   /* A안: 왼쪽 지금 할 일(큰 글씨), 오른쪽 남은 일정(지하철 타기 전이면 실시간 노선 띠), 아래 하루 24시간 막대 */
   w.addSpacer(4); const r = hstack(w); r.topAlignContent(); const LW = Math.round(CW * 0.52), RW = CW - LW - 8;   // 왼쪽 큰 글씨 52%, 오른쪽 일정·실시간 띠
   heroCol(r, LW); r.addSpacer(8);
@@ -249,7 +261,7 @@ function medium(w, d, big) {
     const hd = hstack(w); txt(hd, h.head, 11, C.sub, "s"); hd.addSpacer(); refreshBtn(hd, d.when);
     w.addSpacer(3);
     const r = hstack(w);
-    const a = vstack(r); txt(a, h.big, 32, YEL, "rb", 0.5); txt(a, h.cap, 12, C.ink, "b", 0.6); if (!h.strip && h.foot) txt(a, h.foot, 11, C.sub, "s", 0.6);
+    const a = vstack(r); bigT(a, h, 32, YEL, 0.5); txt(a, h.cap, 12, C.ink, "b", 0.6); if (!h.strip && h.foot) txt(a, h.foot, 11, C.sub, "s", 0.6);
     if (h.strip) { r.addSpacer(10); const s = vstack(r); strip(s, f, Math.min(196, MED_W - 140)); } else r.addSpacer();
     w.addSpacer(8);
     const same = k && (f.k === "ktx" || f.k === "ride") && f.s === k.s && k.d === d.today;
