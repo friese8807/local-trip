@@ -93,11 +93,11 @@ function handle_(req) {
     if (!tok) return { ok: false, code: 'setup', message: '서버 준비가 아직 안 됐어요. 편집기에서 setup 을 한 번 실행해 주세요.' };
     if (String(req.token || '') !== tok) return { ok: false, code: 'auth', message: '연결 암호가 맞지 않아요. 설정에서 다시 연결해 주세요.' };
     var pr = pushRoute_(req, 'me', ''); if (pr) return { ok: true, data: pr };
-    if (req.action === 'load') return { ok: true, data: load_() };
+    if (req.action === 'load') return { ok: true, data: loadC_(!!req.fresh) };
     if (req.action === 'widget') return { ok: true, data: widget_(!!req.fresh) };
     if (req.action === 'station') return { ok: true, data: station_(String(req.station || ''), String(req.line || '')) };
     if (req.action === 'arrival') return { ok: true, data: arrival_(String(req.station || ''), String(req.toward || '')) };
-    if (req.action === 'calendar') return { ok: true, data: addEvents_(req.events || []) };
+    if (req.action === 'calendar') { var r = addEvents_(req.events || []); ldDrop_(); return { ok: true, data: r }; }
     // 내 주변 실시간 앱 (friese8807.github.io/nearby)
     if (req.action === 'near') return { ok: true, data: near_(req) };
     if (req.action === 'favs') return { ok: true, data: nbFavs_(req) };
@@ -141,6 +141,41 @@ function setup() {
 }
 
 /* ───────── 출장 찾기 ───────── */
+
+/* ───────── 출장 자료 보관 (서이사님: '계속 로딩만 돌고' · '갱신이 너무 안 되고 너무 느려' 12/8) ─────────
+ * load_ 는 270일 캘린더를 다 읽어 수십 초 걸림 → 결과를 압축해 스크립트 캐시에 30분 보관(조각 90KB).
+ * 기차 알림 트리거(1분마다)가 15분마다 미리 새로 계산해 두므로 앱은 거의 늘 바로 받음. 앱의 ↻ 는 fresh 로 바로 새로 계산.
+ * 캘린더에 일정을 넣으면(calendar) 보관한 것을 지움 */
+var LD_KEY_ = 'ld1';
+function ldGet_() {
+  try {
+    var c = CacheService.getScriptCache(), head = c.get(LD_KEY_); if (!head) return null;
+    var h = JSON.parse(head), keys = []; for (var i = 0; i < h.n; i++) keys.push(LD_KEY_ + ':' + i);
+    var parts = c.getAll(keys), b64 = keys.map(function (k) { return parts[k] || ''; }).join('');
+    if (b64.length !== h.len) return null;
+    var d = JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(b64), 'application/x-gzip')).getDataAsString());
+    return d && d.today === ymd_(new Date()) ? d : null;   // 날짜가 바뀌면 새로
+  } catch (e) { return null; }
+}
+function ldPut_(d) {
+  try {
+    var b64 = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(d), 'application/json')).getBytes()), o = {}, n = 0;
+    for (var i = 0; i < b64.length; i += 90000) o[LD_KEY_ + ':' + (n++)] = b64.slice(i, i + 90000);
+    o[LD_KEY_] = JSON.stringify({ n: n, len: b64.length });
+    CacheService.getScriptCache().putAll(o, 1800);
+  } catch (e) {}
+}
+function ldDrop_() { try { CacheService.getScriptCache().remove(LD_KEY_); } catch (e) {} }
+function loadC_(fresh) {
+  var d = fresh ? null : ldGet_(); if (d) return d;
+  d = load_(); ldPut_(d); return d;
+}
+/** 트리거에서: 15분마다 미리 계산해 둠 (6~23시) */
+function ldWarm_(now) {
+  var hr = +kstFmt_(now, 'H'), mi = now.getMinutes();
+  if (hr < 6 || hr > 23 || mi % 15 !== 0) return;
+  try { ldPut_(load_()); } catch (e) {}
+}
 
 function load_() {
   var today = ymd_(new Date());
@@ -293,7 +328,9 @@ function widget_(fresh) {   // fresh: 위젯 새로 고침 버튼 — 1분 캐�
   var today = ymd_(now), hm = hm_(now), at = toMin_(hm), out = { at: hm, today: today, day: mdw_(today) };
   // 출장 찾기(캘린더 80일 읽기)는 무거워 5분 캐시 — 위젯은 아이폰이 정한 짧은 시간 안에 끝나야 하고, 넘기면 위젯이 빈 화면·처음 화면으로 돌아감
   var tk = 'wgt:' + today, th = fresh ? null : c.get(tk), t;
+  var ld = th || fresh ? null : ldGet_();   // 앱용으로 보관한 출장 자료가 있으면 그걸로 (다시 읽지 않음)
   if (th) t = JSON.parse(th);
+  else if (ld) t = ld.trip;
   else {
     var trips = findTrips_(events_(addDays_(today, -10), addDays_(today, 70)), today);
     try { ttFill_(trips, today); } catch (e) {}
@@ -804,7 +841,7 @@ function fillTrip_(tr, ev, trainCal) {
   delete same.__with; delete same.__myPlace;
   // 출장지 회의·종일 일정의 참석자도 같은 곳에 있던 사람 (프리랜서(문설주, 송인원)·인턴(강우석) 처럼 괄호 안 이름도)
   // 우리 직원(휴가&출장 캘린더에 '팀/(직급) 이름' 으로 나온 적 있는 사람)만 — 다른 회사·외부 참석자는 뺌(서이사님: '우리 직원 아니면 빼줘', 12/3 메타지아·이에스 사례)
-  var staff = staff_();
+  var staff = staff_(ev);
   // 우리 쪽 사람 이름만: 직원 명단에 있거나, '프리랜서(문설주, 송인원)'·'인턴(강우석)' 처럼 우리 프리랜서·인턴으로 적힌 사람 (예전에 넣기로 한 것)
   var crew = function (att) { var free = {}; (att || []).forEach(function (a) { var re = /(프리랜서|프리렌서|인턴)\s*\(([^)]*)\)/g, m;
       while ((m = re.exec(String(a)))) names_([m[2]]).forEach(function (n) { free[n] = 1; }); });
@@ -830,13 +867,17 @@ function fillTrip_(tr, ev, trainCal) {
 }
 
 /** 우리 직원 명단 {이름: 1}: 휴가&출장 캘린더 최근 반년 설명의 '팀/(직급) 이름 : …' 줄에서 모음. 스크립트 속성 STAFF 에 7일 보관(처음 한 번만 반년 치를 읽음) */
-function staff_() {
-  var P = PropertiesService.getScriptProperties(), hit = P.getProperty('STAFF');
-  try { if (hit) { var j = JSON.parse(hit); if (Date.now() - j.at < 7 * 864e5) return j.n; } } catch (e) {}
-  var cal = CalendarApp.getCalendarsByName(cfg_('ABS_CAL'))[0], out = {};
-  if (cal) { var now = new Date(); cal.getEvents(new Date(now.getTime() - 180 * 864e5), new Date(now.getTime() + 60 * 864e5)).forEach(function (x) {
-    String(x.getDescription() || '').split(/\n/).forEach(function (line) { var m = line.match(/^\s*([^/]+)\/\(([^)]+)\)\s*(\S+)\s*:/); if (m) out[m[3]] = 1; }); }); }
-  try { P.setProperty('STAFF', JSON.stringify({ at: Date.now(), n: out })); } catch (e) {}
+var STAFF_MEMO_ = null;
+function staff_(ev) {
+  if (STAFF_MEMO_) return STAFF_MEMO_;
+  var P = PropertiesService.getScriptProperties(), out = {}, at = 0;
+  try { var j = JSON.parse(P.getProperty('STAFF') || 'null'); if (j && j.n) { out = j.n; at = j.at || 0; } } catch (e) {}
+  // 이미 읽어 둔 휴가&출장 일정(ev)에서 모음 — 따로 반년 치를 다시 읽지 않음(그게 서버를 느리게 했음)
+  var abs = cfg_('ABS_CAL'), add = 0;
+  (ev || []).forEach(function (x) { if (x.cal !== abs) return;
+    String(x.desc || '').split(/\n/).forEach(function (line) { var m = line.match(/^\s*([^/]+)\/\(([^)]+)\)\s*(\S+)\s*:/); if (m && !out[m[3]]) { out[m[3]] = 1; add++; } }); });
+  if (add || Date.now() - at > 864e5) try { P.setProperty('STAFF', JSON.stringify({ at: Date.now(), n: out })); } catch (e) {}
+  STAFF_MEMO_ = out;
   return out;
 }
 
@@ -913,6 +954,7 @@ function uniq_(a) { return a.filter(function (v, i) { return v && a.indexOf(v) =
  * '업무할일'의 오늘 기차표 일정을 보고, 출발·도착까지 5분 남은 때 한 번씩 휴대폰으로 보낸다. 같은 알림은 하루 한 번 */
 function trainAlerts() {
   var now = new Date(), hr = +kstFmt_(now, 'H');
+  ldWarm_(now);   // 출장 자료 미리 계산 (15분마다)
   if (hr < 5) return;
   if (!pushCount_()) return;
   var cal = CalendarApp.getCalendarsByName(cfg_('TRAIN_CAL'))[0]; if (!cal) return;

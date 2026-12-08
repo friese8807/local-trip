@@ -38,10 +38,16 @@ module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {}, arri
       formatDate: (d, tz, f) => { const x = K(d); return f.replace('yyyy', x.getUTCFullYear()).replace('MM', pad(x.getUTCMonth() + 1)).replace('dd', pad(x.getUTCDate())).replace('HH', pad(x.getUTCHours())).replace('mm', pad(x.getUTCMinutes())).replace(/^u$/, String(x.getUTCDay() || 7)); },
       getUuid: () => 'abcd-efgh-ijkl-mnop',
       base64EncodeWebSafe: s => Buffer.from(s).toString('base64url'),
+      newBlob: (d, type) => { const b = Buffer.isBuffer(d) ? d : Array.isArray(d) ? Buffer.from(d.map(x => x & 255)) : Buffer.from(String(d)); return { getBytes: () => [...b].map(x => x > 127 ? x - 256 : x), getDataAsString: () => b.toString('utf8'), _b: b, type }; },
+      gzip: bl => { const z = require('zlib').gzipSync(bl._b); return sandbox.Utilities.newBlob(z); },
+      ungzip: bl => sandbox.Utilities.newBlob(require('zlib').gunzipSync(bl._b)),
+      base64Encode: a => Buffer.from(a.map(x => x & 255)).toString('base64'),
+      base64Decode: s => [...Buffer.from(s, 'base64')].map(x => x > 127 ? x - 256 : x),
     },
     CalendarApp: { getAllCalendars: () => Object.keys(data).map(calObj), getCalendarsByName: n => [calObj(n)], getDefaultCalendar: () => ({ getId: () => 'me@example.com' }) },
     PropertiesService: { getScriptProperties: () => { const P = { APP_TOKEN: 'tok', ...(arrivals ? { SEOUL_SUBWAY_KEY: 'test' } : {}), ...(tt ? { DATA_GO_KR_KEY: 'test' } : {}), ...props }; return { getProperty: k => P[k] ?? null, setProperty: (k, v) => { P[k] = v; }, getKeys: () => Object.keys(P), deleteProperty: k => delete P[k] }; } },
-    CacheService: { getScriptCache: () => ({ get: k => (cacheOn ? CACHE[k] ?? null : null), put: (k, v) => { CACHE[k] = v; } }) },
+    CacheService: { getScriptCache: () => ({ get: k => (cacheOn ? CACHE[k] ?? null : null), put: (k, v) => { CACHE[k] = v; },
+      getAll: ks => Object.fromEntries(ks.filter(k => cacheOn && k in CACHE).map(k => [k, CACHE[k]])), putAll: o => { Object.assign(CACHE, o); }, remove: k => { delete CACHE[k]; } }) },
     Logger: { log: () => {} },
     UrlFetchApp: { fetch: url => {
       if (/SubwayInfo\//.test(url)) { const q = new URL(url).searchParams, wrap = item => ({ getContentText: () => JSON.stringify({ response: { body: { items: item.length ? { item } : '' } } }), getResponseCode: () => 200 });
@@ -56,7 +62,7 @@ module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {}, arri
   const RD = Date;
   const FakeDate = class extends RD { constructor(...a) { a.length ? super(...a) : super(NOW); } static now() { return NOW; } };
   const names = Object.keys(sandbox);
-  const fns = new Function(...names, 'Date', CODE + '\nreturn { load_, widget_, focus_, handle_, parseTrain_, parseSubway_, findTrips_, periods_, attendees_ };');
+  const fns = new Function(...names, 'Date', CODE + '\nreturn { load_, loadC_, ldGet_, ldDrop_, widget_, focus_, handle_, parseTrain_, parseSubway_, findTrips_, periods_, attendees_ };');
   const api = fns(...names.map(k => sandbox[k]), FakeDate);
   api.created = created; api.event = event;
   return api;

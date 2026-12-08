@@ -317,3 +317,15 @@ test('회의 출장: [출장] 표시 없어도 내가 참석하는 \'@ 다른 �
   assert.ok(!h.some(t => ['2026-07-21', '2026-07-22', '2026-07-24', '2026-07-27', '2026-07-29'].includes(t.from)));
   const a = h.find(t => t.from === '2026-07-23'); assert.ok(a); assert.equal(a.cities[0], '안양');
 });
+
+test('출장 자료 보관: 두 번째 load 는 보관한 것을 그대로(압축·조각), fresh 면 새로, 캘린더에 넣으면 지움', () => {
+  const g = gas({ now: '2026-12-03T07:40', cacheOn: true });
+  const a = g.loadC_(false);
+  const b = g.ldGet_();
+  assert.ok(b, '보관됨');
+  assert.deepStrictEqual(b, JSON.parse(JSON.stringify(a)));
+  assert.deepStrictEqual(g.loadC_(false), b);
+  assert.ok(g.loadC_(true).trip);
+  g.ldDrop_(); assert.strictEqual(g.ldGet_(), null);
+  const r = g.handle_({ action: 'load', token: 'tok' }); assert.ok(r.ok && r.data.trip);
+});

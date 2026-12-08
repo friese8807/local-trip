@@ -900,7 +900,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1796519426';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1796738019';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1150,17 +1150,21 @@ const warnsOf = items => gaps(items).filter(x => x && x.transfer && x.lv !== 'go
 /* ── 서버 ── */
 let api = async (action, payload = {}) => {
   if (S.demo) { await new Promise(r => setTimeout(r, action === 'load' ? 500 : 800)); return action === 'load' ? DEMO : { ok: true }; }
-  const r = await fetch(SRV(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, token: TOK(), ...payload }) });
+  // 서버가 답을 안 주면 끝없이 도는 대신 기다림을 끊는다(서이사님: '계속 로딩만 돌고 화면이 안 나와' 12/8) — 새로 계산(fresh)은 오래 걸릴 수 있어 더 기다림
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), payload.fresh ? 90000 : 40000);
+  let r; try { r = await fetch(SRV(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ac.signal,
+    body: JSON.stringify({ action, token: TOK(), ...payload }) }); }
+  catch (e) { throw ac.signal.aborted ? Object.assign(new Error('서버가 너무 늦게 답해요. 잠시 뒤 다시 받아 볼게요.'), { code: 'slow' }) : e; }
+  finally { clearTimeout(tm); }
   const j = await r.json(); if (!j.ok) throw Object.assign(new Error(j.message || '처리하지 못했어요'), { code: j.code }); return j.data;
 };
 api = AppKit.wrap(api, action => action === 'load');
 
 const seq = AppKit.sequence();
-async function refresh() {
+async function refresh(fresh) {   // fresh: ↻ 를 직접 눌렀을 때 — 서버에 보관한 자료 말고 캘린더를 새로 읽음
   const mine = seq.next();
   try {
-    const d = await AppKit.spin('#refresh', api('load'));
+    const d = await AppKit.spin('#refresh', api('load', fresh === true ? { fresh: true } : {}));
     if (!seq.is(mine)) return;
     S.data = d; S.lastOk = new Date(); LS.set('data', d);
     document.getElementById('dot').className = 'ak-dot live'; document.getElementById('st').textContent = AppKit.hhmm(S.lastOk) + ' 갱신';
@@ -1864,7 +1868,7 @@ document.addEventListener('click', async e => {
     catch (x) { AppKit.toast(x.message || '처리하지 못했어요'); }
     return tabs.redraw(); }
   if (el.dataset.leg) return legSheet(el.dataset.leg);
-  if (el.id === 'refresh') return refresh();
+  if (el.id === 'refresh') return refresh(true);
   if (el.dataset.open) return openSheet(el.dataset.open);
   if (el.dataset.month) return openSheet('month:' + el.dataset.month);
   if (el.dataset.cal) return el.dataset.cal === 'today' ? goToday() : calMove(+el.dataset.cal);

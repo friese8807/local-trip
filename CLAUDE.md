@@ -76,7 +76,7 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 | action | 하는 일 |
 |---|---|
 | `ping` | 토큰 없이 살아 있는지 |
-| `load` | 출장 전부: `{today, trip(지금·다음 출장), trips, history, monthly, at}` |
+| `load` | 출장 전부: `{today, trip(지금·다음 출장), trips, history, monthly, at}`. **결과를 압축해 스크립트 캐시에 30분 보관**(`loadC_`·`ldGet_`·`ldPut_`, 조각 90KB) — 270일 캘린더 읽기가 수십 초라 앱이 '계속 로딩만'(12/8). `trainAlerts` 트리거가 15분마다(6~23시) `ldWarm_` 로 미리 계산, 앱 ↻ 는 `fresh: true` 로 새로 계산, `calendar` 로 일정을 넣으면 지움. 위젯도 이 보관 자료의 `trip` 을 씀. 앱 요청은 40초(새로 계산은 90초) 넘으면 끊고 알림 |
 | `widget` | 위젯용 짧은 자료 (1분 캐시, `fresh: true` 면 캐시 건너뜀 — 위젯 ↻ 버튼): `focus`(지금 할 일 — 곧 탈 지하철+실시간 노선 띠 `rt`(역 7개)·`live`(`liveAround_`: `{x, lbl, exp, mine, at}`, `LINE_ST_`·`trainLbl_` 는 앱 `LINE_ST`·`mins` 와 같게) · 곧 탈 기차 · 타는 중 기차 · 다음 회의, `focus_`), `train`(다음 기차), `list`(오늘 일정), `after` |
 | `arrival` | 지하철 실시간 도착 (서울 열린데이터 `SEOUL_SUBWAY_KEY`, 15초 캐시). 열차 이름에 가는 쪽 역이 없으면 `DIR_HINT_`(앱 `DIR_HINT` 와 같게)로 방향 짐작. **http 전용이라 클라우드 작업 공간에서는 직접 못 부름**. 이 역이 종점인 열차(동탄에서 '동탄행')와 이 역을 이미 떠난 열차(arvlCd 2)는 뺌 — 시발역에서 실시간에 탈 열차가 없으면 앱은 시간표 다음 열차(`ttNext`, `data-tt`)로 안내 |
 | (시간표) | `load`·`widget` 안에서 `ttFill_`: 오늘~모레 지하철 구간에 **TAGO 지하철 시간표**(data.go.kr 15098554, `apis.data.go.kr/1613000/SubwayInfo/GetKwrdFndSubwaySttnList`·`GetSubwaySttnAcctoSchdulList`, 키 `DATA_GO_KR_KEY` 없으면 `BUSAN_SUBWAY_KEY`) — `x.tt`(앞뒤 열차 4대), 캘린더 시각이 '경'이면 앞 구간 도착+걷기(기차 7분·지하철 3분) 뒤 첫 열차로 맞춤(`x.ttFrom`), 시간표에 없는 시각이면 `x.ttOff`. 역 ID 는 스크립트 속성 `TTID:노선:역`, 하루 시간표 6시간 캐시. 방향은 `LINE_ST_` 순서로 종점이 내릴 역 너머인 열차만. 옛 주소 `SubwayInfoService/getKwrd…`(소문자)는 폐기(코드 12) |
@@ -106,7 +106,7 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 6. **같은 곳 사람들** `trip.mates.same` (`absPeople_` + `fillTrip_` 끝): 휴가&출장 일정은 하루짜리여도 줄마다 `(MM/DD~MM/DD)` 기간으로 판단(출장 2주 전 일정까지 봄),
    장소는 출장지 이름(`CITY_WORDS`)이나 기관(`ORG_CITY`, 해양수산부 → 부산)으로 같은 지역인지 봄. **휴가자는 보지 않음**(서이사님: 필요 없음).
    `with`: 내 줄의 `(동행: …)` 또는 남의 줄의 `서의성 이사 신청서 동행`. `src`: 출장 / 동행(내 줄에만 있는 사람) / 일정(출장지 회의·종일 일정 참석자, 괄호 안 이름 포함).
-   **회의·종일 일정 참석자는 우리 직원만**(`staff_`: 휴가&출장 캘린더 최근 반년 설명의 `팀/(직급) 이름` 으로 만든 명단, 스크립트 속성 `STAFF` 에 7일 보관 + `프리랜서(…)`·`인턴(…)` 괄호 안 이름) — 다른 회사·외부 참석자는 뺌(서이사님, 12/3 메타지아·이에스 사례).
+   **회의·종일 일정 참석자는 우리 직원만**(`staff_(ev)`: 이미 읽은 휴가&출장 일정(`ev`) 설명의 — 따로 반년 치를 다시 읽지 않음, 한 번 실행에 한 번만 — `팀/(직급) 이름` 으로 만든 명단, 스크립트 속성 `STAFF` 에 7일 보관 + `프리랜서(…)`·`인턴(…)` 괄호 안 이름) — 다른 회사·외부 참석자는 뺌(서이사님, 12/3 메타지아·이에스 사례).
    항목: `{n, team, rank, place, from, to, purpose, with, src}`. `load` 의 `history` 는 지금·다가오는 출장 모두 + 지난 출장.
 
 ### 내 주변 실시간 앱 (`near`·`route`·`nbdiag`, Code.gs 끝 '내 주변 실시간' 묶음)
