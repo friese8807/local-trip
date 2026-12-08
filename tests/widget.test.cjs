@@ -8,7 +8,7 @@ const CORE = fs.readFileSync(path.join(__dirname, '..', 'widget-core.js'), 'utf8
 async function draw(family, data, now) {   // now: 한국 시각 'YYYY-MM-DDTHH:MM' — 주면 위젯 안의 지금도 그 시각
   data = JSON.parse(JSON.stringify(data));
   const out = [];
-  class St { constructor(n) { this.n = n; } addText(s) { out.push(String(s)); return { rightAlignText() {} }; } addStack() { return new St(this.n + 1); } addImage() { return {}; } addDate(dt) { const o = { applyRelativeStyle() { out.push('⏱' + Math.round((dt - T) / 60000) + '분'); } }; return o; } bottomAlignContent() {}
+  class St { constructor(n) { this.n = n; } addText(s) { out.push(String(s)); return { rightAlignText() {} }; } addStack() { return new St(this.n + 1); } addImage() { return {}; } addDate(dt) { const o = { applyRelativeStyle() { out.push('⏱' + Math.round((dt - T) / 60000) + '분'); }, applyTimerStyle() { out.push('⏲' + Math.round((dt - T) / 60000) + '분'); }, centerAlignText() {}, rightAlignText() {} }; return o; } bottomAlignContent() {}
     addSpacer() {} layoutHorizontally() {} layoutVertically() {} centerAlignContent() {} topAlignContent() {} setPadding() {} }
   class ListWidget extends St { constructor() { super(0); draw.last = this; } async presentMedium() {} async presentSmall() {} async presentLarge() {} }
   const sb = {
@@ -99,4 +99,11 @@ test('C안: 큰 글씨는 출발·도착 시각, 아래는 아이폰이 스스�
   assert.match(a, /08:22 \| 출발 \| ⏱17분 \| 뒤/);
   const b = await at('2026-12-03T09:30');
   assert.match(b, /10:52 \| 도착 \| ⏱82분 \| 남음/);
+});
+
+test('잠금 화면도 C안: 사각형은 시각 크게 + 남은 시간, 원형은 시각 + 타이머, 한 줄은 시각', async () => {
+  const d = gas({ now: '2026-12-03T08:05' }).widget_();
+  assert.match(await draw('accessoryRectangular', d, '2026-12-03T08:05'), /⏱17분 \| 뒤 \| 08:22 \| 출발/);
+  assert.match(await draw('accessoryCircular', d, '2026-12-03T08:05'), /08:22 \| ⏲17분/);
+  assert.match(await draw('accessoryInline', d, '2026-12-03T08:05'), /08:22 출발/);
 });

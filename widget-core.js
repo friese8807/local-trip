@@ -308,17 +308,31 @@ function lockRing(L, at) {
 }
 function accessory(w, d, fam) {
   const k = d.train, f = d.focus, h = f ? hero(f, d) : null, L = d.list || [];
-  if (fam === "accessoryInline") { txt(w, h ? `${h.sm} · ${h.big}` : k ? `🚄 ${k.s} ${k.from}→${k.to} ${k.car ? k.car + "호차 " + k.seat : ""}` : (d.trip ? `${d.trip.city} 출장 ${md(d.trip.from)}~` : "출장 없음"), 12, Color.white(), "s"); return; }
+  const live = h && h.due && h.due > new Date();   // C안(12/8): 시각 + 아이폰이 스스로 줄이는 남은 시간
+  if (fam === "accessoryInline") { txt(w, h ? (live ? `${h.sm} ${h.ride ? "도착" : "출발"}` : `${h.sm} · ${h.big}`) : k ? `🚄 ${k.s} ${k.from}→${k.to} ${k.car ? k.car + "호차 " + k.seat : ""}` : (d.trip ? `${d.trip.city} 출장 ${md(d.trip.from)}~` : "출장 없음"), 12, Color.white(), "s"); return; }
   if (fam === "accessoryCircular") {
     w.backgroundImage = lockRing(L, d.at);
     w.addSpacer();
+    if (live) {   // 위 기호·시각, 가운데 남은 시간 타이머(16:35 — 원 안이라 짧은 모양)
+      const top = hstack(w); top.addSpacer(); txt(top, `${h.sm.slice(0, 2)}${h.dueS}`, 10, Color.white(), "s", 0.6); top.addSpacer();
+      const mid = hstack(w); mid.addSpacer(); const t = mid.addDate(h.due); t.font = Font[FONT.rb](14); t.textColor = Color.white(); t.lineLimit = 1; t.minimumScaleFactor = 0.45; t.applyTimerStyle(); t.centerAlignText(); mid.addSpacer();
+      w.addSpacer(); return;
+    }
     const top = hstack(w); top.addSpacer(); txt(top, h ? h.sm.slice(0, 2) : "🚄", 10, Color.white()); top.addSpacer();
     const mid = hstack(w); mid.addSpacer(); txt(mid, h ? h.big.replace(" 뒤", "").replace(/(\d+)시간\s*\d+분/, "$1시간") : k ? k.s : "–", 14, Color.white(), "rb", 0.45); mid.addSpacer();   // 원 안은 짧게(5시간 36분 → 5시간)
     w.addSpacer(); return;
   }
   /* 사각형 */
-  const top = hstack(w); txt(top, h ? h.sm : k ? `🚄 ${k.from} ${k.s}` : "지방 출장", 11, Color.white(), "s", 0.6); top.addSpacer(4); txt(top, d.at, 10, WH(0.7), "r", 0.8);
-  if (h) { txt(w, h.big, 19, Color.white(), "rb", 0.5); txt(w, h.cap, 10.5, WH(0.85), "s", 0.55); }
+  const top = hstack(w);
+  if (live) {   // 위 줄: 기호·역 · 오른쪽에 남은 시간(아이폰이 줄임) / 큰 글씨: 08:22 출발
+    txt(top, h.sm.replace(/\s*\d{1,2}:\d{2}/, ""), 11, Color.white(), "s", 0.6); top.addSpacer(4);
+    const t = top.addDate(h.due); t.font = Font[FONT.b](11); t.textColor = Color.white(); t.lineLimit = 1; t.minimumScaleFactor = 0.7; t.applyRelativeStyle(); t.rightAlignText();
+    top.addSpacer(2); txt(top, h.ride ? "남음" : "뒤", 11, Color.white(), "b");
+    const r = hstack(w); r.bottomAlignContent(); txt(r, h.dueS, 19, Color.white(), "rb", 0.5); r.addSpacer(3); txt(r, h.ride ? "도착" : "출발", 11, Color.white(), "b");
+    txt(w, h.cap, 10.5, WH(0.85), "s", 0.55);
+  } else { txt(top, h ? h.sm : k ? `🚄 ${k.from} ${k.s}` : "지방 출장", 11, Color.white(), "s", 0.6); top.addSpacer(4); txt(top, d.at, 10, WH(0.7), "r", 0.8); }
+  if (h && live) {}
+  else if (h) { txt(w, h.big, 19, Color.white(), "rb", 0.5); txt(w, h.cap, 10.5, WH(0.85), "s", 0.55); }
   else if (k) { txt(w, k.car ? `${k.car}호차 ${k.seat}` : k.line, 19, Color.white(), "rb", 0.5); txt(w, `${k.from} → ${k.to}${k.dir ? " · " + k.dir : ""}`, 10.5, WH(0.85), "s", 0.55); }
   else { txt(w, d.trip ? `${d.trip.city} 출장` : "출장 없음", 17, Color.white(), "b"); if (d.trip) txt(w, `${md(d.trip.from)} ~ ${md(d.trip.to)}`, 11, WH(0.85)); }
   w.addSpacer(2); if (L.length) lockBar(w, L, d.at, 144);
