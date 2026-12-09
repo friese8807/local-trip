@@ -65,7 +65,7 @@ test('지하철 제목 여러 모양: 역 붙은 이름·쉼표, 설명의 자�
   const a = sub(g, '[지하철] 기흥역(10:07, 2-1) → 구성역(10:18, 2-2, 7-2)→ 동탄역(10:25)',
     '수인분당선 기흥 10:07 → 구성 10:11 (왕십리행, 빠른환승 2-1)\nGTX-A 구성 10:18 → 동탄 10:25 (동탄행, 빠른하차 2-2, 7-2)\n환승 도보 5분, 18분 소요');
   assert.deepEqual(a.map(row), ['10:07 기흥→구성 수인분당선 빠른환승 2-1', '10:18 구성→동탄 GTX-A 빠른하차 2-2, 7-2']);
-  assert.equal(a[0].e, '10:11'); assert.equal(a[1].walk, 5); assert.equal(a[1].m, 'gtx');
+  assert.equal(a[0].e, '10:11'); assert.equal(a[1].walk, 10);   // 구성은 캘린더에 5분이라 적혀 있어도 10분(서이사님 12/9, XFER_) assert.equal(a[1].m, 'gtx');
   const b = sub(g, '지하철 이동 (동탄 -> 기흥)', '', '23:12', '23:39');
   assert.deepEqual(b.map(x => `${x.s}-${x.e} ${x.from}→${x.to}`), ['23:12-23:39 동탄→기흥']);
 });
@@ -118,7 +118,7 @@ test('설명의 "※ 대안" 줄은 탈 구간이 아니라 꼬리표, "환승 �
     '수인분당선 기흥 07:30경 → 구성 07:34경 (왕십리·청량리행, 빠른환승 2-1)\nGTX-A 구성 07:43 → 동탄 07:50 (동탄행, 빠른하차 2-2, 7-2)\n환승 도보 5분, 3,450원\n' +
     '→ 08:22 KTX-산천 313 동탄 → 부산 3호차 3C (여유 32분)\n※ 기흥 출발 정확한 분은 미확인 — 구성 07:43 GTX에 맞추려면 기흥 07:33 이전 열차 탑승\n※ 대안: GTX 구성 08:00 → 동탄 08:07 (여유 15분)', '07:30', '07:50');
   assert.deepEqual(a.map(x => `${x.s}-${x.e} ${x.from}→${x.to}`), ['07:30-07:34 기흥→구성', '07:43-07:50 구성→동탄']);
-  assert.equal(a[1].walk, 5);
+  assert.equal(a[1].walk, 10);   // 구성 갈아타기는 10분(XFER_)
   assert.deepEqual(a[1].tags, ['빠른하차 2-2, 7-2', '대안 08:00']);
 });
 
@@ -328,4 +328,11 @@ test('출장 자료 보관: 두 번째 load 는 보관한 것을 그대로(압�
   assert.ok(g.loadC_(true).trip);
   g.ldDrop_(); assert.strictEqual(g.ldGet_(), null);
   const r = g.handle_({ action: 'load', token: 'tok' }); assert.ok(r.ok && r.data.trip);
+});
+
+test('갈아타기 시간: 구성 10분, 동탄 GTX-A → KTX 3분 (서이사님 12/9 — 8:46 기흥 출발도 9:23 동탄 기차에 됨)', () => {
+  const g = gas({ now: '2026-12-03T06:00' });
+  const a = sub(g, '[지하철] 기흥(8:46경) → 구성 → 동탄', '', '08:46', '09:05');
+  assert.equal(a[1].from, '구성'); assert.equal(a[1].walk, 10);
+  assert.equal(a[1].s, '09:00');   // 기흥 8:46 → 구성 8:50 + 갈아타기 10분
 });

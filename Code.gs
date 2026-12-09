@@ -271,7 +271,7 @@ function ttFill_(trips, today) {
       var L = tr.days[d];
       L.forEach(function (x, i) { if (x.k !== 'move' || (x.m !== 'sub' && x.m !== 'gtx')) return;
         var T = ttLeg_(x, d); if (!T || !T.length) return;
-        var p = L[i - 1], ready = p && p.e ? toMin_(p.e) + (p.m === 'ktx' ? 7 : 3) : 0;   // 앞 구간에서 내려 걸어올 시간
+        var p = L[i - 1], xw = p && XFER_[stNm_(p.to || '')], ready = p && p.e ? toMin_(p.e) + (xw != null ? xw : p.m === 'ktx' ? 7 : 3) : 0;   // 앞 구간에서 내려 걸어올 시간 (구성 10분·동탄 3분)
         if (x.approx) { var pick = T.filter(function (t) { return toMin_(t[0]) >= Math.max(ready, toMin_(x.s) - 5); })[0];
           if (pick) { var dur = toMin_(x.e) - toMin_(x.s); x.ttFrom = x.s; x.s = pick[0]; x.e = addm_(pick[0], Math.max(dur, 1)); x.approx = false; } }
         var k = T.findIndex(function (t) { return toMin_(t[0]) >= toMin_(x.s) - 1; }); if (k < 0) return;
@@ -576,9 +576,12 @@ function parseSubway_(x, fill) {
 
 /* 내 칸 정보: 캘린더에 적어 둔 지하철 일정에서 모은 '구간 → 칸·노선·걸리는 시간·환승 도보'.
  * 기본값은 2025-09 ~ 2026-11 캘린더에서 정리한 것, load 때마다 지난 200일 일정으로 덮어써 6시간 캐시 (새로 적으면 저절로 반영) */
+/* 갈아타는 데 걸리는 시간(분) — 서이사님 확인 12/9: 구성(수인분당 → GTX-A) 약 10분, 동탄(GTX-A ↔ KTX) 내리면 바로 앞이라 3분 안.
+   캘린더에 적은 '환승 도보 n분'보다 먼저 씀. 앱 XFER 와 같게 */
+var XFER_ = { '구성': 10, '동탄': 3 };
 var MINE_DEF_ = {
   '기흥>구성': { tag: '빠른환승 2-1', line: '수인분당선', min: 4, term: '왕십리' },
-  '구성>동탄': { tag: '빠른하차 2-2, 7-2', line: 'GTX-A', min: 7, walk: 5, term: '동탄' },
+  '구성>동탄': { tag: '빠른하차 2-2, 7-2', line: 'GTX-A', min: 7, walk: 10, term: '동탄' },
   '양천향교>마곡나루': { tag: '빠른환승 6-2', line: '9호선', min: 2, term: '개화' },
   '마곡나루>서울': { tag: '빠른하차 5-1', line: '공항철도', min: 20, walk: 6 },
   '기흥>수원': { line: '수인분당선', min: 21, term: '인천' }
@@ -628,10 +631,11 @@ function fastFill_(legs) {
     if (!l.term && o.term) l.term = o.term;
     // 빠진 시각: 앞 구간 도착 + 환승 도보, 걸리는 시간은 내 칸 정보로
     var p = legs[i - 1];
-    if (!l.s && p) { l.s = addm_(p.e || p.s, o.walk || 5); l.approx = true; }
+    var xw = XFER_[stNm_(l.from)];
+    if (!l.s && p) { l.s = addm_(p.e || p.s, xw || o.walk || 5); l.approx = true; }
     if (l.endApprox && o.min && l.s) { var e = addm_(l.s, o.min); var n = legs[i + 1]; if (!n || !n.s || toMin_(e) <= toMin_(n.s)) { l.e = e; l.endApprox = false; l.estEnd = true; } }
     if (!l.e) { l.e = l.s; l.endApprox = true; }
-    if (!l.walk && i && o.walk) l.walk = o.walk;
+    if (i && xw) l.walk = xw; else if (!l.walk && i && o.walk) l.walk = o.walk;
     if (!(l.tags || []).some(function (t) { return /^빠른/.test(t); })) {
       var t = /^빠른/.test(o.tag || '') ? o.tag : '';
       var n2 = legs[i + 1];
