@@ -900,7 +900,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1796821424';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1796907103';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1167,7 +1167,7 @@ api = AppKit.wrap(api, action => action === 'load');
 /* 출장 자료 받기. 서이사님: '계속 로딩만 돌아'(12/8) — 앱으로 돌아올 때·시트를 닫을 때·2분마다 새 요청이 앞 요청을 버려서,
    서버가 느리면 답을 하나도 못 받고 계속 돌았음 → 이미 받는 중이면 새로 시작하지 않고 그 답을 기다림, 늦게 온 답도 더 새로 받은 게 없으면 씀.
    상태 줄에 걸린 시간(예: '14:02 갱신 · 3초')을 보여 줌 */
-let LOADING = null, LOAD_N = 0, LOAD_OK = 0;
+let LOADING = null, LOAD_N = 0, LOAD_OK = 0, STALE_TM = 0;
 function refresh(fresh) {   // fresh: true = ↻ 를 직접 눌렀을 때(서버가 캘린더를 새로 읽음), 'new' = 서버를 바꿔 연결했을 때
   if (LOADING && fresh !== true && fresh !== 'new') return LOADING;
   const mine = ++LOAD_N, t0 = Date.now();
@@ -1176,9 +1176,12 @@ function refresh(fresh) {   // fresh: true = ↻ 를 직접 눌렀을 때(서버
     if (mine < LOAD_OK) return; LOAD_OK = mine;
     S.data = d; S.lastOk = new Date(); LS.set('data', d);
     const sec = Math.round((Date.now() - t0) / 1000);
-    document.getElementById('dot').className = 'ak-dot live'; document.getElementById('st').textContent = AppKit.hhmm(S.lastOk) + ' 갱신' + (sec >= 2 ? ` · ${sec}초` : '');
+    // 서버가 좀 오래된 보관 자료를 먼저 준 때(stale): 그 자료 시각을 보여 주고, 서버가 새로 계산할 시간(1~2분) 뒤 다시 받음
+    const old = d.stale && d.at ? new Date(d.at) : null;
+    if (old) { clearTimeout(STALE_TM); STALE_TM = setTimeout(() => { if (!document.hidden) refresh(); }, 80000); }
+    document.getElementById('dot').className = 'ak-dot live'; document.getElementById('st').textContent = old ? AppKit.hhmm(old) + ' 자료 · 새로 받는 중' : AppKit.hhmm(S.lastOk) + ' 갱신' + (sec >= 2 ? ` · ${sec}초` : '');
     header();
-    const sig = JSON.stringify(d); if (sig === S.sig) return; S.sig = sig;
+    const sig = JSON.stringify({ ...d, stale: 0 }); if (sig === S.sig) return; S.sig = sig;
     if (!sheet.isOpen && !AppKit.editing()) tabs.redraw();
   } catch (e) {
     if (mine < LOAD_OK) return;
@@ -1585,7 +1588,7 @@ function renderSet(sc) {
       </ol>
       <p class="wg-note">잠금 화면: 잠금 화면을 길게 누르고 <b>사용자화 → 위젯</b>에서 Scriptable을 추가해요. 위젯 모양을 고치면 다음 새로고침 때 저절로 바뀌어요.</p>
       ${SRV() ? '<button class="btn" type="button" data-do="wgcopy">코드 복사</button>' : '<p class="wg-note">서버를 먼저 연결해 주세요.</p>'}</details>
-    <p class="diag">${AppKit.env(BUILD)}</p>`;
+    <p class="diag">${AppKit.env(BUILD)}${S.data?.ms ? ` · 서버 계산 ${Math.round(S.data.ms / 1000)}초` : ''}</p>`;
 }
 
 /* ── 시트 ── */

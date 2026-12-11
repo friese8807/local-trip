@@ -25,7 +25,7 @@ function event(title, d, s, e, o = {}) {
 
 module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {}, arrivals, cacheOn = false, tt } = {}) {   // tt: { 역이름: { id, route, U: [[HHMMSS, 종점]], D: […] } } — TAGO 지하철 시간표 흉내
   const CACHE = {};   // cacheOn: CacheService 를 실제처럼(같은 gas 안에서) — 캐시된 자료로도 같은 결과인지 볼 때
-  const NOW = new Date(now + ':00+09:00').getTime();
+  let NOW = new Date(now + ':00+09:00').getTime();
   const data = cals || require('./fixtures.cjs')(event);
   const created = [];
   const calObj = n => ({
@@ -62,9 +62,9 @@ module.exports = function gas({ now = '2026-11-28T03:00', cals, props = {}, arri
   const RD = Date;
   const FakeDate = class extends RD { constructor(...a) { a.length ? super(...a) : super(NOW); } static now() { return NOW; } };
   const names = Object.keys(sandbox);
-  const fns = new Function(...names, 'Date', CODE + '\nreturn { load_, loadC_, ldGet_, ldDrop_, widget_, focus_, handle_, parseTrain_, parseSubway_, findTrips_, periods_, attendees_ };');
+  const fns = new Function(...names, 'Date', CODE + '\nreturn { load_, loadC_, ldGet_, ldDrop_, trainAlerts, widget_, focus_, handle_, parseTrain_, parseSubway_, findTrips_, periods_, attendees_ };');
   const api = fns(...names.map(k => sandbox[k]), FakeDate);
-  api.created = created; api.event = event;
+  api.created = created; api.event = event; api.tick = min => { NOW += min * 60e3; };   // 시간을 n분 뒤로
   return api;
 };
 module.exports.event = event;

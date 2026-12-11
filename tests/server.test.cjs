@@ -336,3 +336,22 @@ test('갈아타기 시간: 구성 10분, 동탄 GTX-A → KTX 3분 (서이사님
   assert.equal(a[1].from, '구성'); assert.equal(a[1].walk, 10);
   assert.equal(a[1].s, '09:00');   // 기흥 8:46 → 구성 8:50 + 갈아타기 10분
 });
+
+test('출장 자료 보관: 오래된 자료는 트리거가 살아 있으면 먼저 주고(stale) 새 계산을 맡긴다, 트리거가 나이로 미리 계산', () => {
+  const g = gas({ now: '2026-12-03T07:40', cacheOn: true });
+  g.trainAlerts();                                   // 트리거: 보관한 게 없으니 계산해 둠
+  const a = g.ldGet_(); assert.ok(a && a.trip, '트리거가 미리 계산');
+  assert.ok(!g.loadC_(false).stale, '방금 계산한 건 그대로');
+  g.tick(30);                                        // 30분 뒤(트리거는 살아 있음 — ld:beat)
+  const b = g.loadC_(false); assert.equal(b.stale, true, '우선 보관한 걸 줌');
+  g.trainAlerts();                                   // 앱이 부탁(ld:want) → 다음 트리거가 새로 계산
+  assert.ok(!g.loadC_(false).stale);
+  assert.ok(g.ldGet_(60e3), '방금 계산한 것');
+  g.tick(5); g.trainAlerts(); assert.strictEqual(g.ldGet_(60e3), null, '5분 뒤에는 다시 계산하지 않음');
+  g.tick(10); g.trainAlerts(); assert.ok(g.ldGet_(60e3), '15분쯤 지나면 다시 계산');
+});
+test('출장 자료 보관: 트리거가 멈췄으면(ld:beat 없음) 오래된 자료를 주지 않고 바로 새로 계산', () => {
+  const g = gas({ now: '2026-12-03T07:40', cacheOn: true });
+  g.loadC_(false); g.tick(30);
+  const d = g.loadC_(false); assert.ok(!d.stale); assert.ok(g.ldGet_(60e3));
+});

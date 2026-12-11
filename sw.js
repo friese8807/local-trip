@@ -1,5 +1,5 @@
-// 서비스 워커 — 네트워크 우선, 실패하면 캐시 (오프라인에서도 앱이 열리게). 외부 API 는 건드리지 않는다.
-const CACHE = 'local-trip-1796821424';   // scripts/bump_version.py 가 숫자를 바꾼다
+// 서비스 워커 — 앱 화면은 보관한 것 먼저(뒤에서 새로 받음), 나머지는 네트워크 우선·실패하면 캐시. 외부 API 는 건드리지 않는다.
+const CACHE = 'local-trip-1796907103';   // scripts/bump_version.py 가 숫자를 바꾼다
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192-v1.png', 'icon-180-v1.png'];
 
 self.addEventListener('install', e => {
@@ -12,12 +12,21 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   // 같은 주소의 GET 만 다룬다. version.txt 는 항상 새로 받는다.
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('version.txt')) return;
-  e.respondWith(
-    fetch(e.request).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
-      return res;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
-  );
+  const page = e.request.mode === 'navigate', key = page ? 'index.html' : e.request;
+  const net = () => fetch(e.request).then(res => {
+    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
+    return res;
+  });
+  // 앱 화면: 보관해 둔 것을 바로 띄우고 뒤에서 새로 받아 둔다(서이사님: '로딩이 너무 길어' 12/10 — 열 때마다 인터넷에서 화면을 다 받을 때까지 기다렸음, 기차 안처럼 느린 곳에서 특히).
+  // 새 버전은 앱이 version.txt 를 보고 ?v=숫자 로 다시 열 때 인터넷에서 받는다(아래).
+  if (page && !url.searchParams.has('v')) {
+    e.respondWith(caches.open(CACHE).then(c => c.match('index.html')).then(hit => {
+      if (hit) { e.waitUntil(net().catch(() => {})); return hit; }
+      return net().catch(() => caches.match('index.html'));
+    }));
+    return;
+  }
+  e.respondWith(net().catch(() => caches.match(key, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
 });
 const PUSH_APP_NAME = '지방 출장', PUSH_ICON = 'icon-180-v1.png';
 // ── 휴대폰 푸시 알림 (friese-mobile-webapp-kit · web-push) ──

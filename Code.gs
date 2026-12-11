@@ -143,38 +143,56 @@ function setup() {
 /* ───────── 출장 찾기 ───────── */
 
 /* ───────── 출장 자료 보관 (서이사님: '계속 로딩만 돌고' · '갱신이 너무 안 되고 너무 느려' 12/8) ─────────
- * load_ 는 270일 캘린더를 다 읽어 수십 초 걸림 → 결과를 압축해 스크립트 캐시에 30분 보관(조각 90KB).
- * 기차 알림 트리거(1분마다)가 15분마다 미리 새로 계산해 두므로 앱은 거의 늘 바로 받음. 앱의 ↻ 는 fresh 로 바로 새로 계산.
+ * load_ 는 270일 캘린더를 다 읽어 수십 초 걸림 → 결과를 압축해 스크립트 캐시에 보관(조각 90KB).
+ * 기차 알림 트리거(1분마다)가 약 15분마다(밤에는 1시간마다) 미리 새로 계산해 두므로 앱은 바로 받음. 앱의 ↻ 는 fresh 로 바로 새로 계산.
  * 캘린더에 일정을 넣으면(calendar) 보관한 것을 지움 */
-var LD_KEY_ = 'ld1';
-function ldGet_() {
+var LD_KEY_ = 'ld1', ldT_ = 0;
+/* 보관은 6시간까지(날짜가 바뀌면 버림). 얼마나 오래된 것까지 쓸지는 쓰는 쪽이 정함:
+ *   앱 load — 낮 20분·밤(0~5시) 70분까지는 그대로, 2시간까지는 우선 그걸 주고(stale) 트리거에 '새로 계산해 줘'(ld:want)를 남김 → 앱이 수십 초씩 기다리지 않음
+ *   (서이사님: '로딩이 너무 길어' 12/10 — 30분 보관이 끝난 직후·새벽·트리거가 15분 눈금을 한 번 건너뛴 때는 앱이 계산이 끝날 때까지 기다렸음) */
+function ldHead_() { try { var h = CacheService.getScriptCache().get(LD_KEY_); return h ? JSON.parse(h) : null; } catch (e) { return null; } }
+function ldGet_(maxAge) {
   try {
-    var c = CacheService.getScriptCache(), head = c.get(LD_KEY_); if (!head) return null;
-    var h = JSON.parse(head), keys = []; for (var i = 0; i < h.n; i++) keys.push(LD_KEY_ + ':' + i);
+    var c = CacheService.getScriptCache(), h = ldHead_(); if (!h) return null;
+    if (h.day && h.day !== ymd_(new Date())) return null;   // 날짜가 바뀌면 새로
+    if (maxAge && !(h.t && Date.now() - h.t <= maxAge)) return null;
+    var keys = []; for (var i = 0; i < h.n; i++) keys.push(LD_KEY_ + ':' + i);
     var parts = c.getAll(keys), b64 = keys.map(function (k) { return parts[k] || ''; }).join('');
     if (b64.length !== h.len) return null;
     var d = JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(b64), 'application/x-gzip')).getDataAsString());
-    return d && d.today === ymd_(new Date()) ? d : null;   // 날짜가 바뀌면 새로
+    if (!d || d.today !== ymd_(new Date())) return null;
+    ldT_ = h.t || 0; return d;
   } catch (e) { return null; }
 }
 function ldPut_(d) {
   try {
     var b64 = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(d), 'application/json')).getBytes()), o = {}, n = 0;
     for (var i = 0; i < b64.length; i += 90000) o[LD_KEY_ + ':' + (n++)] = b64.slice(i, i + 90000);
-    o[LD_KEY_] = JSON.stringify({ n: n, len: b64.length });
-    CacheService.getScriptCache().putAll(o, 1800);
+    o[LD_KEY_] = JSON.stringify({ n: n, len: b64.length, t: Date.now(), day: d.today });
+    CacheService.getScriptCache().putAll(o, 21600);
   } catch (e) {}
 }
 function ldDrop_() { try { CacheService.getScriptCache().remove(LD_KEY_); } catch (e) {} }
 function loadC_(fresh) {
-  var d = fresh ? null : ldGet_(); if (d) return d;
-  d = load_(); ldPut_(d); return d;
+  var t0 = Date.now(), d = fresh ? null : ldGet_();
+  if (d) {
+    var age = t0 - ldT_, c = CacheService.getScriptCache();
+    if (age <= (+kstFmt_(new Date(t0), 'H') >= 6 ? 20 : 70) * 60e3) return d;
+    // 좀 오래됐으면: 트리거가 살아 있을 때(1분마다 ld:beat)만 우선 이걸 주고 새로 계산을 맡김. 트리거가 멈췄으면 아래에서 바로 계산
+    if (age <= 120 * 60e3 && c.get('ld:beat')) { try { c.put('ld:want', '1', 600); } catch (e) {} d.stale = true; return d; }
+  }
+  d = load_(); d.ms = Date.now() - t0; ldPut_(d); return d;
 }
-/** 트리거에서: 15분마다 미리 계산해 둠 (6~23시) */
+/** 트리거에서(1분마다 불림): 보관한 자료가 낮(6~23시) 14분·밤 59분보다 오래됐거나 앱이 부탁했으면(ld:want) 새로 계산해 둠.
+ *  '15분 눈금'이 아니라 나이로 봄 — 트리거가 그 1분을 건너뛰어도 다음 1분에 계산. 앞 계산이 아직 돌고 있으면(ld:busy) 겹쳐 돌지 않음 */
 function ldWarm_(now) {
-  var hr = +kstFmt_(now, 'H'), mi = now.getMinutes();
-  if (hr < 6 || hr > 23 || mi % 15 !== 0) return;
-  try { ldPut_(load_()); } catch (e) {}
+  var c = CacheService.getScriptCache(), t = now.getTime();
+  try { c.put('ld:beat', '1', 200); } catch (e) {}
+  var h = ldHead_(), age = h && h.t && h.day === ymd_(now) ? t - h.t : Infinity, want = !!c.get('ld:want');
+  if (!want && age < (+kstFmt_(now, 'H') >= 6 ? 14 : 59) * 60e3) return;
+  if (c.get('ld:busy')) return;
+  try { c.put('ld:busy', '1', 240); var d = load_(); d.ms = Date.now() - t; ldPut_(d); c.remove('ld:want'); } catch (e) {}
+  try { c.remove('ld:busy'); } catch (e) {}
 }
 
 function load_() {
@@ -328,7 +346,7 @@ function widget_(fresh) {   // fresh: 위젯 새로 고침 버튼 — 1분 캐�
   var today = ymd_(now), hm = hm_(now), at = toMin_(hm), out = { at: hm, today: today, day: mdw_(today) };
   // 출장 찾기(캘린더 80일 읽기)는 무거워 5분 캐시 — 위젯은 아이폰이 정한 짧은 시간 안에 끝나야 하고, 넘기면 위젯이 빈 화면·처음 화면으로 돌아감
   var tk = 'wgt:' + today, th = fresh ? null : c.get(tk), t;
-  var ld = th || fresh ? null : ldGet_();   // 앱용으로 보관한 출장 자료가 있으면 그걸로 (다시 읽지 않음)
+  var ld = th || fresh ? null : ldGet_(70 * 60e3);   // 앱용으로 보관한 출장 자료가 있으면 그걸로 (다시 읽지 않음)
   if (th) t = JSON.parse(th);
   else if (ld) t = ld.trip;
   else {
