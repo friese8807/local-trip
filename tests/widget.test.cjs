@@ -107,3 +107,14 @@ test('잠금 화면도 C안: 사각형은 시각 크게 + 남은 시간, 원형�
   assert.match(await draw('accessoryCircular', d, '2026-12-03T08:05'), /08:22 \| ⏲17분/);
   assert.match(await draw('accessoryInline', d, '2026-12-03T08:05'), /08:22 출발/);
 });
+
+test('출장 없는 날(B안 출장 기록): 지난 출장 도시·며칠 전·최근 6달 횟수·다음 일정', async () => {
+  const d = gas({ now: '2026-12-13T10:00' }).widget_();
+  assert.equal(d.trip, undefined);
+  assert.deepEqual([d.idle.last.city, d.idle.last.ago, d.idle.n, d.idle.months.length, d.idle.week[0].t], ['부산', 3, 4, 6, '사업 착수 협의']);
+  const m = await draw('medium', d, '2026-12-13T10:00');
+  for (const w of ['다가오는 출장 없음', '지난 출장', '부산', '3일 전 · 12/10(목) 당일', '최근 6달 4번', '다음 일정 · 12/14 10:00 사업 착수 협의']) assert.ok(m.includes(w), `${w} 없음: ${m}`);
+  assert.match(await draw('small', d, '2026-12-13T10:00'), /부산 \| 3일 전 · 12\/10/);
+  assert.match(await draw('large', d, '2026-12-13T10:00'), /14:? ?.*12\/14 10:00 \| 사업 착수 협의/);
+  assert.match(await draw('accessoryRectangular', d, '2026-12-13T10:00'), /지난 출장 부산 \| 3일 전 · 최근 6달 4번/);
+});

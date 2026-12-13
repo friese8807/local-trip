@@ -375,9 +375,33 @@ function widget_(fresh) {   // fresh: 위젯 새로 고침 버튼 — 1분 캐�
         sub: mv ? (x.m === 'ktx' ? (x.car ? x.car + '호차 ' + x.seat : '') : String(x.line || '').replace(/선$/, '') + (tg ? ' · ' + tg : '')) : (x.place || '') };
     });
     out.focus = focus_(day, hm, at);
-  }
+  } else { try { out.idle = idle_(today, hm, fresh); } catch (e) {} }   // 출장 없는 날: 지난 출장·달별 횟수·이번 주 내 일정 (위젯이 휑하지 않게, 12/13)
   c.put(k, JSON.stringify(out), 60);
   return out;
+}
+/** 출장 없는 날 위젯 자료: last(지난 출장) · months(최근 6달 횟수) · n(그 합) · week(오늘~6일 뒤 내 시간 일정, 지난 건 뺌) · days(7일 띠)
+ *  지난 출장은 앱용 보관 자료(ldGet_, 오늘 것이면 나이 상관없이)를 쓰고, 없으면 200일 캘린더를 읽어 6시간 캐시. 이번 주 일정은 10분 캐시 */
+function idle_(today, hm, fresh) {
+  var c = CacheService.getScriptCache(), hk = 'wgh:' + today, hist = fresh ? null : c.get(hk), trips;
+  if (hist) trips = JSON.parse(hist);
+  else {
+    var ld = ldGet_(), src = ld ? ld.trips : findTrips_(events_(addDays_(today, -200), today), today);
+    trips = (src || []).filter(function (t) { return t.to < today; }).map(function (t) { return { city: t.dest.city, from: t.from, to: t.to }; });
+    try { c.put(hk, JSON.stringify(trips), 21600); } catch (e) {}
+  }
+  var last = trips[trips.length - 1] || null, ym = today.slice(0, 7), months = [];
+  for (var i = 5; i >= 0; i--) { var m = monthShift_(ym, -i); months.push({ m: (+m.slice(5)) + '월', n: trips.filter(function (t) { return t.from.slice(0, 7) === m; }).length, now: i === 0 }); }
+  var wk = 'wgw:' + today + ':' + hm.slice(0, 4), wh = fresh ? null : c.get(wk), week;   // 10분 눈금
+  if (wh) week = JSON.parse(wh);
+  else {
+    var own = cfg_('OWN_CALS').split(','), att = cfg_('ATTEND_CALS').split(','), me = cfg_('ME'), end = addDays_(today, 6);
+    week = events_(today, end).filter(function (x) { return !x.allDay && x.cal !== cfg_('TRAIN_CAL') && isMine_(x, own, att, me) && !(x.date === today && hm_(x.end) < hm); })
+      .map(function (x) { return { d: x.date, s: hm_(x.start), t: x.title.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*@.*$/, ''), tag: (x.title.match(/^\[([^\]]+)\]/) || [])[1] || '', place: shortPlace_((x.title.match(/@\s*(.+)$/) || [])[1] || x.loc) }; });
+    try { c.put(wk, JSON.stringify(week), 600); } catch (e) {}
+  }
+  var days = []; for (var j = 0; j < 7; j++) { var d = addDays_(today, j); days.push({ d: d, n: +d.slice(8), w: mdw_(d).slice(-2, -1), c: week.filter(function (x) { return x.d === d; }).length }); }
+  return { last: last && { city: last.city, from: last.from, to: last.to, fromL: mdw_(last.from), toL: mdw_(last.to), ago: Math.round((new Date(today + 'T12:00:00+09:00') - new Date(last.to + 'T12:00:00+09:00')) / 864e5) },
+    months: months, n: months.reduce(function (a, x) { return a + x.n; }, 0), week: week.slice(0, 6), days: days };
 }
 function dirOf_(x) { var tg = (x.tags || []).join(' '); return /역방향/.test(tg) ? '역방향' : (/순방향/.test(tg) || /산천/.test(x.line)) ? '순방향' : ''; }
 function toMin_(t) { var p = String(t).split(':'); return +p[0] * 60 + +p[1]; }

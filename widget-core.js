@@ -278,6 +278,61 @@ function medium(w, d, big) {
   }
   w.addSpacer();
 }
+/* ── 출장 없는 날: B안 '출장 기록'(서이사님 고름 12/13, '출장 없을 때 너무 휑해') — 지난 출장 크게 + 최근 6달 막대 + 다음 일정 한 줄.
+   큰 위젯은 아래에 이번 주 7일 띠와 일정, 작은 위젯은 지난 출장만 ── */
+const agoS = n => n <= 0 ? "오늘" : n === 1 ? "어제" : `${n}일 전`;
+const lastS = l => `${l.fromL}${l.to !== l.from ? " ~ " + l.toL : " 당일"}`;
+function weekStrip(p, I, width) {   // 7일 띠: 요일 · 날짜(오늘 파란 동그라미) · 일정 수만큼 점
+  const cw = Math.floor(width / 7), r = hstack(p);
+  I.days.forEach((x, i) => {
+    const c = vstack(r); c.size = new Size(cw, 0); c.centerAlignContent();
+    const a = hstack(c); a.size = new Size(cw, 13); a.addSpacer(); txt(a, x.w, 10, x.w === "일" ? new Color("#d9534f") : x.w === "토" ? C.big : C.sub, "s"); a.addSpacer();
+    const b = hstack(c); b.size = new Size(cw, 24); b.addSpacer(); const o = b.addStack(); o.size = new Size(24, 24); o.cornerRadius = 12; o.centerAlignContent();
+    if (i === 0) o.backgroundColor = C.big; o.addSpacer(); txt(o, x.n, 13, i === 0 ? Color.white() : C.ink, "b"); o.addSpacer(); b.addSpacer();
+    const dd = hstack(c); dd.size = new Size(cw, 7); dd.addSpacer();
+    for (let k = 0; k < Math.min(3, x.c); k++) { const t = dd.addStack(); t.size = new Size(5, 5); t.cornerRadius = 2.5; t.backgroundColor = DOT.meet; if (k < Math.min(3, x.c) - 1) dd.addSpacer(2); }
+    dd.addSpacer();
+  });
+}
+function evRow(p, x, d, wd, fs = 12.5) {
+  const r = hstack(p); r.size = new Size(wd, fs + 7);
+  const dt = r.addStack(); dt.size = new Size(7, 7); dt.cornerRadius = 3.5; dt.backgroundColor = DOT.meet; r.addSpacer(6);
+  txt(r, (x.d === d.today ? "오늘 " : md(x.d) + " ") + x.s, fs, C.ink, "b", 0.7); r.addSpacer(6); txt(r, x.t, fs, C.ink, "m", 0.6); r.addSpacer();
+}
+function monthBars(p, I, width, H) {   // 최근 6달 출장 횟수 막대 (이번 달 파랑, 0번은 낮은 회색)
+  const mx = Math.max(1, ...I.months.map(x => x.n)), cw = width / 6, c = new DrawContext(); c.size = new Size(width, H); c.opaque = false; c.respectScreenScale = true;
+  const top = 12, base = H - 13;
+  c.setFont(Font.semiboldSystemFont(10));
+  I.months.forEach((x, i) => {
+    const bw = Math.min(18, cw - 8), bx = i * cw + (cw - bw) / 2, bh = x.n ? Math.max(6, (base - top) * x.n / mx) : 3, q = new Path();
+    q.addRoundedRect(new Rect(bx, base - bh, bw, bh), 4, 4); c.addPath(q); c.setFillColor(x.n ? (x.now ? C.big : new Color(DARK ? "#5b7da3" : "#a9c6e2")) : C.track); c.fillPath();
+    if (x.n) { c.setTextColor(x.now ? C.big : C.sub); c.drawTextInRect(String(x.n), new Rect(i * cw, base - bh - 13, cw, 12)); }
+    c.setTextColor(x.now ? C.ink : C.sub); c.drawTextInRect(x.m, new Rect(i * cw, base + 2, cw, 12));
+  });
+  const im = p.addImage(c.getImage()); im.imageSize = new Size(width, H);
+}
+function idle(w, d, fam) {
+  const I = d.idle, CW = fam === "small" ? SMALL_W : MED_W, L = I.last, wk = I.week || [];
+  if (fam === "small") {
+    const h = hstack(w); txt(h, "지난 출장", 11, C.sub, "s"); h.addSpacer(); txt(h, d.when, 10, C.sub);
+    w.addSpacer(4);
+    if (L) { txt(w, L.city, 30, C.ink, "rb", 0.5); txt(w, `${agoS(L.ago)} · ${md(L.from)}${L.to !== L.from ? "~" + md(L.to) : ""}`, 12, C.sub, "s", 0.6); }
+    else txt(w, "없음", 26, C.ink, "rb");
+    w.addSpacer(); txt(w, `최근 6달 출장 ${I.n}번`, 12, C.big, "b");
+    if (wk[0]) txt(w, `다음 ${wk[0].d === d.today ? "오늘" : md(wk[0].d)} ${wk[0].s} ${wk[0].t}`, 11, C.sub, "s", 0.6);
+    return;
+  }
+  const hd = hstack(w); txt(hd, "지방 출장 · 다가오는 출장 없음", 12, C.sub, "s", 0.7); hd.addSpacer(); refreshBtn(hd, d.when);
+  w.addSpacer(6);
+  const r = hstack(w); r.topAlignContent(); const LW = Math.round(CW * 0.46), RW = CW - LW - 8;
+  const a = vstack(r); a.size = new Size(LW, 0); txt(a, "지난 출장", 11, C.sub, "s");
+  if (L) { txt(a, L.city, 28, C.ink, "rb", 0.5); txt(a, `${agoS(L.ago)} · ${lastS(L)}`, 11.5, C.sub, "s", 0.6); } else txt(a, "없음", 26, C.ink, "rb");
+  r.addSpacer(8); const b = vstack(r); b.size = new Size(RW, 0); txt(b, `최근 6달 ${I.n}번`, 11, C.sub, "s"); monthBars(b, I, RW, 52);
+  if (fam === "large") w.addSpacer(12); else w.addSpacer();
+  if (wk[0]) { const p = hstack(w); pill(p, `다음 일정 · ${wk[0].d === d.today ? "오늘" : md(wk[0].d)} ${wk[0].s} ${wk[0].t}`); }
+  else txt(w, "이번 주 캘린더에 회의가 없어요", 11, C.sub, "s");
+  if (fam === "large") { w.addSpacer(12); weekStrip(w, I, CW); w.addSpacer(6); wk.slice(0, 5).forEach(x => evRow(w, x, d, CW, 13.5)); w.addSpacer(); }
+}
 function noTrain(w, d, sm) {
   const t = d.trip; w.addSpacer(6);
   if (!t) { txt(w, "다가오는 출장 없음", sm ? 15 : 18, C.ink, "b"); txt(w, "캘린더에 기차표를 넣으면 보여요", 11, C.sub); w.addSpacer(); return; }
@@ -334,6 +389,7 @@ function accessory(w, d, fam) {
   if (h && live) {}
   else if (h) { txt(w, h.big, 19, Color.white(), "rb", 0.5); txt(w, h.cap, 10.5, WH(0.85), "s", 0.55); }
   else if (k) { txt(w, k.car ? `${k.car}호차 ${k.seat}` : k.line, 19, Color.white(), "rb", 0.5); txt(w, `${k.from} → ${k.to}${k.dir ? " · " + k.dir : ""}`, 10.5, WH(0.85), "s", 0.55); }
+  else if (!d.trip && d.idle && d.idle.last) { const l = d.idle.last; txt(w, `지난 출장 ${l.city}`, 17, Color.white(), "b", 0.6); txt(w, `${agoS(l.ago)} · 최근 6달 ${d.idle.n}번`, 11, WH(0.85), "s", 0.6); }   // B안 잠금 화면
   else { txt(w, d.trip ? `${d.trip.city} 출장` : "출장 없음", 17, Color.white(), "b"); if (d.trip) txt(w, `${md(d.trip.from)} ~ ${md(d.trip.to)}`, 11, WH(0.85)); }
   w.addSpacer(2); if (L.length) lockBar(w, L, d.at, 144);
 }
@@ -366,6 +422,7 @@ module.exports = async function (opts) {
     w.refreshAfterDate = new Date(Date.now() + 10 * 60 * 1000);
   } else {
     if (fam.startsWith("accessory")) accessory(w, d, fam);
+    else if (!d.trip && d.idle) idle(w, d, fam);   // 출장 없는 날
     else if (fam === "small") small(w, d); else if (fam === "large") medium(w, d, true); else medium(w, d, false);
     w.refreshAfterDate = new Date(Date.now() + nextRefresh(d) * 60 * 1000);
   }

@@ -77,7 +77,7 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 |---|---|
 | `ping` | 토큰 없이 살아 있는지 |
 | `load` | 출장 전부: `{today, trip(지금·다음 출장), trips, history, monthly, at}`. **결과를 압축해 스크립트 캐시에 보관**(6시간, 날짜 바뀌면 버림)(`loadC_`·`ldGet_`·`ldPut_`, 조각 90KB) — 270일 캘린더 읽기가 수십 초라 앱이 '계속 로딩만'(12/8). `trainAlerts` 트리거(1분마다)가 `ldWarm_` 로 보관 자료 나이를 보고 낮 14분·밤 59분마다 미리 계산(겹치지 않게 `ld:busy`, 살아 있다는 표시 `ld:beat`). 앱 `load` 는 낮 20분·밤 70분까지는 그대로, 2시간까지는 우선 그걸 주고 `stale: true` + `ld:want`(다음 트리거가 바로 계산, 앱은 80초 뒤 다시 받음) — 트리거가 멈췄으면 바로 계산(서이사님: '로딩이 너무 길어' 12/10). 계산에 걸린 시간 `ms` 는 설정 맨 아래 진단 줄에, 앱 ↻ 는 `fresh: true` 로 새로 계산, `calendar` 로 일정을 넣으면 지움. 위젯도 이 보관 자료의 `trip` 을 씀. 앱 요청은 40초(새로 계산은 90초) 넘으면 끊고 알림 |
-| `widget` | 위젯용 짧은 자료 (1분 캐시, `fresh: true` 면 캐시 건너뜀 — 위젯 ↻ 버튼): `focus`(지금 할 일 — 곧 탈 지하철+실시간 노선 띠 `rt`(역 7개)·`live`(`liveAround_`: `{x, lbl, exp, mine, at}`, `LINE_ST_`·`trainLbl_` 는 앱 `LINE_ST`·`mins` 와 같게) · 곧 탈 기차 · 타는 중 기차 · 다음 회의, `focus_`), `train`(다음 기차), `list`(오늘 일정), `after` |
+| `widget` | 위젯용 짧은 자료 (1분 캐시, `fresh: true` 면 캐시 건너뜀 — 위젯 ↻ 버튼): `focus`(지금 할 일 — 곧 탈 지하철+실시간 노선 띠 `rt`(역 7개)·`live`(`liveAround_`: `{x, lbl, exp, mine, at}`, `LINE_ST_`·`trainLbl_` 는 앱 `LINE_ST`·`mins` 와 같게) · 곧 탈 기차 · 타는 중 기차 · 다음 회의, `focus_`), `train`(다음 기차), `list`(오늘 일정), `after`, 출장 없을 때 `idle`(`idle_`: `last` 지난 출장·`months` 최근 6달 횟수·`n`·`week` 이번 주 내 시간 일정·`days` 7일 띠) |
 | `arrival` | 지하철 실시간 도착 (서울 열린데이터 `SEOUL_SUBWAY_KEY`, 15초 캐시). 열차 이름에 가는 쪽 역이 없으면 `DIR_HINT_`(앱 `DIR_HINT` 와 같게)로 방향 짐작. **http 전용이라 클라우드 작업 공간에서는 직접 못 부름**. 이 역이 종점인 열차(동탄에서 '동탄행')와 이 역을 이미 떠난 열차(arvlCd 2)는 뺌 — 시발역에서 실시간에 탈 열차가 없으면 앱은 시간표 다음 열차(`ttNext`, `data-tt`)로 안내 |
 | (시간표) | `load`·`widget` 안에서 `ttFill_`: 오늘~모레 지하철 구간에 **TAGO 지하철 시간표**(data.go.kr 15098554, `apis.data.go.kr/1613000/SubwayInfo/GetKwrdFndSubwaySttnList`·`GetSubwaySttnAcctoSchdulList`, 키 `DATA_GO_KR_KEY` 없으면 `BUSAN_SUBWAY_KEY`) — `x.tt`(앞뒤 열차 4대), 캘린더 시각이 '경'이면 앞 구간 도착+걷기(기차 7분·지하철 3분) 뒤 첫 열차로 맞춤(`x.ttFrom`), 시간표에 없는 시각이면 `x.ttOff`. 역 ID 는 스크립트 속성 `TTID:노선:역`, 하루 시간표 6시간 캐시. 방향은 `LINE_ST_` 순서로 종점이 내릴 역 너머인 열차만. 옛 주소 `SubwayInfoService/getKwrd…`(소문자)는 폐기(코드 12) |
 | `station` | 역 상세 (`station_`): 지나는 노선(`LINE_ST_`), 실시간 도착(`arrival_`), 시간표 다음 열차 방면별 3대(TAGO, 키 있을 때) |
@@ -175,3 +175,4 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 
 - 기흥역(수인분당선) 실시간 도착 — `SEOUL_SUBWAY_KEY` 넣고 기흥에서 잘 나오는 것 확인함(2026-11-28). 마곡나루·GTX-A 는 아직 미확인.
 - 위젯은 3안(A안 기차표 + B안 오늘 일정 + 지하철 실시간 위치)으로 바꿈(2026-11-28). 고칠 의견이 오면 다시 시안 3개.
+- 출장 없는 날 위젯은 B안 '출장 기록'(지난 출장 도시 크게 + 최근 6달 막대 + 다음 일정 한 줄, 큰 위젯은 이번 주 7일 띠·일정, 2026-12-13 서이사님 고름 — '출장 없을 때 너무 휑해').
