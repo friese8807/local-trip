@@ -519,14 +519,15 @@ function parseBus_(x) {
 function parseFlight_(x) {
   var ti = arrow_(x.title); if (!/✈|\[(항공|비행기)\]|항공|\b[A-Z0-9]{2}\d{3,4}\b/.test(ti)) return null;
   var m = ti.replace(/✈️?|^\s*\[[^\]]+\]\s*/g, '').match(/([가-힣]{2,})(?:국제)?(?:공항)?\s*→\s*([가-힣]{2,})(?:국제)?(?:공항)?\s*(.*)$/); if (!m) return null;
-  var rest = m[3], no = (rest.match(/\b([A-Z0-9]{2}\s?\d{3,4})\b/) || [])[1] || '', al = (rest.match(/([가-힣]+항공|에어[가-힣]+|진에어|제주항공|이스타항공?)/) || [])[1] || '';
+  var AL = /([가-힣]+항공|에어[가-힣]+|진에어|제주항공|이스타항공?)/, rest = m[3], no = (rest.match(/\b([A-Z0-9]{2}\s?\d{3,4})\b/) || [])[1] || '', al = (rest.match(AL) || String(x.desc || '').match(AL) || [])[1] || '';
   if (!no && !/✈|항공|비행기/.test(ti)) return null;
   var seat = (rest.match(/@\s*([0-9]{1,2}[A-K])/) || [])[1] || (String(x.desc || '').match(/좌석\s*[:：]\s*([0-9]{1,2}[A-K])/) || [])[1] || '';
   var ap = function (s) { return s.replace(/(국제)?공항$/, ''); };
-  var d = String(x.desc || ''), cd = function (k) { return (d.match(new RegExp(k + '\\s*[:：][^(\\n]*\\(([A-Z]{3})\\)')) || [])[1] || ''; };
+  // 설명의 '출발: 김포(GMP)' 또는 '인천(ICN) 제2터미널 07:45 출발'(공항 이름 바로 뒤 괄호 코드)
+  var d = String(x.desc || ''), cd = function (k, nm) { return (d.match(new RegExp(k + '\\s*[:：][^(\\n]*\\(([A-Z]{3})\\)')) || [])[1] || (d.match(new RegExp(ap(nm) + '(?:국제)?(?:공항)?\\s*\\(([A-Z]{3})\\)')) || [])[1] || ''; };
   return { k: 'move', m: 'air', s: hm_(x.start), e: hm_(x.end), from: ap(m[1]), to: ap(m[2]), line: (al + ' ' + no).trim() || '비행기', no: no.replace(/\s/g, ''),
-    seat: seat, tags: seat ? [seat + ' 좌석'] : [], air: al, fc: cd('출발'), tc: cd('도착'),
-    rsv: (d.match(/예약번호\s*[:：]\s*([A-Z0-9]{5,8})/) || [])[1] || '', cls: (d.match(/좌석\s*[:：][^\n]*\(([^)]+석)\)/) || [])[1] || '' };
+    seat: seat, tags: seat ? [seat + ' 좌석'] : [], air: al, fc: cd('출발', m[1]), tc: cd('도착', m[2]),
+    rsv: (d.match(/예약번호\s*[:：]?\s*([A-Z0-9]{5,8})/) || [])[1] || '', cls: (d.match(/좌석\s*[:：][^\n]*\(([^)]+석)\)/) || [])[1] || '' };
 }
 function parseTrain_(x) {
   // 'KTX 025 서울 - 부산'·'KTX 027 서울-부산' 처럼 하이픈으로 쓴 것도 (KTX-산천 의 하이픈은 그대로)
@@ -855,7 +856,10 @@ function fillTrip_(tr, ev, trainCal) {
     }
     if (x.allDay && x.cal !== absCal && x.cal !== trainCal) { allDay_(x, tr, own, attend, me); return; }
     if (x.allDay && x.cal === trainCal) { var cm = x.title.match(/^\[출장\]\s*(.+)$/); if (cm) { var cc = (cityOf_(cm[1]) || [cm[1].trim()])[0], cl = addDays_(ymd_(x.end), -1);   // 그날의 도시 ([출장] 여수)
-      for (var cd = x.date; cd <= (cl < x.date ? x.date : cl); cd = addDays_(cd, 1)) if (cd >= tr.from && cd <= tr.to) (tr.dayCity = tr.dayCity || {})[cd] = cc; } return; }
+      for (var cd = x.date; cd <= (cl < x.date ? x.date : cl); cd = addDays_(cd, 1)) if (cd >= tr.from && cd <= tr.to) (tr.dayCity = tr.dayCity || {})[cd] = cc; return; }
+      allDay_(x, tr, own, attend, me); return; }   // 업무할일의 다른 종일 일정(날짜별 동선 '🗺️ 후쿠오카 12/17' 등)도 그날 종일 일정으로 (12/13 일본 여행)
+    // 여러 날에 걸친 시간 일정(숙소 16:00 체크인 ~ 사흘 뒤 10:00)은 종일 일정처럼 묵는 날마다
+    if (!x.allDay && ymd_(x.end) > x.date && x.cal !== absCal && !parseFlight_(x)) { allDay_(x, tr, own, attend, me); return; }
     // 휴가&출장: 하루짜리 일정에 사람마다 (MM/DD~MM/DD) 기간이 적혀 있어 출장 전 2주 일정까지 보고 기간으로 판단
     if (x.cal === absCal) { if (x.date >= addDays_(tr.from, -14) && x.date <= tr.to) absPeople_(x, tr, me, same); return; }
     if (x.date < tr.from || x.date > tr.to) return;
@@ -864,7 +868,7 @@ function fillTrip_(tr, ev, trainCal) {
       if (t) { tr.days[x.date].push(t); tr.cal.push({ title: x.title, when: mdw_(x.date) + ' ' + t.s, has: true }); }
       if (subs.length) { subs.forEach(function (s) { tr.days[x.date].push(s); }); tr.cal.push({ title: x.title, when: mdw_(x.date) + ' ' + subs[0].s, has: true });
         if (!tr.origin && x.date === tr.from) tr.origin = subs[0].from; }
-      return;
+      if (t || subs.length) return;   // 표가 아닌 업무할일 시간 일정(클리닉·약속 등)은 아래에서 일정으로 (12/13 일본 여행)
     }
     if (x.allDay) return;
     if (SUB_TITLE_.test(x.title) || /^(KTX|SRT)/.test(x.title)) return;

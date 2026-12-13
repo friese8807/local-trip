@@ -355,3 +355,19 @@ test('출장 자료 보관: 트리거가 멈췄으면(ld:beat 없음) 오래된 
   g.loadC_(false); g.tick(30);
   const d = g.loadC_(false); assert.ok(!d.stale); assert.ok(g.ldGet_(60e3));
 });
+
+test('해외 여행(인천 → 후쿠오카 비행기): 숙소는 묵는 날 종일, 업무할일의 다른 시간·종일 일정도 그날에', () => {
+  const E = gas.event, cals = { '업무할일': [
+    E('✈️ 인천 → 후쿠오카 KE0787', '2026-12-16', '07:45', '09:15', { desc: '예약번호 5NGV8H / 티켓번호 1\n대한항공 KE0787 · 일반석(Q)\n인천(ICN) 제2터미널 07:45 출발 → 후쿠오카(FUK) 제1터미널 09:15 도착' }),
+    E('🏨 후쿠오카 숙소 - 가짜 호텔', '2026-12-16', '16:00', '10:00', { endD: '2026-12-19' }),
+    E('🗺️ 후쿠오카 12/17 (동선)', '2026-12-17', '00:00', '00:00', { all: 1, endD: '2026-12-18' }),
+    E('💜 클리닉 상담', '2026-12-18', '15:00', '17:00'),
+    E('✈️ 후쿠오카 → 인천 KE0792', '2026-12-19', '13:45', '15:10', { desc: '후쿠오카(FUK) 제1터미널 13:45 출발 → 인천(ICN) 제2터미널 15:10 도착' })] };
+  const t = gas({ now: '2026-12-13T10:00', cals }).load_().trip;
+  assert.equal(t.from, '2026-12-16'); assert.equal(t.to, '2026-12-19'); assert.deepEqual(t.cities, ['후쿠오카']);
+  const f = t.days['2026-12-16'][0]; assert.equal(f.m, 'air'); assert.equal(f.fc, 'ICN'); assert.equal(f.tc, 'FUK'); assert.equal(f.rsv, '5NGV8H'); assert.equal(f.air, '대한항공');
+  assert.equal(t.days['2026-12-18'][0].title, '💜 클리닉 상담');
+  const hotel = d => (t.allday[d] || []).some(a => /숙소/.test(a.title));
+  assert.ok(hotel('2026-12-16') && hotel('2026-12-18') && !hotel('2026-12-19'));
+  assert.ok(t.allday['2026-12-17'].some(a => /동선/.test(a.title)));
+});

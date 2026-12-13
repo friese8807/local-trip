@@ -16,7 +16,7 @@ const pad = n => String(n).padStart(2, '0');
 function event(title, d, s, e, o = {}) {
   return {
     getTitle: () => title, isAllDayEvent: () => !!o.all,
-    getStartTime: () => T(d, s), getEndTime: () => (o.endD ? T(o.endD, '00:00') : T(d, e)),
+    getStartTime: () => T(d, s), getEndTime: () => (o.endD ? T(o.endD, o.all ? '00:00' : e) : T(d, e)),
     getLocation: () => o.loc || '', getDescription: () => o.desc || '',
     getGuestList: () => (o.guests || []).map(g => ({ getName: () => g.name || '', getEmail: () => g.email || '' })),
     getCreators: () => [o.creator || 'someone@example.com'], getGuestByEmail: m => (o.guests || []).some(g => g.email === m) ? {} : null,
