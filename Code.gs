@@ -1642,14 +1642,29 @@ function nbLegPts_(l) {
     var pts = best.seg.map(function (n) { var v = S[n]; return v ? [v[0], v[1]] : null; }).filter(Boolean);
     return pts.length >= 2 ? pts : null;
   }
-  if (!l.rid || !(l.fy > 0)) return null;
-  var r = nbBody_(nbFetch_([nbQ_('http://ws.bus.go.kr/api/rest/busRouteInfo/getRoutePath?serviceKey=' + nbKey_(), { busRouteId: l.rid, resultType: 'json' })], 21600)[0]);
-  if (r.err || !r.list.length) return null;
-  var P = r.list.map(function (x) { return [+x.gpsY, +x.gpsX]; }).filter(function (q) { return q[0] > 30; });
-  var near = function (la, lo, from) { var bi = -1, bd = 1e9; for (var i = from; i < P.length; i++) { var d = nbDist_(la, lo, P[i][0], P[i][1]); if (d < bd) { bd = d; bi = i; } } return bd < 400 ? bi : -1; };
-  var fi = near(l.fy, l.fx, 0); if (fi < 0) return null; var ti = near(l.ty, l.tx, fi + 1); if (ti < 0) return null;
-  var seg = P.slice(fi, ti + 1), step = Math.ceil(seg.length / 200), out = seg.filter(function (q, i) { return i % step === 0 || i === seg.length - 1; });
-  return out.map(function (q) { return [Math.round(q[0] * 1e5) / 1e5, Math.round(q[1] * 1e5) / 1e5]; });
+  if (!(l.fy > 0) || !(l.ty > 0)) return null;
+  var cut = function (P) {   // 노선 모양에서 타는 곳~내리는 곳만
+    var near = function (la, lo, from) { var bi = -1, bd = 1e9; for (var i = from; i < P.length; i++) { var d = nbDist_(la, lo, P[i][0], P[i][1]); if (d < bd) { bd = d; bi = i; } } return bd < 400 ? bi : -1; };
+    var fi = near(l.fy, l.fx, 0); if (fi < 0) return null; var ti = near(l.ty, l.tx, fi + 1); if (ti < 0) return null;
+    var seg = P.slice(fi, ti + 1), step = Math.ceil(seg.length / 200), out = seg.filter(function (q, i) { return i % step === 0 || i === seg.length - 1; });
+    return out.length >= 2 ? out.map(function (q) { return [Math.round(q[0] * 1e5) / 1e5, Math.round(q[1] * 1e5) / 1e5]; }) : null;
+  };
+  var pts = (function (P) { return P.length ? cut(P) : null; })(l.rid ? (function () {
+    var r = nbBody_(nbFetch_([nbQ_('http://ws.bus.go.kr/api/rest/busRouteInfo/getRoutePath?serviceKey=' + nbKey_(), { busRouteId: l.rid, resultType: 'json' })], 21600)[0]);
+    return r.err ? [] : r.list.map(function (x) { return [+x.gpsY, +x.gpsX]; }).filter(function (q) { return q[0] > 30; });
+  })() : []);
+  if (pts) return pts;
+  // 경기 버스(5001·5003A 등)는 서울시 노선 모양이 없음 → 경기도 노선 모양(번호로 노선 찾기)
+  var k = nbKey_(), kw = String(l.no || '').replace(/\(.*?\)/g, '').replace(/[가-힣]+$/, '').replace(/번$/, '').trim(), ids = l.rid ? [String(l.rid)] : [];
+  if (kw) { var R = nbBody_(nbFetch_([nbQ_('https://apis.data.go.kr/6410000/busrouteservice/v2/getBusRouteListv2?serviceKey=' + k, { keyword: kw, format: 'json' })], 21600)[0], 'busRouteList');
+    (R.list || []).filter(function (x) { return String(x.routeName).replace(/\(.*?\)/g, '') === kw; }).forEach(function (x) { if (ids.indexOf(String(x.routeId)) < 0) ids.push(String(x.routeId)); }); }
+  ids = ids.slice(0, 5); if (!ids.length) return null;
+  var L = nbFetch_(ids.map(function (id) { return nbQ_('https://apis.data.go.kr/6410000/busrouteservice/v2/getBusRouteLineListv2?serviceKey=' + k, { routeId: id, format: 'json' }); }), 21600);
+  for (var i = 0; i < L.length; i++) {
+    var b = nbBody_(L[i], 'busRouteLineList'); if (b.err || !b.list.length) continue;
+    var g = cut(b.list.map(function (x) { return [+x.y, +x.x]; }).filter(function (q) { return q[0] > 30; })); if (g) return g;
+  }
+  return null;
 }
 /* 첫 지하철: 탈 역 실시간 도착 중 그 노선·가는 쪽(내릴 역 방향) 열차 */
 function nbLiveSub_(l) {

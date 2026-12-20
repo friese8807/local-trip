@@ -81,6 +81,9 @@ function mk({ subOn = true, busKey = true, unreg = [], jsonErr = false, bike = f
       { distance: '14000', time: '55', pathList: [{ fid: '115000001', fname: '마곡나루역', fx: '126.8275', fy: '37.5664', routeId: 'R601', routeNm: '601', tname: '서울역', tx: '126.97', ty: '37.55' }] }]));
     if (/getStationByPos/.test(p)) return res(seoul(seoulBus.byPos));
     if (/getStationByUid/.test(p)) return res(seoul(seoulBus.uid[q.get('arsId')] || []));
+    if (/getRoutePath/.test(p) && q.get('busRouteId') === '234000877') return res(seoul([]));   // 경기 버스는 서울시 노선 모양이 없음
+    if (/getBusRouteListv2/.test(p)) return res(ggw('busRouteList', q.get('keyword') === '5001' ? [{ routeId: '234000999', routeName: '5001' }, { routeId: '234000877', routeName: '5001(예약)' }] : []));
+    if (/getBusRouteLineListv2/.test(p)) return res(ggw('busRouteLineList', q.get('routeId') === '234000877' ? Array.from({ length: 60 }, (_, i) => ({ lineSeq: i, y: String(37.27 + i * 0.004), x: String(127.10 - (i % 7) * 0.002) })) : []));
     if (/getRoutePath/.test(p)) return res(seoul(Array.from({ length: 50 }, (_, i) => ({ no: i, gpsY: String(37.5664 - i * 0.0003), gpsX: String(126.8275 + i * 0.003) }))));
     if (/getStaionByRoute/.test(p)) return res(seoul(seoulBus.route[q.get('busRouteId')] || []));
     if (/getBusPosByRtid/.test(p)) return res(seoul(seoulBus.pos[q.get('busRouteId')] || []));
@@ -239,4 +242,8 @@ test('길 안내 거리: 서울시 값이 지도 선보다 훨씬 짧으면 지�
 test('길 안내: 좌표 없이 온 지하철 구간도 역 좌표로 채움', () => {
   const s = mk(), L = { kind: 'sub', no: '9호선', from: '양천향교', to: '신논현' };
   const g = s.nbLegPts_ ? s.nbLegPts_(L) : null; assert.ok(g && g.length > 10, '9호선 양천향교→신논현 역들');
+});
+test('길 안내 지도 선: 경기 버스(5001(예약)용인)는 경기도 노선 모양으로', () => {
+  const s = mk(), L = { kind: 'bus', no: '5001(예약)용인', rid: '234000877', fy: 37.274, fx: 127.098, ty: 37.502, tx: 127.096 };
+  const g = s.nbLegPts_(L); assert.ok(g && g.length > 40, '도로 모양 점들');
 });
