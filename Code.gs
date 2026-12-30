@@ -1510,7 +1510,32 @@ function nbRoute_(q) {
 /* ── 주변 주차장 (전국주차장정보표준데이터: 위치로 찾는 기능이 없어 6시간마다 전부 받아 2km 칸으로 나눠 캐시) ── */
 var NB_PK_CELL_ = 50;   // 1/50도 ≈ 2km
 function nbPkKey_(lat, lon) { return 'pk:' + Math.floor(lat * NB_PK_CELL_) + ':' + Math.floor(lon * NB_PK_CELL_); }
+/* NAS(nas/run.cjs)가 매주 받아 data 브랜치에 올린 자료. 0.2도 칸 파일만 골라 읽는다. 없거나 21일 넘게 묵었으면 null → 아래 nbParkBuild 로 직접 받는다
+   (직접 받을 때는 캐시가 1,000칸까지만 담아서 전국 칸이 다 남지 않는다) */
+var NB_PK_NAS_ = 'https://raw.githubusercontent.com/friese8807/local-trip/data/parking/';
+function nbPkMeta_() {
+  var c = CacheService.getScriptCache(), h = c.get('pk:nas'), m = null;
+  if (h) return JSON.parse(h);
+  try { var j = nbFetch_([NB_PK_NAS_ + 'meta.json'], 0)[0].j; if (j && j.tiles && Date.now() - new Date(j.at).getTime() < 21 * 864e5) m = j; } catch (e) {}
+  try { c.put('pk:nas', JSON.stringify(m), 1800); } catch (e) {}
+  return m;
+}
+function nbPkNasList_(lat, lon) {
+  var m = nbPkMeta_(); if (!m) return null;
+  var a = Math.floor(lat * NB_PK_CELL_), b = Math.floor(lon * NB_PK_CELL_), want = {};
+  for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) want[Math.floor((a + i) / 10) + '_' + Math.floor((b + j) / 10)] = 1;
+  var urls = Object.keys(want).filter(function (k) { return m.tiles.indexOf(k) >= 0; }).map(function (k) { return NB_PK_NAS_ + 't/' + k + '.json?v=' + encodeURIComponent(m.at); }), all = [];
+  if (!urls.length) return all;
+  var R = nbFetch_(urls, 21600);
+  if (R.some(function (o) { return !o || !Array.isArray(o.j); })) return null;
+  R.forEach(function (o) { all = all.concat(o.j); });
+  return all.filter(function (x) { return Math.abs(Math.floor(x[1] * NB_PK_CELL_) - a) <= 1 && Math.abs(Math.floor(x[2] * NB_PK_CELL_) - b) <= 1; });
+}
 function nbParkBuild() {   // 트리거로도 돈다 (6시간마다)
+  if (nbPkMeta_()) return { nas: true };
+  return nbParkFetch_();
+}
+function nbParkFetch_() {
   var k = nbKey_(), base = 'http://api.data.go.kr/openapi/tn_pubr_prkplce_info_api?serviceKey=' + k;
   var first = nbFetch_([nbQ_(base, { pageNo: 1, numOfRows: 1000, type: 'json' })], 0)[0], b = nbBody_(first); if (b.err) return { err: b.err };
   var total = +(((first.j.response || first.j).body || {}).totalCount || 0), pages = Math.min(40, Math.ceil(total / 1000)), rows = b.list.slice();
@@ -1530,12 +1555,14 @@ function nbParkBuild() {   // 트리거로도 돈다 (6시간마다)
   return { rows: rows.length, cells: keys.length };
 }
 function nbPark_(lat, lon, r) {
-  var c = CacheService.getScriptCache();
-  if (!c.get('pk:built')) { var L = LockService.getScriptLock(); if (L.tryLock(1000)) { try { if (!c.get('pk:built')) nbParkBuild(); } finally { L.releaseLock(); } } else return { building: true, list: [] }; }
+  var c = CacheService.getScriptCache(), all = nbPkNasList_(lat, lon);
+  if (!all) {
+  if (!c.get('pk:built')) { var L = LockService.getScriptLock(); if (L.tryLock(1000)) { try { if (!c.get('pk:built')) nbParkFetch_(); } finally { L.releaseLock(); } } else return { building: true, list: [] }; }
   var a = Math.floor(lat * NB_PK_CELL_), b = Math.floor(lon * NB_PK_CELL_), keys = [];
   for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) keys.push('pk:' + (a + i) + ':' + (b + j));
-  var got = c.getAll(keys), all = [];
+  var got = c.getAll(keys); all = [];
   keys.forEach(function (kk) { if (got[kk]) all = all.concat(JSON.parse(got[kk])); });
+  }
   var wd = +kstFmt_(new Date(), 'u');   // 1 월 … 7 일
   return { list: all.map(function (x) { return { name: x[0], dist: nbDist_(lat, lon, x[1], x[2]), se: x[3], fee: x[4], bt: x[5], bc: x[6], at: x[7], ac: x[8],
       open: wd === 7 ? [x[13], x[14]] : wd === 6 ? [x[11], x[12]] : [x[9], x[10]], cap: x[15], addr: x[16], tel: x[17], lat: x[1], lon: x[2] }; })

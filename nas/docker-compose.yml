@@ -1,0 +1,17 @@
+services:
+  parking:
+    image: node:22-alpine
+    container_name: parking-data
+    command: ["node", "/app/run.cjs"]
+    init: true
+    restart: unless-stopped
+    env_file: nas.env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./:/app:ro
+      - ./data:/data
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "3" }

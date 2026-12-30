@@ -34,6 +34,7 @@
 | `manifest.webmanifest`, `icon*` | 홈 화면 앱 설정·아이콘 |
 | `server-ids.env` | Apps Script 스크립트 ID·배포 ID (배포 워크플로가 씀) |
 | `.github/workflows/deploy-server.yml` | `*.gs` 가 바뀌면 clasp 로 Apps Script 에 올리고 같은 웹앱 주소로 새 버전 배포 |
+| `nas/` | 회사 NAS(Container Manager)에서 도는 주차장 자료 수집기. 산도장 서버도 같은 자료를 읽음. 키·토큰은 NAS 의 `nas.env` 에만 |
 | `tests/` | 가짜 Apps Script(`fake-gas.cjs`)·가짜 캘린더(`fixtures.cjs`)·테스트·화면 사진 도구. **위젯 사진**: `node tests/widget-shot.cjs --now … [--fam medium|large|small] [--dark] [--live] [--phone 393] --out 폴더` (가짜 Scriptable 을 HTML 로 그려 실제 widget-core.js 를 찍음, 시안용) |
 | `scripts/` | `bump_version.py`(버전 올리기), `check_app.cjs`(아이폰 크기 밝은·어두운 화면 점검), `build_fast.py`(빠른환승 공식 자료 → `Code.gs` 의 `FAST_DATA_`) |
 
@@ -115,7 +116,7 @@ Claude Code 명령: `/deploy`(테스트→점검→버전→푸시→배포 확�
 별도 앱 https://friese8807.github.io/nearby/ 이 **이 서버·같은 연결 암호**를 쓴다(키를 다시 넣지 않게). 테스트: `tests/nearby.test.cjs`(가짜 서울·경기·TAGO 응답).
 - `near {lat, lon, r}`: 지하철 = `FAST_DATA_.S` 좌표로 가까운 역 4곳 → 서울 실시간 도착(`nbSeoulArr_`, 전 노선) → 노선마다 `nbLine_`: 기준역 양쪽 3역 `st`·열차 자리 `tr {x, lbl, exp, goR}`·방면별 `dirs`(노선 순서표 `NB_LINES_`, 2호선은 순환·내선/외선). 수도권 밖(부산 등)은 TAGO 시간표(`nbTT_`, `tt: true`).
   버스 = 위치로 고름: 서울 안 → 서울시(ws.bus.go.kr 정류소 getStationByPos·도착 getStationByUid), 경기 → 경기도 v2(apis.data.go.kr/6410000), 그 밖 → TAGO. 정류장 6곳, 노선별 `{no, type, min, left, next, pos[], low, crowd, seat, off}`.
-- `near` 에 `park`(전국주차장정보표준데이터 — 위치로 찾는 기능이 없어 `nbParkBuild` 가 6시간마다 전부 받아 2km 칸으로 캐시, 트리거 자동 생성)·`bike`(따릉이, 스크립트 속성 `SEOUL_BIKE_KEY`, 서울 안만) — 앱은 위쪽 요약 칩(C안). 위젯 요청(`w`)은 지하철·버스만. 기차 다음 열차는 넣었다가 뺌(서이사님: 필요 없음). 초정밀버스(B551982, `stdgCd` 필수)는 용인·부산·서울 강서 모두 K3 NODATA(2026-12-01 확인) — 쓸 데가 없어 넣지 않음.
+- `near` 에 `park`(전국주차장정보표준데이터 — 위치로 찾는 기능이 없어 **NAS(`nas/run.cjs`)가 매주 월요일 새벽 2시에 전부 받아 `data` 브랜치 `parking/` 에 올리고** 서버는 0.2도 칸 파일만 읽음. 자료가 없거나 21일 넘게 묵으면 `nbParkBuild` 가 6시간마다 직접 받아 2km 칸으로 캐시)·`bike`(따릉이, 스크립트 속성 `SEOUL_BIKE_KEY`, 서울 안만) — 앱은 위쪽 요약 칩(C안). 위젯 요청(`w`)은 지하철·버스만. 기차 다음 열차는 넣었다가 뺌(서이사님: 필요 없음). 초정밀버스(B551982, `stdgCd` 필수)는 용인·부산·서울 강서 모두 K3 NODATA(2026-12-01 확인) — 쓸 데가 없어 넣지 않음.
 - 지도: 앱 '내 주변' 위 지도 카드(B안). 카카오맵(서이사님 요청) — 키는 스크립트 속성 `KAKAO_JS_KEY`(near 의 `kakao` 로 내려줌, 도메인 friese8807.github.io 등록 필요), 없으면 오픈스트리트맵(Leaflet). near 에 좌표(`me`·역·열차 `tr.lat/lon`·정류장·따릉이) 포함.
 - 검색·길 안내: `stlist`(역 이름 목록, 앱 머리말 돋보기 B안), `place {q}`(역 + 서울시 장소 검색), `path {lat, lon, x, y}`(서울특별시_대중교통환승경로 조회 15000414 `getPathInfoByBusNSubList`, 경로 3개 + 첫 탈것 실시간 `nbLiveSub_`·`nbLiveBus_`, 구간마다 지도 선 `pts`(`nbLegPts_`: 지하철 = `NB_LINES_` 역 좌표 차례로, 서울 버스 = `busRouteInfo/getRoutePath` 도로 모양을 타는 곳~내리는 곳만, 없으면(경기 버스 5001·5003A 등) 경기도 `getBusRouteListv2`(번호로 노선 찾기)→`getBusRouteLineListv2`, 6시간 캐시). 앱은 B안 경로 카드마다 작은 지도 `drawPath`(흰 테두리 색 선, 걷는 길 점선). 출발·도착 600m 안이면 `here`(서울시 API 가 'XML Parsing Error'), 못 찾으면 카카오맵 길 찾기 버튼). 역·정류장 `at` = 갱신 시각(지하철은 서울시 recptnDt).
 - `xfer {st}`: 역 갈아타는 길(`nbXfer_`, odcloud 15130556 — `cond[역명::LIKE]` 로만 찾아짐, 환승이동순서가 1로 돌아가면 다른 경로, 엘리베이터 길만, 6시간 캐시).
