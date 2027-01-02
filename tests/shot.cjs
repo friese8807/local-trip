@@ -9,6 +9,7 @@
  *   --leg    열 상세 시트 '날짜|순번' (순번은 그날 일정 0부터, 추천 지하철 포함)
  *   --scroll 화면을 이만큼 내려서 찍기
  *   --dv     시안 스위치 window.__DV 값 (/mockup 할 때)
+ *   --click  찍기 전에 누를 곳(선택자), --clicks n 번
  *   --sheet  열 시트 (mates·edit 등 openSheet 이름)
  *   --cals   가짜 캘린더 파일(.cjs, fixtures.cjs 와 같은 모양) — 실제 상황 재현용
  *   --out    사진 폴더 (기본: 운영체제 임시 폴더) — 저장소 안에 찍지 않는다(사진이 커밋에 섞임)
@@ -54,6 +55,7 @@ const out = arg('out', fs.mkdtempSync(path.join(os.tmpdir(), 'local-trip-'))), d
   await p.goto('https://app.test/index.html'); await p.waitForTimeout(1500);
   if (tab !== 'plan') { await p.click(`[data-tab="${tab}"]`); await p.waitForTimeout(400); }
   if (day) { await p.click(`[data-day="${day}"]`); await p.waitForTimeout(400); }
+  for (let i = 0, k = arg('click'); k && i < +arg('clicks', 1); i++) { await p.click(k); await p.waitForTimeout(300); }   // --click 선택자 [--clicks n]: 찍기 전에 눌러 봄 (달력 ‹ 등)
   if (scroll) await p.evaluate(y => { document.getElementById('sc').scrollTop = y; }, scroll);
   if (leg) { await p.evaluate(k => legSheet(k), leg); await p.waitForTimeout(600); }
   if (sheet) { await p.evaluate(k => openSheet(k), sheet); await p.waitForTimeout(600); }

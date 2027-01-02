@@ -901,7 +901,7 @@ const AppKit = (() => {
 })();
 </script>
 <script>
-const BUILD = '1798860445';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
+const BUILD = '1798860765';            // version.txt 와 같은 숫자 — scripts/bump_version.py 가 함께 바꾼다
 AppKit.fixViewport({ gap: false });   // 높이 보정은 끈 채로 시작(경조사·개찰알림·명함첩에서 탭바가 아래로 잘렸음). 휴대폰에서 아래 띠가 보일 때만 켠다
 AppKit.autoUpdate(BUILD);
 AppKit.showErrors(BUILD);
@@ -1196,7 +1196,7 @@ function refresh(fresh) {   // fresh: true = ↻ 를 직접 눌렀을 때(서버
 /* 지금 보는 출장(다가오는 출장 또는 보관함에서 고른 지난 출장) 기준으로 자료를 묶는다 */
 function V() {
   const d = S.data || {}, t = (S.tripId && (d.trips || []).find(x => x.id === S.tripId)) || d.trip || null;
-  return { ...d, trip: t, cal: (t && t.cal) || d.cal || [], mates: (t && t.mates) || d.mates || { same: [], off: [] }, past: !!(t && d.trip && t.id !== d.trip.id) };
+  return { ...d, trip: t, cal: (t && t.cal) || d.cal || [], mates: (t && t.mates) || d.mates || { same: [], off: [] }, past: !!(t && S.tripId && t.id !== d.trip?.id) };   // 다가오는 출장이 없을 때 달력으로 연 지난 출장도 '오늘로' 띠
 }
 function header() {
   const t = V().trip, ttl = document.getElementById('ttl');
@@ -1213,7 +1213,8 @@ function curDay(t) { const ds = daysOf(t), td = S.data?.today || AppKit.kstDate(
 /* 위쪽 왼쪽: 출장 달력 — 출장 기간을 띠로 칠하고, 회의 있는 날은 점, 고른 날은 진하게. 출장 날을 누르면 그날로 */
 /* 달력: 그 달의 출장을 모두 띠로 — 지금 보는 출장은 진하게, 다른 출장은 옅게(누르면 그 출장으로). 좌우로 밀면 이전·다음 달, '오늘' 버튼 */
 function miniCal(t, day) {
-  const m = S.calM || (day || t.from).slice(0, 7), y = +m.slice(0, 4), mo = +m.slice(5) - 1;
+  t = t || { id: '', from: '9', to: '0', days: {} };   // 다가오는 출장이 없을 때도 달력(지난 출장 눌러 보기)
+  const m = S.calM || (day || (t.from > '9' ? t.from : '') || S.data?.today || AppKit.kstDate()).slice(0, 7), y = +m.slice(0, 4), mo = +m.slice(5) - 1;
   const first = new Date(Date.UTC(y, mo, 1)), n = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate(), lead = first.getUTCDay();
   const today = S.data?.today || AppKit.kstDate(), cells = [];
   const all = (S.data?.trips || []).filter(x => x.id !== t.id && x.from <= `${m}-31` && x.to >= `${m}-01`);
@@ -1233,7 +1234,7 @@ function miniCal(t, day) {
       <button type="button" class="tdb ${showToday ? '' : 'off'}" data-cal="today">오늘</button></div>
     <div class="wk">${[...WD].map((x, i) => `<i class="${i === 0 ? 'su' : i === 6 ? 'sa' : ''}">${x}</i>`).join('')}</div><div class="gd">${cells.join('')}</div></div>`;
 }
-const calMove = k => { const v = V(), t = v.trip; if (!t) return; const m = S.calM || (curDay(t) || t.from).slice(0, 7);
+const calMove = k => { const v = V(), t = v.trip; const m = S.calM || (t ? (curDay(t) || t.from) : (v.today || AppKit.kstDate())).slice(0, 7);
   const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1 + k, 1)); S.calM = d.toISOString().slice(0, 7); tabs.redraw(); };
 /* 오늘로: 오늘이 출장 중이면 그 출장의 오늘, 아니면 다가오는 출장 + 오늘이 있는 달 */
 function goToday() {
@@ -1472,8 +1473,17 @@ function allDayB(t, day) { const L = t.allday?.[day] || []; if (!L.length) retur
   return `<div class="grp adB"><div class="grp-h">종일 일정<span>${L.length}건</span></div>${L.map(a => `<button type="button" class="leg mt"><span class="mi meet">${ic('meet')}</span>
     <span class="bd2"><span class="ti">${esc(a.title)}</span><span class="ds">${esc(adSub(a) || '하루 종일')}</span></span>
     <span class="tt"><b>종일</b><small>${adRange(a)}</small></span><span class="cv">›</span></button>`).join('')}</div>`; }
+/* 다가오는 출장이 없을 때: A안 월별 달력(지난 출장 칸을 누르면 그 출장) + 출장 기록 칸 (서이사님 고름 1/2 '월별 달력에서도 지난해 출장 보여줘') */
+function idlePlan(d) {
+  const td = d.today || AppKit.kstDate(), P = (d.history || []).filter(h => h.to < td).sort((a, b) => a.from < b.from ? 1 : -1), last = P[0];
+  const cal = miniCal(null, null);
+  const yN = P.filter(h => h.from.startsWith(td.slice(0, 4))).length, pyN = P.filter(h => h.from.startsWith(String(+td.slice(0, 4) - 1))).length;
+  return `<div class="top2">${cal}<div class="trip2 tc2"><small>다가오는 출장</small><div class="dd"><b>없음</b></div>
+    <dl><div><dt>지난 출장</dt><dd>${last ? esc(last.city) + ' ' + md(last.from) : '-'}</dd></div><div><dt>올해</dt><dd>${yN}번</dd></div>
+      <div><dt>지난해</dt><dd>${pyN}번</dd></div><div><dt>전체</dt><dd>${P.length}번</dd></div></dl></div></div><p class="sheet-p" style="margin:10px 4px">달력의 색칠된 날을 누르면 그 출장을 볼 수 있어요. ‹ › 로 지난달로 넘겨요.</p>`;
+}
 function renderPlan(sc) {
-  const d = V(); if (!d.trip) { sc.innerHTML = `<div class="ak-empty">다가오는 출장이 없어요.<br>'${esc(LS.get('calName', '업무할일'))}' 캘린더에 기차표 일정(예: KTX-산천 313 (동탄 → 부산) @ 3호차 3C)을 넣으면 자동으로 잡혀요.</div>`; return; }
+  const d = V(); if (!d.trip) { sc.innerHTML = idlePlan(d); return; }
   const t = d.trip, day = curDay(t), items = withSug(t, day, t.days[day] || []);
   const body = !items.length ? emptyDay(t, day) : viewB(items, day, t);
   sc.innerHTML = `${d.past ? `<div class="alert" style="background:var(--p-blue);color:var(--p-blue-ink);margin-top:12px"><span>${d.trip.to < (d.today || AppKit.kstDate()) ? '지난' : '다른'} 출장을 보고 있어요.</span><button class="edit" id="backNext" type="button" style="margin-left:auto;border:0;background:var(--solid);color:var(--chip-ink);border-radius:999px;padding:6px 12px;font:inherit;font-weight:700">오늘로</button></div>` : ''}
