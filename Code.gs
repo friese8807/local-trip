@@ -143,7 +143,7 @@ function setup() {
 /* ───────── 출장 찾기 ───────── */
 
 /* ───────── 출장 자료 보관 (서이사님: '계속 로딩만 돌고' · '갱신이 너무 안 되고 너무 느려' 12/8) ─────────
- * load_ 는 270일 캘린더를 다 읽어 수십 초 걸림 → 결과를 압축해 스크립트 캐시에 보관(조각 90KB).
+ * load_ 는 1년(+앞 70일) 캘린더를 다 읽어 수십 초 걸림 → 결과를 압축해 스크립트 캐시에 보관(조각 90KB).
  * 기차 알림 트리거(1분마다)가 약 15분마다(밤에는 1시간마다) 미리 새로 계산해 두므로 앱은 바로 받음. 앱의 ↻ 는 fresh 로 바로 새로 계산.
  * 캘린더에 일정을 넣으면(calendar) 보관한 것을 지움 */
 var LD_KEY_ = 'ld1', ldT_ = 0;
@@ -197,7 +197,7 @@ function ldWarm_(now) {
 
 function load_() {
   var today = ymd_(new Date());
-  var from = addDays_(today, -200), to = addDays_(today, 70);
+  var from = addDays_(today, -366), to = addDays_(today, 70);   // 지난 1년 (서이사님 1/2: 2026년 초 출장도 보관함·달력에)
   var ev = events_(from, to);
   var mine = learnFast_(ev);   // 캘린더에 적어 둔 지하철 칸 정보 (앱의 추천 구간에도 씀)
   var trips = findTrips_(ev, today);
@@ -205,7 +205,7 @@ function load_() {
   var next = trips.filter(function (t) { return t.to >= today; })[0] || null;
   var past = trips.filter(function (t) { return t.to < today; }).reverse();
   var future = trips.filter(function (t) { return t.to >= today; });   // 지금 출장 + 다가오는 출장 모두 (보관함 달력에 표시)
-  var history = future.concat(past).slice(0, 60).map(function (t) {
+  var history = future.concat(past).slice(0, 150).map(function (t) {
     var meets = [], trains = [];
     Object.keys(t.days).forEach(function (d) { t.days[d].forEach(function (x) { if (x.k === 'meet') meets.push(x); if (x.m === 'ktx') trains.push(x.no || x.line); }); });
     return { id: t.id, city: t.dest.city, cities: t.cities, dayCity: t.dayCity, from: t.from, to: t.to, soon: t === next,
@@ -218,7 +218,7 @@ function load_() {
     var m = monthShift_(today.slice(0, 7), -i);
     months.push({ ym: m, m: (+m.slice(5)) + '월', n: trips.filter(function (t) { return t.from.slice(0, 7) === m; }).length });
   }
-  return { today: today, trip: next, trips: trips.slice(-40), history: history, monthly: months, fast: mine, sugTT: (function () { try { return sugTT_(trips, today); } catch (e) { return null; } })(), at: new Date().toISOString() };
+  return { today: today, trip: next, trips: trips.slice(-90), history: history, monthly: months, fast: mine, sugTT: (function () { try { return sugTT_(trips, today); } catch (e) { return null; } })(), at: new Date().toISOString() };
 }
 
 
@@ -385,7 +385,7 @@ function idle_(today, hm, fresh) {
   var c = CacheService.getScriptCache(), hk = 'wgh:' + today, hist = fresh ? null : c.get(hk), trips;
   if (hist) trips = JSON.parse(hist);
   else {
-    var ld = ldGet_(), src = ld ? ld.trips : findTrips_(events_(addDays_(today, -200), today), today);
+    var ld = ldGet_(), src = ld ? ld.trips : findTrips_(events_(addDays_(today, -366), today), today);
     trips = (src || []).filter(function (t) { return t.to < today; }).map(function (t) { return { city: t.dest.city, from: t.from, to: t.to }; });
     try { c.put(hk, JSON.stringify(trips), 21600); } catch (e) {}
   }
